@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 sudo install -m 644 deploy/70-vibekey.rules /etc/udev/rules.d/70-vibekey.rules
 sudo udevadm control --reload
-sudo udevadm trigger --subsystem-match=input --attr-match=idVendor=fff1 --action=change
+sudo udevadm trigger --subsystem-match=input --action=change
 mkdir -p ~/.config/systemd/user
 install -m 644 deploy/vibekey.service ~/.config/systemd/user/vibekey.service
 systemctl --user daemon-reload
