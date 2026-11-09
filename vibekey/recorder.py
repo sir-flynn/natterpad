@@ -1,5 +1,7 @@
 """Push-to-talk audio capture from the AU05 microphone via PipeWire."""
+import os
 import signal
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -9,7 +11,10 @@ from .config import MIC_NODE, MIN_RECORDING_SECONDS, RUNTIME_DIR, SAMPLE_RATE
 
 class Recorder:
     def __init__(self) -> None:
-        RUNTIME_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        RUNTIME_DIR.mkdir(mode=0o700, exist_ok=True)
+        st = RUNTIME_DIR.lstat()
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+            raise RuntimeError(f"unsafe runtime dir {RUNTIME_DIR}")
         self._proc: subprocess.Popen | None = None
         self._path = RUNTIME_DIR / "utterance.wav"
         self._started = 0.0

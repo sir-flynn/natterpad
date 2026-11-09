@@ -15,5 +15,5 @@ WHISPER_DEVICE = os.environ.get("VIBEKEY_DEVICE", "cuda")
 WHISPER_COMPUTE = os.environ.get("VIBEKEY_COMPUTE", "int8_float16")
 WHISPER_LANGUAGE = "en"
 
-RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "vibekey"
+RUNTIME_DIR = Path(os.environ["XDG_RUNTIME_DIR"]) / "vibekey"  # per-user tmpfs; no /tmp fallback
 RESCAN_SECONDS = 2.0
