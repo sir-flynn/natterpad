@@ -1,0 +1,13 @@
+[Unit]
+Description=Ulanzi VibeKey push-to-talk dictation
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+
+[Service]
+ExecStart=%h/Downloads/temp/vibekey/run.sh
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

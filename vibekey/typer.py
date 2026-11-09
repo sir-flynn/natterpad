@@ -1,0 +1,62 @@
+"""Types text into the focused window through a virtual keyboard (GB layout)."""
+import time
+
+from evdev import UInput
+from evdev import ecodes as e
+
+_NORMALISE = str.maketrans({
+    "‘": "'", "’": "'", "“": '"', "”": '"',
+    "–": "-", "—": "-", "…": "...", "\n": " ", "\t": " ",
+})
+
+_PLAIN = {
+    " ": e.KEY_SPACE, "-": e.KEY_MINUS, "=": e.KEY_EQUAL, "[": e.KEY_LEFTBRACE,
+    "]": e.KEY_RIGHTBRACE, ";": e.KEY_SEMICOLON, "'": e.KEY_APOSTROPHE, "#": e.KEY_BACKSLASH,
+    "`": e.KEY_GRAVE, ",": e.KEY_COMMA, ".": e.KEY_DOT, "/": e.KEY_SLASH, "\\": e.KEY_102ND,
+}
+_SHIFTED = {
+    "!": e.KEY_1, '"': e.KEY_2, "£": e.KEY_3, "$": e.KEY_4, "%": e.KEY_5, "^": e.KEY_6,
+    "&": e.KEY_7, "*": e.KEY_8, "(": e.KEY_9, ")": e.KEY_0, "_": e.KEY_MINUS, "+": e.KEY_EQUAL,
+    "{": e.KEY_LEFTBRACE, "}": e.KEY_RIGHTBRACE, ":": e.KEY_SEMICOLON, "@": e.KEY_APOSTROPHE,
+    "~": e.KEY_BACKSLASH, "¬": e.KEY_GRAVE, "<": e.KEY_COMMA, ">": e.KEY_DOT, "?": e.KEY_SLASH,
+    "|": e.KEY_102ND,
+}
+_KEY_DELAY = 0.004
+
+
+def _keystroke(char: str) -> tuple[int, bool] | None:
+    if char.isascii() and char.isalpha():
+        return getattr(e, f"KEY_{char.upper()}"), char.isupper()
+    if char.isascii() and char.isdigit():
+        return getattr(e, f"KEY_{char}"), False
+    if char in _PLAIN:
+        return _PLAIN[char], False
+    if char in _SHIFTED:
+        return _SHIFTED[char], True
+    return None
+
+
+class Typer:
+    def __init__(self) -> None:
+        keys = {code for code, _ in filter(None, map(_keystroke, map(chr, range(32, 127))))}
+        keys |= set(_SHIFTED.values()) | {e.KEY_LEFTSHIFT}
+        self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
+
+    def type(self, text: str) -> None:
+        for char in text.translate(_NORMALISE):
+            stroke = _keystroke(char)
+            if stroke:
+                self._tap(*stroke)
+
+    def _tap(self, code: int, shift: bool) -> None:
+        if shift:
+            self._ui.write(e.EV_KEY, e.KEY_LEFTSHIFT, 1)
+        self._ui.write(e.EV_KEY, code, 1)
+        self._ui.write(e.EV_KEY, code, 0)
+        if shift:
+            self._ui.write(e.EV_KEY, e.KEY_LEFTSHIFT, 0)
+        self._ui.syn()
+        time.sleep(_KEY_DELAY)
+
+    def close(self) -> None:
+        self._ui.close()
