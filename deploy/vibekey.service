@@ -1,6 +1,7 @@
 [Unit]
 Description=Ulanzi VibeKey push-to-talk dictation
-After=pipewire.service wireplumber.service
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service wireplumber.service
 Wants=pipewire.service
 
 [Service]
@@ -8,6 +9,12 @@ ExecStart=%h/Downloads/temp/vibekey/run.sh
 Restart=always
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1
+# Model is cached locally; never re-resolve it from Hugging Face at runtime.
+Environment=HF_HUB_OFFLINE=1
+# Pin to the RTX 3070 (the 3060 Ti is prone to dropping off the bus).
+Environment=CUDA_VISIBLE_DEVICES=GPU-cd76eace-fa46-a519-756e-4d46859b9521
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

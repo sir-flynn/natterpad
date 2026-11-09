@@ -17,3 +17,6 @@ WHISPER_LANGUAGE = "en"
 
 RUNTIME_DIR = Path(os.environ["XDG_RUNTIME_DIR"]) / "vibekey"  # per-user tmpfs; no /tmp fallback
 RESCAN_SECONDS = 2.0
+TAIL_SECONDS = 0.25
+STALE_SECONDS = 10.0
+MAX_FAILURES = 3

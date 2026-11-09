@@ -8,4 +8,5 @@ sudo udevadm trigger --subsystem-match=input --action=change
 mkdir -p ~/.config/systemd/user
 install -m 644 deploy/vibekey.service ~/.config/systemd/user/vibekey.service
 systemctl --user daemon-reload
+systemctl --user disable vibekey.service 2>/dev/null || true
 systemctl --user enable --now vibekey.service

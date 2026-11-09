@@ -1,8 +1,11 @@
 """Types text into the focused window through a virtual keyboard (GB layout)."""
+import logging
 import time
 
 from evdev import UInput
 from evdev import ecodes as e
+
+log = logging.getLogger(__name__)
 
 _NORMALISE = str.maketrans({
     "‘": "'", "’": "'", "“": '"', "”": '"',
@@ -21,7 +24,7 @@ _SHIFTED = {
     "~": e.KEY_BACKSLASH, "¬": e.KEY_GRAVE, "<": e.KEY_COMMA, ">": e.KEY_DOT, "?": e.KEY_SLASH,
     "|": e.KEY_102ND,
 }
-_KEY_DELAY = 0.004
+_KEY_DELAY = 0.008
 
 
 def _keystroke(char: str) -> tuple[int, bool] | None:
@@ -47,16 +50,19 @@ class Typer:
             stroke = _keystroke(char)
             if stroke:
                 self._tap(*stroke)
+            else:
+                log.debug("no GB keystroke for %r; skipped", char)
 
     def _tap(self, code: int, shift: bool) -> None:
         if shift:
-            self._ui.write(e.EV_KEY, e.KEY_LEFTSHIFT, 1)
-        self._ui.write(e.EV_KEY, code, 1)
-        self._ui.write(e.EV_KEY, code, 0)
+            self._emit(e.KEY_LEFTSHIFT, 1)
+        self._emit(code, 1)
+        self._emit(code, 0)
         if shift:
-            self._ui.write(e.EV_KEY, e.KEY_LEFTSHIFT, 0)
+            self._emit(e.KEY_LEFTSHIFT, 0)
+
+    def _emit(self, code: int, value: int) -> None:
+        self._ui.write(e.EV_KEY, code, value)
         self._ui.syn()
         time.sleep(_KEY_DELAY)
 
-    def close(self) -> None:
-        self._ui.close()

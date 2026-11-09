@@ -1,0 +1,13 @@
+[project]
+name = "vibekey"
+version = "0.1.0"
+description = "Push-to-talk dictation for the Ulanzi AU05 VibeKey on Linux"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "faster-whisper==1.2.1",
+    "ctranslate2==4.8.5",
+    "evdev",
+    "numpy",
+    "nvidia-cublas-cu12",
+    "nvidia-cudnn-cu12==9.*",
+]
