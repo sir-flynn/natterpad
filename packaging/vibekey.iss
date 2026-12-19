@@ -51,7 +51,10 @@ Name: "{autoprograms}\VibeKey"; Filename: "{app}\VibeKey.exe"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VibeKey"; \
   ValueData: """{app}\VibeKey.exe"""; Tasks: startup; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:PathWithCommand}"; \
-  Tasks: commandline
+  Tasks: commandline; Check: CanReadPath
+; A crash report could hold dictated words.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: dword; \
+  ValueName: "VibeKey.exe"; ValueData: 1; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\VibeKey.exe"; Description: "Start VibeKey now"; Flags: postinstall nowait skipifsilent
@@ -68,6 +71,15 @@ function UserPath: String;
 begin
   if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Result) then
     Result := '';
+end;
+
+{ False if there is a PATH that can't be read, which must then be left alone. }
+function CanReadPath: Boolean;
+var
+  Value: String;
+begin
+  Result := RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Value)
+    or not RegValueExists(HKEY_CURRENT_USER, 'Environment', 'Path');
 end;
 
 { The user's PATH without our folder. Every other entry is left exactly as it is. }

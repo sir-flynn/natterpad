@@ -92,8 +92,8 @@ def _fetch(setup: Setup, report: Report) -> str:
 
 
 def _complete(folder: Path, repo: str) -> bool:
-    # Not every model has a preprocessor file, but the pinned one is misread without it.
-    optional = () if repo == PINNED_MODEL else ("preprocessor_config.json",)
+    # Other models may lack these files, but the pinned one is misread without them.
+    optional = () if repo == PINNED_MODEL else ("preprocessor_config.json", "tokenizer.json")
     return all(any(folder.glob(name)) for name in _FILES if name not in optional)
 
 

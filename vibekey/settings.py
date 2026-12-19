@@ -146,7 +146,7 @@ def _read() -> dict:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         return {}
-    except ValueError:
+    except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
         raise ValueError(f"{path} is damaged. Correct it, or run `vibekey settings reset` to start again")

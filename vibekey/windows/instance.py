@@ -3,7 +3,7 @@ import ctypes
 import threading
 from collections.abc import Callable
 
-from .winapi import EVENT_MODIFY_STATE, INFINITE, WAIT_ABANDONED, WAIT_OBJECT_0, kernel32
+from .winapi import ERROR_FILE_NOT_FOUND, EVENT_MODIFY_STATE, INFINITE, WAIT_ABANDONED, WAIT_OBJECT_0, kernel32
 
 _MUTEX = r"Local\VibeKeyRunning"
 _STOP_EVENT = r"Local\VibeKeyStop"
@@ -32,7 +32,9 @@ def stop_running() -> bool:
     """Ask a running VibeKey to quit and wait for it. True when none is left."""
     event = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, _STOP_EVENT)
     if not event:
-        return True
+        if ctypes.get_last_error() == ERROR_FILE_NOT_FOUND:
+            return True
+        raise ctypes.WinError(ctypes.get_last_error())  # such as one started as administrator
     kernel32.SetEvent(event)
     return Instance().claim(wait=True)
 

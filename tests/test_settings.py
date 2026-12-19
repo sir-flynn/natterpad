@@ -56,7 +56,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_hand_edits_cannot_break_it(self):
         settings.config_dir().mkdir(exist_ok=True)
-        for text in ("{oops", "[]", '{"talk-key": "Q", "cancel-key": 5}', '{"talk-key": null}'):
+        for text in ("{oops", "[]", "[" * 100_000, '{"talk-key": "Q", "cancel-key": 5}', '{"talk-key": null}'):
             with self.subTest(text), contextlib.redirect_stderr(io.StringIO()):
                 settings.settings_file().write_text(text)
                 self.assertEqual(settings.keys(), ("F13", "F14"))
@@ -87,6 +87,9 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(names.load_names(), ("scOS", "WhatsApp", "VibeKey", "Mac Mini", "Github"))
         self.refuse("names", "remove", "youtube")
         self.refuse("names", "add", "#")
+        with mock.patch("vibekey.names.os.replace", side_effect=OSError("disk full")):
+            self.refuse("names", "add", "Claude")
+        self.assertIn("Mac Mini", names.load_names())
 
 
 if __name__ == "__main__":

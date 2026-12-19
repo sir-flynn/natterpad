@@ -106,7 +106,7 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
-- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop.
+- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
@@ -135,6 +135,8 @@ vibekey restart                         # use the changes
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+
+**Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. Set the keypad to send the same key in Ulanzi Studio.
 
