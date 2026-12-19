@@ -1,0 +1,214 @@
+"""Installs VibeKey from its disk image and uses it as a person would, with a pretend AU05.
+
+For CI only: it grants permissions by editing macOS's own database, which works only where
+System Integrity Protection is off, and it removes the current user's VibeKey data.
+Run from the repository root: uv run python -m packaging.check_mac_app DMG SCREENSHOTS
+"""
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import wave
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import sounddevice as sd
+
+from tests.mac_desktop import TextBoxes, create_au05, press, pump
+from vibekey.macos.key_codes import CODES
+
+APP = Path("/Applications/VibeKey.app")
+COMMAND = APP / "Contents/MacOS/vibekey-command"
+DATA = Path.home() / "Library/Application Support/VibeKey"
+LOG = Path.home() / "Library/Logs/VibeKey/vibekey.log"
+CRASHES = Path.home() / "Library/Logs/DiagnosticReports"
+SPEECH = "The quick brown fox jumps over the lazy dog"
+_TCC = "Library/Application Support/com.apple.TCC/TCC.db"
+# The requirement of some other program, as left behind by an older build of VibeKey.
+_OLD_BUILD = "X'fade0c000000003000000001000000060000000200000012636f6d2e6170706c652e5465726d696e616c000000000003'"
+
+
+def check(passed: object, what: str) -> None:
+    if not passed:
+        print(LOG.read_text() if LOG.exists() else "there is no log")
+        sys.exit(f"FAILED: {what}")
+    print("ok:", what, flush=True)
+
+
+def run(*command: object) -> str:
+    result = subprocess.run([str(part) for part in command], capture_output=True, text=True)
+    return f"{result.stdout}{result.stderr}".strip()
+
+
+def wait_until(happened: Callable[[], object], seconds: float = 30) -> bool:
+    deadline = time.monotonic() + seconds
+    while not happened():
+        if time.monotonic() > deadline:
+            return False
+        pump(0.25)
+    return True
+
+
+def logged(text: str, times: int = 1) -> bool:
+    return LOG.exists() and LOG.read_text().count(text) >= times
+
+
+def running() -> bool:
+    return bool(run("pgrep", "-x", "VibeKey"))
+
+
+def permission(service: str, everyone: bool, requirement: str = "NULL") -> None:
+    database = Path("/" if everyone else Path.home(), _TCC)
+    statement = ("INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, "
+                 f"csreq, indirect_object_identifier, flags) VALUES ('kTCCService{service}', '{IDENTIFIER}', 0, 2, 4, 1, "
+                 f"{requirement}, 'UNUSED', 0)")
+    check(run("sudo", "sqlite3", database, statement) == "", f"{service} is allowed")
+
+
+def choose(item: str) -> str:
+    """Click the menu bar icon, then an item. Returns the names of every item."""
+    icon = 'tell application "System Events" to tell process "VibeKey"\nset icon to menu bar item 1 of menu bar 2\n'
+    subprocess.Popen(["osascript", "-e", f"{icon}click icon\nend tell"])
+    pump(2)
+    names = run("osascript", "-e", f"{icon}get name of menu items of menu 1 of icon\nend tell")
+    screenshot(f"menu-{item or 'open'}")
+    if item:
+        print(run("osascript", "-e", f'{icon}click menu item "{item}" of menu 1 of icon\nend tell'))
+    else:
+        run("osascript", "-e", 'tell application "System Events" to key code 53')
+    pump(1)
+    return names
+
+
+def screenshot(name: str) -> None:
+    run("screencapture", "-x", SCREENSHOTS / f"{name.replace(' ', '-').lower()}.png")
+
+
+def install(image: Path) -> None:
+    mount = Path("/tmp/vibekey-dmg")
+    run("hdiutil", "attach", "-nobrowse", "-mountpoint", mount, image)
+    check(sorted(item.name for item in mount.iterdir() if item.name[0] != ".") == ["Applications", "VibeKey.app"],
+          "the disk image holds the app and a link to Applications")
+    shutil.rmtree(APP, ignore_errors=True)
+    run("ditto", mount / "VibeKey.app", APP)
+    run("open", mount / "VibeKey.app")
+    pump(5)
+    screenshot("opened-from-disk-image")
+    check(not logged("waiting for"), "it does not start from the disk image")
+    run("pkill", "-x", "VibeKey")
+    run("hdiutil", "detach", "-force", mount)
+    check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
+    print(run("codesign", "-dv", APP), run("spctl", "--assess", "-vv", APP), run("du", "-sh", APP), sep="\n")
+
+
+def check_command() -> None:
+    link = Path("/usr/local/bin/vibekey")
+    run("sudo", "mkdir", "-p", link.parent)
+    run("sudo", "ln", "-sfn", COMMAND, link)
+    check("No stats yet" in run(link, "stats"), "the vibekey command runs through its link")
+    check("F20" in run(link, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
+
+
+def self_test(speech: Path) -> None:
+    result = subprocess.run([APP / "Contents/MacOS/VibeKey", "--self-test", speech, SPEECH], timeout=600)
+    check(result.returncode == 0, "the self-test passes")
+    print(LOG.read_text())
+    LOG.unlink()
+
+
+def grant_permissions() -> None:
+    permission("Accessibility", everyone=True, requirement=_OLD_BUILD)
+    run("open", APP)
+    check(wait_until(lambda: logged("waiting for the Microphone permission")), "it asks for the microphone")
+    pump(3)
+    screenshot("asks-for-microphone")
+    names = choose("")
+    check("Allow Microphone…" in names and "Allow Accessibility…" in names, f"the menu shows what is missing: {names}")
+    permission("Microphone", everyone=False)
+    check(wait_until(lambda: logged("waiting for the Accessibility permission")), "it asks to control the Mac")
+    pump(3)
+    screenshot("asks-for-accessibility")
+    rows = run("sudo", "sqlite3", f"/{_TCC}", "SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
+               f"AND client='{IDENTIFIER}'")
+    check(rows != "2", "the entry left by an older build is replaced")
+    permission("Accessibility", everyone=True)
+    check(wait_until(lambda: logged("dictation ready"), 120), "it becomes ready without being restarted")
+
+
+def dictate(speech: Path) -> None:
+    create_au05()
+    with wave.open(str(speech)) as file:
+        audio = np.frombuffer(file.readframes(file.getnframes()), dtype=np.int16)
+        rate = file.getframerate()
+    cable = next(device["index"] for device in sd.query_devices() if "BlackHole" in device["name"])
+    boxes = TextBoxes()
+    pump(2)
+    boxes.focus("first")
+    press(CODES["F13"], True)
+    pump(1)
+    screenshot("listening")
+    sd.play(audio, rate, device=cable)
+    sd.wait()
+    during = boxes.read()["first"]
+    press(CODES["F13"], False)
+    pump(5)
+    after = boxes.read()["first"]
+    print(f"typed while speaking: {during!r}, after release: {after!r}")
+    check(during, "words are typed while the key is held")
+    check(re.findall(r"\w+", after.lower()) == SPEECH.lower().split() and after.endswith(" "),
+          "the phrase is right after the key is released")
+    press(CODES["F14"], True)
+    press(CODES["F14"], False)
+    check(boxes.read()["first"].split() == after.split()[:-1], "the cancel key deletes a word")
+    boxes.focus("secret")
+    press(CODES["F13"], True)
+    pump(1)
+    press(CODES["F13"], False)
+    check(logged("not recording: Not typing into a password field"), "it does not listen in a password field")
+    boxes.close()
+    check(re.search(r"Words typed for you +9", run(COMMAND, "stats")), "the words are counted")
+    written = "".join(path.read_text(errors="replace") for path in (LOG, *DATA.glob("*.*")) if path.is_file())
+    check("fox" not in written.lower(), "what was said is in no file")
+
+
+def use_menu() -> None:
+    names = choose("Start at Login")
+    print("menu:", names)
+    check(IDENTIFIER in run("sudo", "sfltool", "dumpbtm"), "it is registered to start at login")
+    choose("Settings")
+    pump(5)
+    screenshot("settings")
+    check(run("pgrep", "-x", "Terminal"), "Settings opens a terminal")
+    run("pkill", "-x", "Terminal")
+    print(run(COMMAND, "settings", "set", "talk-key", "F15"))
+    print(run(COMMAND, "restart"))
+    check(wait_until(lambda: logged("dictation ready", 2), 60), "the restart command works")
+    choose("Restart")
+    check(wait_until(lambda: logged("dictation ready", 3), 60), "Restart in the menu works")
+    print(run("osascript", "-e", f'quit app id "{IDENTIFIER}"'))
+    check(wait_until(lambda: not running()), "it quits when macOS asks, as at log out")
+    run("open", APP)
+    check(wait_until(lambda: logged("dictation ready", 4), 60), "it starts again")
+    choose("Quit VibeKey")
+    check(wait_until(lambda: not running()), "Quit in the menu works")
+    check(not re.search("ERROR|Traceback", LOG.read_text()), "the log has no errors")
+    print(LOG.read_text())
+    check(not list(CRASHES.glob("*ibe*ey*")), "nothing crashed")
+
+
+if __name__ == "__main__":
+    disk_image, SCREENSHOTS = Path(sys.argv[1]), Path(sys.argv[2])
+    SCREENSHOTS.mkdir(exist_ok=True)
+    install(disk_image)
+    IDENTIFIER = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
+    wav = Path(os.environ["RUNNER_TEMP"], "speech.wav")
+    run("say", "-o", wav, "--file-format=WAVE", "--data-format=LEI16@16000", SPEECH)
+    check_command()
+    self_test(wav)
+    grant_permissions()
+    dictate(wav)
+    use_menu()
