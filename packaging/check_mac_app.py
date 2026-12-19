@@ -183,6 +183,13 @@ def self_test(speech: Path) -> None:
     LOG.unlink()
 
 
+def allow_microphone() -> None:
+    """Click Allow in macOS's own question, which can take a while to appear."""
+    click = ('tell application "System Events" to tell process "UserNotificationCenter" '
+             'to click button "Allow" of window 1')
+    check(wait_until(lambda: "error" not in run("osascript", "-e", click)), "the microphone is allowed")
+
+
 def grant_permissions() -> None:
     permission("Accessibility", requirement=_OLD_BUILD)
     run("open", APP)
@@ -191,8 +198,7 @@ def grant_permissions() -> None:
     screenshot("asks-for-microphone")
     names = choose("")
     check("Allow Microphone…" in names and "Allow Accessibility…" in names, f"the menu shows what is missing: {names}")
-    print(run("osascript", "-e", 'tell application "System Events" to tell process "UserNotificationCenter" '
-              'to click button "Allow" of window 1'))
+    allow_microphone()
     check(wait_until(lambda: logged("waiting for the Accessibility permission")), "it asks to control the Mac")
     pump(3)
     screenshot("asks-for-accessibility")

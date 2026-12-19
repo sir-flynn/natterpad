@@ -12,7 +12,7 @@ from pathlib import Path
 
 import check_mac_app as mac
 from check_mac_app import (
-    APP, COMMAND, DATA, LOG, check, choose, logged, permission, run, running, screenshot, wait_until,
+    APP, COMMAND, DATA, LOG, allow_microphone, check, choose, logged, permission, run, running, screenshot, wait_until,
 )
 from tests.mac_desktop import pump
 
@@ -24,8 +24,7 @@ def allow(times: int) -> None:
     check(wait_until(lambda: logged("waiting for the Microphone permission", times)), "it asks for the microphone")
     pump(3)
     screenshot(f"asks-for-microphone-{times}")
-    print(run("osascript", "-e", 'tell application "System Events" to tell process "UserNotificationCenter" '
-              'to click button "Allow" of window 1'))
+    allow_microphone()
     check(wait_until(lambda: logged("waiting for the Accessibility permission", times)), "it asks to control the Mac")
     requirement = re.search(r"designated => (.+)", run("codesign", "-d", "-r-", APP))[1]
     compiled = Path("/tmp/natterpad-requirement")
