@@ -22,17 +22,13 @@ from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX
 # The colours are those of natterpad/palette.py, which the system Python can't import.
 _CSS = b"""
 window { background: transparent; }
-.panel { background: #222a12; border: 2px solid #5b6f24; border-radius: 26px; margin: 4px 0 4px 8px; }
-.resting .panel { margin-left: 22px; }
-.resting .words { padding-left: 86px; }
-.waiting .panel { background: #5b6f24; border-color: #222a12; }
-.words { color: #f7efd0; font-size: 14pt; padding: 14px 22px 14px 100px; }
-.throat { background: #f7efd0; color: #222a12; border: 5px solid #5b6f24; border-radius: 32px; }
-.waiting .throat { border-color: #222a12; }
-.throat.puffed { border-radius: 46px; }
-.battery { border: 1px solid #222a12; border-radius: 4px; padding: 2px; }
-.battery.low { border-color: #c62828; }
-.tip { background: #222a12; border-radius: 0 1px 1px 0; }
+.panel { background: #222a12; border: 2px solid #5b6f24; border-radius: 26px; padding: 12px 20px; }
+.waiting { background: #5b6f24; border-color: #222a12; }
+.words { color: #f7efd0; font-size: 14pt; }
+.microphone { color: #f7efd0; }
+.listening .microphone { color: #f2dc3c; }
+.battery { background: #f7efd0; border-radius: 4px; padding: 3px; }
+.tip { background: #f7efd0; border-radius: 0 1px 1px 0; }
 .level { background: #222a12; border-radius: 1px; }
 .level.low { background: #c62828; }
 .level.charging { background: #2c7a34; }
@@ -41,9 +37,8 @@ _CORRECTED = '<span background="#f2dc3c" foreground="#222a12">{}</span>'
 _LISTENING = '<span foreground="#b4bd85">Listening…</span>'
 _LOW_PERCENT = 10
 _BATTERY_WIDTH, _LEAST_FILL = 19, 4
-_WIDTH, _BETWEEN, _MARGIN = 680, 4, 56
-_PUFFED, _RESTING = 92, 64  # across the throat
-_MICROPHONE, _SMALL_MICROPHONE = 32, 20
+_WIDTH, _BETWEEN, _MARGIN = 640, 8, 56
+_MICROPHONE, _ICONS_WIDTH, _AFTER_ICONS = 20, 28, 18
 _EXTENSION = "io.github.sir_flynn.Natterpad"
 _ANSWER_MS = 200
 _INPUT_SHAPE = 2
@@ -70,59 +65,40 @@ def add_class(widget: Gtk.Widget, name: str, wanted: bool = True) -> None:
     (style.add_class if wanted else style.remove_class)(name)
 
 
-class Card(Gtk.Overlay):
-    """One phrase, beside the toad's throat."""
+class Card(Gtk.Box):
+    """One phrase, beside the microphone, which is yellow while it listens, and the battery."""
 
     def __init__(self) -> None:
-        super().__init__()
-        panel = Gtk.Box()
+        super().__init__(spacing=_AFTER_ICONS)
         self._words = Gtk.Label(xalign=0, wrap=True, hexpand=True)
-        panel.add(self._words)
-        self._throat = Throat()
-        self.add(panel)
-        self.add_overlay(self._throat)
-        add_class(panel, "panel")
-        add_class(self._words, "words")
+        microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
+        microphone.set_pixel_size(_MICROPHONE)
+        self._battery = BatteryIcon()
+        icons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        icons.set_size_request(_ICONS_WIDTH, -1)
+        icons.add(microphone)
+        icons.add(self._battery)
+        self.add(icons)
+        self.add(self._words)
+        for widget, name in ((self, "panel"), (self._words, "words"), (microphone, "microphone")):
+            add_class(widget, name)
         self.show_all()
 
-    def show_phrase(self, runs: list, battery: list | None, newest: bool, heard: bool) -> None:
+    def show_phrase(self, runs: list, battery: list | None, newest: bool, listening: bool) -> None:
         self._words.set_markup(markup(runs))
-        self.set_size_request(_WIDTH, _PUFFED if heard else _RESTING)
-        add_class(self, "waiting", not newest)
-        add_class(self, "resting", not heard)
-        self._throat.show_state(battery, heard)
-
-
-class Throat(Gtk.Box):
-    """Holds the microphone and the battery, and is puffed up while a phrase is heard."""
-
-    def __init__(self) -> None:
-        super().__init__(halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
-        self._microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
-        self._battery = BatteryIcon()
-        contents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
-        contents.add(self._microphone)
-        contents.add(self._battery)
-        self.add(contents)
-        add_class(self, "throat")
-
-    def show_state(self, battery: list | None, heard: bool) -> None:
-        size = _PUFFED if heard else _RESTING
-        self.set_size_request(size, size)
-        self.set_margin_start((_PUFFED - size) // 2)
-        self._microphone.set_pixel_size(_MICROPHONE if heard else _SMALL_MICROPHONE)
-        add_class(self, "puffed", heard)
         self._battery.set_level(battery)
+        add_class(self, "waiting", not newest)
+        add_class(self, "listening", listening)
 
 
 class BatteryIcon(Gtk.Box):
-    """An outline filled as far as the battery is. Red when nearly empty, green while charging."""
+    """Filled as far as the battery is. Red when nearly empty, green while charging."""
 
     def __init__(self) -> None:
         super().__init__(halign=Gtk.Align.CENTER, spacing=1)
         self._fill = Gtk.Box(halign=Gtk.Align.START)
-        self._case = case = Gtk.Box()
-        case.set_size_request(_BATTERY_WIDTH + 6, 14)  # with the border and a gap inside it
+        case = Gtk.Box()
+        case.set_size_request(_BATTERY_WIDTH + 6, 14)  # with a gap inside it
         case.pack_start(self._fill, False, False, 0)
         tip = Gtk.Box(valign=Gtk.Align.CENTER)
         tip.set_size_request(2, 5)
@@ -138,8 +114,7 @@ class BatteryIcon(Gtk.Box):
         percent, charging = level
         self._fill.set_size_request(max(_LEAST_FILL, round(_BATTERY_WIDTH * percent / 100)), -1)
         add_class(self._fill, "charging", charging)
-        for widget in (self._case, self._fill):
-            add_class(widget, "low", percent <= _LOW_PERCENT and not charging)
+        add_class(self._fill, "low", percent <= _LOW_PERCENT and not charging)
 
 
 class Stack:

@@ -106,7 +106,7 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.marked, ["Friday,", "Sam."])
         self.assertEqual(self.rec.retyped, len("FridaySam"))
 
-    def test_the_throat_rests_once_the_key_is_up(self):
+    def test_listening_ends_once_the_key_is_up(self):
         self.session.press()
         self.assertTrue(self.screen.listening)
         self.session.release()
