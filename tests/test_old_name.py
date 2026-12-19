@@ -1,7 +1,6 @@
 """The move from VibeKey, in a temporary home with stand-ins for systemctl and sudo. Nothing real is touched."""
 import fcntl
 import json
-import os
 import shutil
 import subprocess
 import sys
