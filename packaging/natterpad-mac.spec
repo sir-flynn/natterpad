@@ -14,7 +14,8 @@ from natterpad.desktop.icon import draw_app_icon  # noqa: E402
 
 ICON = ROOT / "build" / "natterpad.icns"
 ICON.parent.mkdir(exist_ok=True)
-draw_app_icon(512).save(ICON)
+MARGIN = 0.1  # what Apple's own icons leave clear
+draw_app_icon(1024, MARGIN).save(ICON, append_images=[draw_app_icon(size, MARGIN) for size in (32, 64, 128, 256, 512)])
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
 EXCLUDED = ["tkinter", "natterpad.linux", "natterpad.windows"]
 

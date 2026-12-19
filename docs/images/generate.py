@@ -4,16 +4,20 @@
 # ///
 """Builds the README artwork and social preview in this folder.
 
-Run with uv, which installs the packages listed above:
+Run with uv, which installs the packages listed above, and name a folder that holds the fonts:
 
-    uv run docs/images/generate.py path/to/Recursive.ttf
+    uv run docs/images/generate.py path/to/fonts
 
-The font is Recursive (SIL Open Font License), not kept in this repo. Download the variable font,
-"Recursive[CASL,CRSV,MONO,slnt,wght].ttf", from
-https://github.com/google/fonts/tree/main/ofl/recursive
+The fonts use the SIL Open Font License and are not kept in this repo. Download each variable font from
+https://github.com/google/fonts/tree/main/ofl and rename it as shown:
 
-Text is shaped with HarfBuzz and written as paths, so readers do not need the font. Rendering the
-social preview needs the Cairo library. To name another platform, change PLATFORMS.
+    grandstander/Grandstander[wght].ttf                      Grandstander.ttf
+    nunitosans/NunitoSans[YTLC,opsz,wdth,wght].ttf           NunitoSans.ttf
+    recursive/Recursive[CASL,CRSV,MONO,slnt,wght].ttf        Recursive.ttf
+
+Text is shaped with HarfBuzz and written as paths, so readers do not need the fonts. Rendering the
+social preview needs the Cairo library. To name another platform, change PLATFORMS. The toad and the
+colours come from the app itself.
 """
 import math
 import sys
@@ -23,33 +27,39 @@ import cairosvg
 import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 
-if len(sys.argv) != 2:
-    sys.exit("usage: uv run docs/images/generate.py path/to/Recursive.ttf")
-
-PLATFORMS = "Linux and Windows"
 OUT = Path(__file__).resolve().parent
-FACE = hb.Face(hb.Blob.from_file_path(sys.argv[1]))
-UPM = FACE.upem
+sys.path.insert(0, str(OUT.parents[1]))  # for the app's own artwork
 
-LIGHT = dict(panel="#DFE9EC", ink="#12343B", soft="#4A666E", body="#A9BAC0", edge="#7F959C",
-             cap="#F6FAFB", window="#FFFFFF", held="#FFC145", held_ink="#12343B", mark="#FFDD94")
-DARK = dict(panel="#12343B", ink="#EDF5F6", soft="#A3BBC1", body="#8DA3AA", edge="#5E7880",
-            cap="#EDF3F5", window="#0A242A", held="#FFC145", held_ink="#12343B", mark="#7A5A14")
-KEY_INK = "#12343B"
+from natterpad.desktop.artwork import Curve, toad  # noqa: E402
+from natterpad.palette import LEAF, POND, STRIPE, THROAT, TOAD  # noqa: E402
 
-TYPED = dict(MONO=1, CASL=0, wght=520, slnt=0, CRSV=0)
-SPOKEN = dict(MONO=0, CASL=1, wght=560, slnt=-13, CRSV=1)
-PLAIN = dict(MONO=0, CASL=0, wght=480, slnt=0, CRSV=0)
-BOLD = dict(MONO=0, CASL=0.35, wght=760, slnt=0, CRSV=0)
-TITLE = dict(MONO=0, CASL=1, wght=900, slnt=0, CRSV=0)
+if len(sys.argv) != 2:
+    sys.exit("usage: uv run docs/images/generate.py path/to/fonts")
+
+PLATFORMS = "Linux, Windows and Mac"
+FACES = {name: hb.Face(hb.Blob.from_file_path(Path(sys.argv[1], f"{name}.ttf")))
+         for name in ("Grandstander", "NunitoSans", "Recursive")}
+
+LIGHT = dict(panel="#D7E0B0", ink=POND, soft="#4F5738", body="#9BA57A", edge="#6F7A4E", cap="#FBF9EE",
+             window="#FFFFFF", frame=TOAD, held=STRIPE, caret=TOAD, mark=STRIPE, skin="#6F8A2A")
+DARK = dict(panel=POND, ink=THROAT, soft="#B4BD85", body="#8F9870", edge="#5E6743", cap="#F4F1E0",
+            window="#14190A", frame=STRIPE, held=STRIPE, caret=STRIPE, mark=TOAD, skin=LEAF)
+KEY_INK = POND  # also the voice on the held key's yellow ribbon
+
+TYPED = ("Recursive", dict(MONO=1, CASL=0, wght=520, slnt=0, CRSV=0))
+SPOKEN = ("Recursive", dict(MONO=0, CASL=1, wght=560, slnt=-13, CRSV=1))
+PLAIN = ("NunitoSans", dict(wght=600))
+BOLD = ("NunitoSans", dict(wght=850))
+TITLE = ("Grandstander", dict(wght=800))
 fonts = {}
 
 
 def get_font(style):
-    key = tuple(sorted(style.items()))
+    face, axes = style
+    key = (face, *axes.items())
     if key not in fonts:
-        fonts[key] = hb.Font(FACE)
-        fonts[key].set_variations(style)
+        fonts[key] = hb.Font(FACES[face])
+        fonts[key].set_variations(axes)
     return fonts[key]
 
 
@@ -60,7 +70,7 @@ def glyphs(text, size, style):
     buf.add_str(text)
     buf.guess_segment_properties()
     hb.shape(font, buf, {"liga": False, "dlig": False, "calt": False})
-    k, x, out = size / UPM, 0.0, []
+    k, x, out = size / font.face.upem, 0.0, []
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
         pen = SVGPathPen(None, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip("."))
         moved = Scaled(pen, k, x + pos.x_offset * k)
@@ -96,6 +106,22 @@ def text(x, y, s, size, style, fill, attr=""):
 
 def rect(x, y, w, h, r, fill, attr=""):
     return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{fill}" {attr}/>'
+
+
+# ---------- toad ----------
+def draw_toad(c, x, y, size):
+    parts = []
+    for shape in toad(c["skin"]):
+        if isinstance(shape, Curve):
+            steps = "".join(("C" if len(step) == 3 else "L") + " ".join(f"{px:g},{py:g}" for px, py in step)
+                            for step in shape.steps)
+            paint = (f'fill="none" stroke="{shape.colour}" stroke-width="{shape.width}" stroke-linecap="round"'
+                     if shape.width else f'fill="{shape.colour}"')
+            parts.append(f'<path d="M{shape.start[0]:g},{shape.start[1]:g}{steps}" {paint}/>')
+        else:
+            parts.append(f'<ellipse cx="{shape.x:g}" cy="{shape.y:g}" rx="{shape.across:g}" ry="{shape.down:g}" '
+                         f'fill="{shape.colour}"/>')
+    return f'<g transform="translate({x} {y}) scale({size / 64:g})">{"".join(parts)}</g>'
 
 
 # ---------- keypad ----------
@@ -149,8 +175,8 @@ def dots(x0, x1, cy, fill):
                    [x0 + 2 + 9 * i for i in range(int((x1 - x0) // 9))])
 
 
-def window(c, x, y, w, h, focus=True):
-    o = [rect(x, y, w, h, 14, c["window"], f'stroke="{c["held"] if focus else c["edge"]}" stroke-width="4"')]
+def window(c, x, y, w, h):
+    o = [rect(x, y, w, h, 14, c["window"], f'stroke="{c["frame"]}" stroke-width="4"')]
     o += [f'<circle cx="{x + 26 + 20 * i}" cy="{y + 24}" r="5.5" fill="{c["edge"]}"/>' for i in range(3)]
     return "".join(o)
 
@@ -166,18 +192,19 @@ def hero(c):
     kx, ky = 40, 30
     cy = ky + MIC_Y
     tx = 204
-    b = [text(tx, 102, "Natterpad", 94, TITLE, c["ink"]),
+    b = [text(tx, 102, "Natterpad", 86, TITLE, c["ink"]),
          text(tx + 3, 152, "Dictation", 42, BOLD, c["ink"])]
     wx, wy, ww, wh = 300, 184, 490, 172
     # the ribbon runs from the held key into the window
     b.append(rect(130, cy + 4, wx - 130, 56, 0, c["held"]))
-    b.append(bars(172, wx - 6, cy + 32, 3, 38, c["held_ink"]))
+    b.append(bars(172, wx - 6, cy + 32, 3, 38, KEY_INK))
     b.append(keypad(c, kx, ky))
+    b.append(draw_toad(c, 648, 44, 152))
     b.append(window(c, wx, wy, ww, wh))
     fx = wx + 28
     b.append(text(fx, wy + 88, "Words appear here", 34, TYPED, c["ink"]))
     b.append(text(fx, wy + 136, "as you speak", 34, TYPED, c["ink"]))
-    b.append(rect(fx + width("as you speak", 34, TYPED) + 4, wy + 106, 5, 40, 1, c["held"]))
+    b.append(rect(fx + width("as you speak", 34, TYPED) + 4, wy + 106, 5, 40, 1, c["caret"]))
     b.append(text(tx + 3, 416, "Hold the mic key and talk. Your words are", 28, PLAIN, c["ink"]))
     b.append(text(tx + 3, 454, "typed as you speak. It works offline.", 28, PLAIN, c["ink"]))
     return svg(830, 520, "".join(b), "Natterpad: hold the mic key and your words are typed as you speak", c=c)
@@ -188,17 +215,18 @@ def social(c):
     kx, ky = 84, 53
     cy = ky + MIC_Y * s
     tx = 300
-    b = [text(tx, 168, "Natterpad", 142, TITLE, c["ink"]),
+    b = [text(tx, 168, "Natterpad", 128, TITLE, c["ink"]),
          text(tx + 5, 236, "Dictation", 62, BOLD, c["ink"])]
     wx, wy, ww, wh = 440, 278, 756, 168
     b.append(rect(200, cy + 8, wx - 200, 66, 0, c["held"]))
-    b.append(bars(248, wx - 8, cy + 41, 3, 46, c["held_ink"]))
+    b.append(bars(248, wx - 8, cy + 41, 3, 46, KEY_INK))
     b.append(keypad(c, kx, ky, s))
+    b.append(draw_toad(c, 966, 54, 250))
     b.append(window(c, wx, wy, ww, wh))
     fx = wx + 34
     line = "Words appear as you speak"
     b.append(text(fx, wy + 108, line, 44, TYPED, c["ink"]))
-    b.append(rect(fx + width(line, 44, TYPED) + 6, wy + 69, 6, 52, 1, c["held"]))
+    b.append(rect(fx + width(line, 44, TYPED) + 6, wy + 69, 6, 52, 1, c["caret"]))
     for y, line in ((518, f"Offline typing for {PLATFORMS}."), (570, "Push-to-talk with the Ulanzi Vibe Key AU05.")):
         right = tx + 5 + width(line, 40, PLAIN)
         assert right <= wx + ww, f"{line!r} ends at {right:.0f}, past the window edge at {wx + ww}"
@@ -303,7 +331,7 @@ def demo(c, still=False):
         ww = width(w, 28, SPOKEN) if w else 29
         place.append((w, x, ww, t0, t1))
         grow += [(t0, x - 2), (t1, x + ww + 4)]
-        mark = dots(x, x + ww, mid, c["held_ink"]) if w is None else bars(x, x + ww, mid, i + 2, 40, c["held_ink"])
+        mark = dots(x, x + ww, mid, KEY_INK) if w is None else bars(x, x + ww, mid, i + 2, 40, KEY_INK)
         voice.append(f"<g {a.visible([(t1 - .05, end)], True)}>{mark}</g>")
         x += ww + (0 if w is None or spoken[min(i + 1, 8)][0] is None else 10)
     full = x + 8
@@ -377,7 +405,7 @@ def demo(c, still=False):
     pos = lambda co, ln: f"transform:translate({co * adv + 3:.1f}px,{ln * (l2 - l1)}px)"
     cls = a.keys([(t, pos(co, ln)) for t, co, ln in caret] + [(T, pos(0, 0))], "step-end")
     rest = f"transform:translate({(n2 + 2) * adv + 3:.1f}px,{l2 - l1}px)"
-    b.append(f'<g transform="translate({fx:.1f} {l1 - 34:.1f})"><rect {cls} style="{rest}" width="5" height="44" rx="1" fill="{c["held"]}"/></g>')
+    b.append(f'<g transform="translate({fx:.1f} {l1 - 34:.1f})"><rect {cls} style="{rest}" width="5" height="44" rx="1" fill="{c["caret"]}"/></g>')
     label = "Illustration: words appear while the mic key is held, um is left out, and the ending is corrected on release"
     return svg(830, 520, "".join(b), label, "" if still else a.css(), c=c)
 

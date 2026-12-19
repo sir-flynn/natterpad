@@ -56,6 +56,7 @@ class FakeScreen:
     def show(self, shown):
         self.queue = ["".join(text for text, _ in phrase) for phrase in shown.cards]
         self.words = self.queue[-1]
+        self.listening = shown.listening
         self.marked = [text for phrase in shown.cards for text, corrected in phrase if corrected]
 
     def hide(self):
@@ -99,6 +100,12 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.windows["first"], "Move lunch to Friday, then tell Sam. ")
         self.assertEqual(self.screen.marked, ["Friday,", "Sam."])
         self.assertEqual(self.rec.retyped, len("FridaySam"))
+
+    def test_the_throat_rests_once_the_key_is_up(self):
+        self.session.press()
+        self.assertTrue(self.screen.listening)
+        self.session.release()
+        self.assertFalse(self.screen.listening)
 
     def test_enter_pressed_early_loses_nothing(self):
         self.session.add_words(self.rec, "run the tests")
@@ -184,11 +191,19 @@ class PopupSessionTest(unittest.TestCase):
         self.session.add_words(other, "beta")
         return other
 
-    def test_a_phrase_of_unknown_place_keeps_its_turn(self):
+    def test_a_phrase_of_unknown_place_is_not_typed_into_a_known_window(self):
         other = self.queue_for_two_windows(None)
-        self.screen.focused = "first"
-        self.assertTrue(self.settle("Beta.", other))
-        self.assertEqual(self.screen.windows, {"first": "Alpha. Beta. ", "second": ""})
+        with mock.patch.object(popup_session, "RESUME_SECONDS", 0.3), \
+                self.assertLogs("natterpad.popup_session", "WARNING"):
+            self.assertFalse(self.settle("Beta.", other))
+        self.assertEqual(self.screen.windows, {"first": "", "second": ""})
+
+    def test_a_desktop_that_never_reports_the_focus_still_works(self):
+        self.screen.focused = self.rec.window = None
+        self.screen.windows[None] = ""
+        self.session.add_words(self.rec, "alpha")
+        self.assertTrue(self.settle("Alpha."))
+        self.assertEqual(self.screen.windows[None], "Alpha. ")
 
     def test_returning_after_another_phrase_was_typed_still_pauses(self):
         other = self.queue_for_two_windows("second")
@@ -243,10 +258,10 @@ class PopupSessionTest(unittest.TestCase):
                 self.assertEqual(self.rec.window, expected)
 
     def test_an_unknown_focus_is_not_taken_for_the_right_window(self):
-        self.rec.window = ""
-        for focused, elsewhere in (("", False), (None, True), ("second", True)):
-            self.screen.focused = focused
-            self.assertEqual(self.session._elsewhere(self.rec), elsewhere)
+        for window, focused, elsewhere in (("", "", False), ("", None, True), ("", "second", True),
+                                           (None, None, False), (None, "", True), (None, "second", True)):
+            self.rec.window, self.screen.focused = window, focused
+            self.assertEqual(self.session._elsewhere(self.rec), elsewhere, (window, focused))
 
     def test_cancel_while_the_phrase_is_being_typed(self):
         self.session.add_words(self.rec, "move lunch to Friday")
@@ -340,8 +355,8 @@ class ViewTest(unittest.TestCase):
 
     def test_a_long_queue_keeps_the_oldest_and_the_newest(self):
         cards = [plain(str(number)) for number in range(6)]
-        self.assertEqual(stack(cards).cards, (cards[0], *cards[3:]))
-        self.assertEqual(stack(cards[:2]).cards, tuple(cards[:2]))
+        self.assertEqual(stack(cards, True).cards, (cards[0], *cards[3:]))
+        self.assertEqual(stack(cards[:2], True).cards, tuple(cards[:2]))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
 </picture>
 </p>
 
@@ -106,7 +106,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Setup`.
 3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
-4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
+4. Wait for the toad near the clock to turn green and open its eyes. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon, or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
@@ -123,7 +123,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
-- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop. Recording always ends after 10 minutes.
+- If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
@@ -139,7 +139,7 @@ For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested au
 3. Open the `.dmg` file and drag Natterpad to **Applications**.
 4. Open Natterpad from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
 5. Allow the two permissions below when asked. Natterpad restarts itself after the second one.
-6. Wait for the menu bar icon to turn amber. The first start downloads the speech model (about 150 MB).
+6. Wait for the toad in the menu bar to turn green and open its eyes. The first start downloads the speech model (about 150 MB).
 
 | Permission | Why |
 | --- | --- |
@@ -150,7 +150,7 @@ If macOS also asks for **Input Monitoring**, that is for noticing other keys too
 
 macOS 27 is untested. It calls the second permission **Device Control and Data Access**, or **System & App Protection Override** from 27.3.
 
-**Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
+**Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
 **Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
@@ -221,7 +221,7 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 - With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME 49 or later, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
-- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat is puffed up while it hears you, and the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This is new, and has not been tried with a real keypad yet.

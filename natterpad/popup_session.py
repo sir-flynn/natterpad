@@ -45,6 +45,11 @@ class PopupDictation(Dictation):
         if self.busy:
             self._show()
 
+    def release(self) -> None:
+        super().release()
+        if self.busy:
+            self._show()
+
     def cancel(self) -> None:
         """Delete the previous word: in the pop-up if there are any, otherwise in the window."""
         with self._typing:
@@ -108,9 +113,9 @@ class PopupDictation(Dictation):
         """Draw every phrase in the queue, or for a moment the one that has just been typed."""
         with self._drawing:
             if phrases := self._phrases():
-                self._popup.show(stack([rec.card for rec in phrases]))
+                self._popup.show(stack([rec.card for rec in phrases], self._rec is phrases[-1]))
             elif typed:
-                self._popup.show(View((typed.card,), FINAL_SECONDS))
+                self._popup.show(View((typed.card,), seconds=FINAL_SECONDS))
             else:
                 self._popup.hide()
 
@@ -134,8 +139,7 @@ class PopupDictation(Dictation):
     def _deliver(self, phrase: _Finished, earlier: list[_Finished]) -> bool:
         """Type this phrase if it is its turn. True once it has been dealt with."""
         rec, on_typed = phrase
-        focused = self._focus.window() if earlier else None
-        if any(other.window in {rec.window, focused} for other, _ in earlier):
+        if any(other.window == rec.window for other, _ in earlier):
             rec.ready_at = time.monotonic()
             return False
         typed_before = rec.typed_at
@@ -164,8 +168,8 @@ class PopupDictation(Dictation):
                     rec.away_at = time.monotonic()
 
     def _elsewhere(self, rec: Recording) -> bool:
-        """A whole phrase is at stake, so going from an app that reports no focus to one that does counts too."""
-        return self._focus.window() != "" if rec.window == "" else super()._elsewhere(rec)
+        """A whole phrase is at stake, so a phrase of unknown place is typed only while the focus is unknown too."""
+        return self._focus.window() != rec.window
 
     def _away(self, rec: Recording) -> bool:
         """Also true while the user is at the keyboard, as a held Ctrl would turn letters into shortcuts."""
