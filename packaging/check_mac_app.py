@@ -71,7 +71,7 @@ def permission(service: str, everyone: bool, requirement: str = "NULL") -> None:
 
 def choose(item: str) -> str:
     """Click the menu bar icon, then an item. Returns the names of every item."""
-    icon = 'tell application "System Events" to tell process "VibeKey"\nset icon to menu bar item 1 of menu bar 2\n'
+    icon = 'tell application "System Events" to tell process "VibeKey"\nset icon to menu bar item 1 of menu bar (count of menu bars)\n'
     subprocess.Popen(["osascript", "-e", f"{icon}click icon\nend tell"])
     pump(2)
     names = run("osascript", "-e", f"{icon}get name of menu items of menu 1 of icon\nend tell")

@@ -11,12 +11,12 @@ class NamesTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patcher = mock.patch.dict(os.environ, {"APPDATA": folder.name, "XDG_CONFIG_HOME": folder.name})
+        patcher = mock.patch.dict(os.environ, dict.fromkeys(("APPDATA", "XDG_CONFIG_HOME", "HOME"), folder.name))
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def write(self, data: bytes):
-        names_file().parent.mkdir()
+        names_file().parent.mkdir(parents=True)
         names_file().write_bytes(data)
 
     def test_defaults_without_a_file(self):

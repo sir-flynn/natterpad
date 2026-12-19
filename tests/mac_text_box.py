@@ -9,7 +9,7 @@ import threading
 
 from AppKit import (
     NSApplication, NSApplicationActivationPolicyRegular, NSBackingStoreBuffered, NSMakeRect,
-    NSRunningApplication, NSSecureTextField, NSTextView, NSWindow, NSWindowStyleMaskTitled,
+    NSSecureTextField, NSTextView, NSWindow, NSWindowStyleMaskTitled,
 )
 from PyObjCTools import AppHelper
 
@@ -25,13 +25,18 @@ class Boxes:
 
     def answer(self, line: str) -> None:
         command, _, place = line.strip().partition(" ")
-        if command == "focus":
-            window, box = self._places[place]
-            NSRunningApplication.currentApplication().activateWithOptions_(2)
-            window.makeKeyAndOrderFront_(None)
-            window.makeFirstResponder_(box)
+        if command == "focus" and not self._focus(place):
+            AppHelper.callLater(0.2, self.answer, line)  # macOS may ignore an app that has only just started
+            return
         print(json.dumps({"first": str(self._first.string()), "second": str(self._second.string()),
                           "secret": str(self._secret.stringValue())}), flush=True)
+
+    def _focus(self, place: str) -> bool:
+        window, box = self._places[place]
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        window.makeKeyAndOrderFront_(None)
+        window.makeFirstResponder_(box)
+        return window.isKeyWindow()
 
 
 def _window(title: str, left: int) -> tuple[NSWindow, NSTextView]:
