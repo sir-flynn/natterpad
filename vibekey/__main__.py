@@ -1,4 +1,4 @@
-"""VibeKey daemon: hold F13 to dictate into the focused window. F14 deletes it."""
+"""VibeKey daemon: hold F13 to dictate. Release reviews the phrase. F14 deletes one word."""
 import logging
 import os
 import queue
@@ -14,13 +14,25 @@ from .config import (
 from .keypad import Keypad, find_keyboard
 from .recorder import Recording, secure_runtime_dir, start_recording
 from .transcriber import Transcriber
-from .typer import Typer
+from .typer import Typer, typeable
 
 log = logging.getLogger("vibekey")
 
 
+def drop_last_word(text: str) -> tuple[str, str]:
+    """Return the text with its last word removed, and the removed piece."""
+    if not text:
+        return "", ""
+    index = len(text)
+    while index > 0 and text[index - 1].isspace():
+        index -= 1
+    while index > 0 and not text[index - 1].isspace():
+        index -= 1
+    return text[:index], text[index:]
+
+
 class Dictation:
-    """Hold-to-talk session. Words are typed while F13 is held. F14 deletes the latest one."""
+    """Hold-to-talk session. Words appear while F13 is held. F14 removes one word."""
 
     def __init__(self, jobs: queue.Queue, typer: Typer) -> None:
         self._jobs = jobs
@@ -29,7 +41,7 @@ class Dictation:
         self._rec: Recording | None = None
         self._generation = 0
         self._live: list[Recording] = []
-        self._typed = 0
+        self._screen = ""
 
     def press(self) -> None:
         with self._lock:
@@ -55,70 +67,97 @@ class Dictation:
             rec.release()
 
     def cancel(self) -> None:
+        """Delete the previous dictated word. One press, one word."""
         with self._lock:
-            self._generation += 1
-            held = self._rec
-            self._rec = None
-            live = list(self._live)
-            keys = sum(rec.typed for rec in live)
-            if held is not None and held not in live:
-                keys += held.typed
-            for rec in live:
-                rec.typed = 0
-            if held is not None:
-                held.typed = 0
-            if keys == 0 and not live and held is None:
-                keys = self._typed
-                self._typed = 0
-        for rec in live:
-            rec.abort()
-        if held is not None and held not in live:
-            held.abort()
-        if keys:
-            self._typer.backspace(keys)
+            remaining, removed = drop_last_word(self._screen)
+            if not removed:
+                return
+            self._screen = remaining
+            for rec in self._live:
+                if rec.screen.endswith(removed):
+                    rec.screen = rec.screen[:-len(removed)]
+                    rec.dropped += 1
+                    break
+            self._typer.backspace(len(removed))
 
     def current(self, generation: int) -> bool:
         with self._lock:
             return generation == self._generation
 
-    def add_keys(self, rec: Recording, count: int) -> bool:
+    def type_owned(self, rec: Recording, text: str) -> bool:
+        shown = typeable(text)
+        if not shown:
+            return True
         with self._lock:
             if rec.generation != self._generation:
                 return False
-            rec.typed += count
+            self._typer.type(shown)
+            rec.screen += shown
+            self._screen += shown
             return True
 
-    def finish_job(self, rec: Recording, keep: bool) -> None:
+    def settle(self, rec: Recording, reviewed: str) -> bool:
+        """Replace this utterance with the full-phrase review, then leave one trailing space."""
+        shown = typeable(reviewed).strip()
+        with self._lock:
+            if rec.generation != self._generation:
+                return False
+            if not shown or shown == rec.screen.strip():
+                if rec.screen and not rec.screen.endswith(" "):
+                    self._typer.type(" ")
+                    rec.screen += " "
+                    self._screen += " "
+                rec.dropped = 0
+                return True
+            old = rec.screen
+            if old and self._screen.endswith(old):
+                self._screen = self._screen[:-len(old)]
+            elif old:
+                return False
+            if old:
+                self._typer.backspace(len(old))
+            shown += " "
+            self._typer.type(shown)
+            rec.screen = shown
+            self._screen += shown
+            for _ in range(rec.dropped):
+                remaining, removed = drop_last_word(self._screen)
+                if not removed:
+                    break
+                self._screen = remaining
+                if rec.screen.endswith(removed):
+                    rec.screen = rec.screen[:-len(removed)]
+                self._typer.backspace(len(removed))
+            rec.dropped = 0
+            return True
+
+    def finish_job(self, rec: Recording) -> None:
         with self._lock:
             if rec in self._live:
                 self._live.remove(rec)
-            if keep and rec.generation == self._generation and rec.typed:
-                self._typed = rec.typed
 
     def revert(self, rec: Recording) -> None:
         with self._lock:
-            count = rec.typed
-            rec.typed = 0
-        if count:
-            self._typer.backspace(count)
+            old = rec.screen
+            if old and self._screen.endswith(old):
+                self._screen = self._screen[:-len(old)]
+            rec.screen = ""
+        if old:
+            self._typer.backspace(len(old))
 
 
-def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber, typer: Typer,
+def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
               committed_until: float, final: bool) -> float:
     if rec.released_at and time.monotonic() - rec.released_at > STALE_SECONDS:
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
-    if not text or not session.current(rec.generation):
-        return committed_until
-    typed = typer.type(text)
-    if not session.add_keys(rec, typed):
-        typer.backspace(typed)
+    if not text or not session.type_owned(rec, text):
         return committed_until
     return committed_until_next
 
 
-def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, typer: Typer) -> bool:
+def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber) -> bool:
     """Type words as they stabilise. Returns True when the utterance should stay undoable."""
     committed_until = 0.0
     seen = -1
@@ -129,7 +168,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         if not final and count == seen:
             return
         seen = count
-        committed_until = _type_new(rec, session, transcriber, typer, committed_until, final)
+        committed_until = _type_new(rec, session, transcriber, committed_until, final)
 
     while not rec.aborted and session.current(rec.generation):
         if not rec.released:
@@ -148,22 +187,17 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             session.revert(rec)
             return False
         pump(True)
-        if rec.typed and session.current(rec.generation):
-            typed = typer.type(" ")
-            if not session.add_keys(rec, typed):
-                typer.backspace(typed)
-                return False
-        return session.current(rec.generation)
+        reviewed = transcriber.review(rec.samples())
+        return session.settle(rec, reviewed) and session.current(rec.generation)
     return False
 
 
-def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dictation, typer: Typer) -> None:
+def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dictation) -> None:
     failures = 0
     while True:
         rec: Recording = jobs.get()
-        keep = False
         try:
-            keep = stream_utterance(rec, session, transcriber, typer)
+            stream_utterance(rec, session, transcriber)
             failures = 0
         except Exception:
             failures += 1
@@ -172,7 +206,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dicta
                 os._exit(1)  # let systemd restart with a fresh CUDA context
         finally:
             rec.stop()
-            session.finish_job(rec, keep)
+            session.finish_job(rec)
 
 
 def wait_for_keyboard():
@@ -188,7 +222,7 @@ def main() -> None:
     typer = Typer()
     session = Dictation(jobs, typer)
     worker = threading.Thread(target=dictation_worker, daemon=True,
-                              args=(jobs, Transcriber(), session, typer))
+                              args=(jobs, Transcriber(), session))
     worker.start()
     dev = wait_for_keyboard()
     passthrough = UInput.from_device(dev, name="vibekey-passthrough")

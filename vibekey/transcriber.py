@@ -12,6 +12,32 @@ from .config import (
 log = logging.getLogger(__name__)
 
 
+def phrase_from_words(words: list[tuple[float, float, str]]) -> str:
+    """Rebuild one phrase. A full stop stays only when the speaker actually paused."""
+    pieces: list[str] = []
+    lowered_next = False
+    for index, (_start, end, raw) in enumerate(words):
+        token = raw.strip()
+        if not token:
+            continue
+        gap = words[index + 1][0] - end if index + 1 < len(words) else 1.0
+        false_stop = token.endswith(".") and not token.endswith("...") and token.count(".") == 1 and len(token) > 2
+        if false_stop and gap < 0.45:
+            token = token[:-1]
+            if gap >= 0.25:
+                token += ","
+            lowered_next = True
+        else:
+            if lowered_next and token[:1].isupper() and token[1:2].islower():
+                token = token[:1].lower() + token[1:]
+            lowered_next = False
+        bare = token.rstrip(",.").lower()
+        if pieces and pieces[-1].rstrip(",.").lower() == bare:
+            continue
+        pieces.append(token)
+    return " ".join(pieces)
+
+
 def select_new_words(words: list[tuple[float, float, str]], committed_until: float,
                      duration: float, final: bool, lag: float = COMMIT_LAG) -> tuple[str, float]:
     """Words stable enough to type. Times are seconds in the whole utterance."""
@@ -56,3 +82,18 @@ class Transcriber:
             for word in segment.words or []:
                 words.append((start + word.start, start + word.end, word.word))
         return select_new_words(words, committed_until, duration, final)
+
+    def review(self, audio: np.ndarray) -> str:
+        """One pass over the whole utterance, then punctuation that matches the pauses."""
+        if len(audio) / SAMPLE_RATE < 0.3:
+            return ""
+        segments, _ = self._model.transcribe(
+            audio, language=WHISPER_LANGUAGE, vad_filter=True, beam_size=5,
+            word_timestamps=True, without_timestamps=False, condition_on_previous_text=True,
+            temperature=0.0, hallucination_silence_threshold=2.0,
+        )
+        words: list[tuple[float, float, str]] = []
+        for segment in segments:
+            for word in segment.words or []:
+                words.append((word.start, word.end, word.word))
+        return phrase_from_words(words)

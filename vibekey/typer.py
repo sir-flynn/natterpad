@@ -28,6 +28,11 @@ _SHIFTED = {
 _KEY_DELAY = 0.008
 
 
+def typeable(text: str) -> str:
+    """The characters that will actually be sent, in order."""
+    return "".join(char for char in text.translate(_NORMALISE) if _keystroke(char))
+
+
 def _keystroke(char: str) -> tuple[int, bool] | None:
     if char.isascii() and char.isalpha():
         return getattr(e, f"KEY_{char.upper()}"), char.isupper()

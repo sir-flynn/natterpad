@@ -35,7 +35,8 @@ class Recording:
     def __init__(self, node: str) -> None:
         self.released_at = 0.0
         self.generation = 0
-        self.typed = 0
+        self.screen = ""
+        self.dropped = 0
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()

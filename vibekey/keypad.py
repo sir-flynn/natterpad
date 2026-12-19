@@ -1,5 +1,5 @@
-"""Grabs the AU05 keyboard node. F13 is push-to-talk, F14 undoes the last
-dictation, and every other key is passed through unchanged."""
+"""Grabs the AU05 keyboard node. F13 is push-to-talk, F14 deletes one word,
+and every other key is passed through unchanged."""
 import logging
 from collections.abc import Callable
 
