@@ -1,19 +1,21 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
+  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk dictation for the Ulanzi Vibe Key AU05 on Linux, Windows and Mac. A drawing of the keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
 </picture>
 </p>
 
-# Natterpad
+# Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)
 
-**Offline dictation for the Ulanzi Vibe Key (AU05): push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac), with Whisper speech-to-text.**
+**Free, open-source, push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac). Hold the mic key, talk, and your words are typed into whatever window you are using.**
 
-Natterpad is an independent project, not affiliated with or endorsed by Ulanzi, who make the [keypad](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018).
+It is made for one keypad, the [Ulanzi Vibe Key AU05](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018), and doesn't work without it. Speech is turned into text on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your voice never leaves it. There is no account, API key or subscription.
 
-[Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
-Hold the mic key and talk. Words appear in the focused window while you hold it, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+[Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+
+Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Words appear while you hold the key. Let go and the phrase is checked once more, with only the changed ending retyped. If you would rather see the words before they are typed, turn on [the pop-up](#the-pop-up).
 
 <p>
 <picture>
@@ -27,11 +29,80 @@ Hold the mic key and talk. Words appear in the focused window while you hold it,
 
 ## Features
 
-- **Types into the focused window.** Text arrives through a virtual keyboard, so apps need no plugin.
+**Typing**
+
+- **Live typing.** Words arrive in the window as you speak, through a virtual keyboard, so apps need no plugin.
+- **Or a pop-up first.** [The pop-up](#the-pop-up) shows your words, highlights what it corrected, and then types them once. It is solid while you talk and see-through afterwards. As the words are typed they fade out of it, and it closes when they are done.
+- **No waiting between phrases.** In the pop-up, new phrases stack up and are typed in order.
+- **Stays with your window.** A phrase goes to the window you started it in. If you switch away, it [waits for you to come back](#privacy-and-security).
+- **Leaves your clipboard alone.** It is never used.
+
+**Keys**
+
+- **Confirm can be early.** Press it before the words have arrived, and Enter is sent after them.
+- **Cancel takes back the last word,** and an Enter that is still waiting.
+
+**Words**
+
+- **Hears whispering.** Hold the keypad close and [whisper](#can-i-dictate-by-whispering).
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
-- **Leaves your other keyboards alone.** Only the keypad is captured on Linux, and only F13 and F14 on Windows and Mac.
+
+**Everyday use**
+
+- **Works offline,** once the speech model has downloaded.
+- **Shows the battery.** There is an icon in the pop-up, and [a warning](#battery-warning) when it is low.
+- **Knows your screen.** With several screens on GNOME, the pop-up appears on [the one in use](#the-pop-up).
+- **Changes settings without a restart.**
+- **Counts the time you save.** [Your stats](#your-stats) keep numbers, never words.
+- **Leaves your other keys alone.** On Linux only the keypad is captured. On a Mac only F13 and F14 are, and on Windows also Enter while a phrase is on its way.
+
+| | Linux | Windows | Mac |
+| --- | --- | --- | --- |
+| Live typing, names, stats | Yes | Yes | Yes |
+| Confirm waits for your words | Yes | Yes | Not yet |
+| Pop-up, battery icon and warnings | Yes | Yes | Not yet |
+| Used with a real keypad | Yes | Not yet | Not yet |
+
+## How much time can dictation save?
+
+On one person's first day with Natterpad, it saved 19 minutes.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/time-back-dark.svg">
+  <img src="docs/images/time-back-light.svg" width="830" alt="Bar chart, drawn to scale: 19 minutes back in one day. Typing 2,408 words at 68 words a minute takes 36 min 36 s. Saying them took 17 min 29 s. In the 19 minutes between, a toad rests with a hot drink, marked: yours again. One person's first day.">
+</picture>
+</p>
+
+That was 19 December 2026. They dictated 2,408 words in 109 phrases, and held the mic key for 17 min 29 s, pauses included. Typing the same text at their own 68 words a minute would have taken 36 min 36 s. The average phrase was 22 words, and the longest 97.
+
+At the same pace, 1,000 words work out like this:
+
+| Your typing speed | Typing | Talking | Saved |
+| --- | --- | --- | --- |
+| 68 words a minute, as on that day | 15 min | 7 min | 8 min |
+| 40 words a minute, the app's starting guess | 26 min | 7 min | 19 min |
+
+This is arithmetic from one day, not a promise. It assumes you talk at the same pace and use words of similar length. Typing speed counts five characters as a word, as typing tests do. Waiting for the last words to appear, and fixing mistakes, are not counted. The faster you type, the less you save.
+
+Your own figures are in [your stats](#your-stats).
+
+## Can I dictate by whispering?
+
+Yes. Hold the mic key with the keypad about 3 to 5 cm from your mouth, and whisper. It is for the shared office, or the room where somebody is asleep.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/whisper-dark.svg">
+  <img src="docs/images/whisper-light.svg" width="830" alt="Someone asleep? Just whisper. One toad whispers into the keypad, held 3 to 5 cm from its mouth, and the words Home by six are typed in a window. Beside it another toad sleeps under a blanket.">
+</picture>
+</p>
+
+Quiet speech is kept by a more sensitive speech filter. A voiceless whisper from too far away can still be missed, so if words go missing, move the keypad closer first. Whispering is new and still being tuned.
+
+The Whisper in "Whisper speech-to-text" is only the name of the speech model. It hears normal speech too.
 
 ## Requirements
 
@@ -232,11 +303,28 @@ This has not been tried with a real keypad on Windows yet.
 
 Linux and Windows only. It is not on the Mac yet.
 
-A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes. If the keypad doesn't answer, it is asked again after the next phrase.
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Your stats
+
+`natterpad stats` shows what dictation gives you back:
+
+- **Time saved,** today, over seven days and in total. Set your own typing speed first, or it assumes 40 words a minute.
+- **Speed:** how fast you speak next to how fast you type.
+- **Habits:** your streak of days in a row, best day and busiest hour, so you can see whether talking is becoming natural.
+- **Words by day and by hour,** with your longest and average phrase.
+- **Tidying:** how many fillers were cut and phrases corrected.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/thought-dark.svg">
+  <img src="docs/images/thought-light.svg" width="830" alt="Say it before it slips away. Two rows of blocks, one block for each word: ten seconds of talking is 23 words, and ten seconds of typing is about 11. One person's averages on their first day: 138 words a minute spoken and 68 typed.">
+</picture>
+</p>
+
+On the day [described above](#how-much-time-can-dictation-save), one person spoke at 138 words a minute and typed at 68. In ten seconds that is 23 words against about 11, so more of a thought is down before it slips away.
 
 ```bash
 natterpad stats           # time saved, charts, streaks and more
@@ -257,7 +345,11 @@ Only counts are kept, such as words per day and which hours you dictate in. What
 
 ### Does the Ulanzi Vibe Key work on Linux?
 
-Yes. Linux sees it as a USB keyboard and microphone. This project adds hold-to-talk dictation. You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
+Yes. Linux sees it as a USB keyboard and microphone, and Natterpad adds hold-to-talk dictation. Ulanzi itself [lists only Windows and macOS](https://www.ulanzi.com/products/au05-vibe-key-ai-voice-input-keypad-i018). You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
+
+### Does the Ulanzi Vibe Key turn speech into text by itself?
+
+No. It is a microphone with keys and a knob, and [needs voice typing software](https://www.ulanzi.com/products/au05-vibe-key-ai-voice-input-keypad-i018) on the computer. Natterpad is a free, offline choice.
 
 ### Does it work on Windows?
 
@@ -269,7 +361,7 @@ Yes, there is [an app](#install-on-a-mac) for Macs with Apple silicon. It hasn't
 
 ### Does it work offline?
 
-Yes, once the speech model has downloaded. There is no account, API key or subscription.
+Yes, once the speech model has downloaded. Your speech is never sent anywhere. There is no account, API key or subscription.
 
 ### Does it work on Wayland?
 
@@ -277,7 +369,19 @@ Yes, it was developed on GNOME with Wayland. It types through a kernel-level vir
 
 ### Can I dictate to Claude Code, ChatGPT or my code editor?
 
-Yes. It types like a normal keyboard, so it works wherever you can type.
+Yes. It types like a normal keyboard, so it works wherever you can type. Hold the mic key and say your prompt, then press Confirm to send it. It writes down what you say, and has no spoken commands for writing code.
+
+### Is Natterpad a free, offline alternative to Wispr Flow?
+
+Yes, if you have the AU05 keypad and dictate in English. Natterpad is free, open source and transcribes on your computer, while Wispr Flow's help pages say its [transcription needs internet access](https://docs.wisprflow.ai/articles/2772472373-what-is-flow). Natterpad has no phone app. Without the keypad, try [Handy](https://github.com/cjpais/Handy), which is also free, open source and offline.
+
+### Is dictation faster than typing?
+
+It was for the one person measured here, who spoke at 138 words a minute and typed at 68. [See the figures](#how-much-time-can-dictation-save), and run `natterpad stats` for your own.
+
+### Can I whisper to it?
+
+Yes. [Hold the keypad 3 to 5 cm from your mouth](#can-i-dictate-by-whispering). From further away, a voiceless whisper can be missed.
 
 ### Can I use it without an NVIDIA GPU?
 
@@ -286,6 +390,10 @@ Yes, on the [CPU](#settings), but words appear much more slowly. AMD and Intel G
 ### Can I use another microphone or keypad?
 
 Not at the moment. It looks for the AU05 specifically.
+
+### Which languages can I dictate in?
+
+English only.
 
 ## Privacy and security
 
