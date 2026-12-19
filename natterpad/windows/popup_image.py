@@ -4,11 +4,11 @@ from PIL import Image, ImageDraw, ImageFont
 from ..battery import Battery
 from ..palette import POND, QUIET, STRIPE, THROAT, TOAD
 from ..popup import Card, View
-from .popup_icons import draw_icons
+from .throat import ACROSS, draw_throat
 
-_WIDTH, _FONT, _LINE, _RADIUS = 640, 19, 27, 26  # at 100% scaling
-_PADDING, _SIDE, _TEXT_LEFT = 15, 22, 68  # above and below the text, at the sides, and to the right of the icons
-_BORDER, _BETWEEN = 2, 8
+_WIDTH, _PADDING, _TEXT_LEFT, _FONT, _LINE, _RADIUS = 656, 18, 82, 19, 27, 26  # at 100% scaling
+_BULGE, _INSET = 8, 4  # how far the throat stands out, to the left and above and below
+_BORDER, _BETWEEN = 2, 4
 
 
 def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float) -> Image.Image:
@@ -33,15 +33,17 @@ def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: boo
         return round(size * scale)
 
     fill, edge = (POND, TOAD) if newest else (TOAD, POND)
-    lines = _wrap(card, font, px(_WIDTH - _TEXT_LEFT - _SIDE))
+    lines = _wrap(card, font, px(_WIDTH - _TEXT_LEFT - _PADDING))
     text_height = len(lines) * _LINE
-    height = text_height + 2 * _PADDING
-    image = _draw_panel((px(_WIDTH), px(height)), px(_RADIUS), px(_BORDER), fill, edge)
-    icons = draw_icons(listening, battery, scale)
-    image.alpha_composite(icons, (px(_SIDE), (image.height - icons.height) // 2))
+    height = max(ACROSS, text_height + 2 * _PADDING)
+    image = Image.new("RGBA", (px(_WIDTH), px(height)))
+    _draw_panel(image, (px(_BULGE), px(_INSET)), px(_RADIUS), px(_BORDER), fill, edge)
+    throat = draw_throat(battery, STRIPE if listening else edge, scale)  # yellow while it listens
+    image.alpha_composite(throat, (0, (image.height - throat.height) // 2))
     draw = ImageDraw.Draw(image)
+    top = (height - text_height) / 2
     for number, line in enumerate(lines):
-        x, middle = float(px(_TEXT_LEFT)), px(_PADDING + (number + 0.5) * _LINE)
+        x, middle = float(px(_TEXT_LEFT)), px(top + (number + 0.5) * _LINE)
         for text, corrected in line:
             end = x + font.getlength(text)
             if corrected:
@@ -68,9 +70,11 @@ def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[tup
     return lines
 
 
-def _draw_panel(size: tuple[int, int], radius: int, border: int, fill: str, edge: str) -> Image.Image:
+def _draw_panel(image: Image.Image, corner: tuple[int, int], radius: int, border: int, fill: str, edge: str) -> None:
+    """Fill the picture from this corner to the right, leaving the same space below as above."""
     smooth = 4
+    size = (image.width - corner[0], image.height - 2 * corner[1])
     panel = Image.new("RGBA", (size[0] * smooth, size[1] * smooth))
     ImageDraw.Draw(panel).rounded_rectangle((0, 0, panel.width - 1, panel.height - 1), radius * smooth, fill=fill,
                                             outline=edge, width=border * smooth)
-    return panel.resize(size, Image.Resampling.LANCZOS)
+    image.alpha_composite(panel.resize(size, Image.Resampling.LANCZOS), corner)

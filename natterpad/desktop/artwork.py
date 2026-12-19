@@ -81,9 +81,8 @@ def _smile(top: float) -> Curve:
     return Curve((12, top + 29), (((24, top + 34), (40, top + 34), (52, top + 29)),), POND, 4)
 
 
-def microphone(colour: str) -> tuple[Shape, ...]:
-    return (
-        Curve((32, 16), (((32, 28),),), colour, 22),
-        Curve((13, 30), (((13, 55), (51, 55), (51, 30)),), colour, 6.5),
-        Curve((32, 49), (((32, 58),),), colour, 6.5),
-    )
+MICROPHONE: tuple[Shape, ...] = (
+    Curve((32, 16), (((32, 28),),), POND, 22),
+    Curve((13, 30), (((13, 55), (51, 55), (51, 30)),), POND, 6.5),
+    Curve((32, 49), (((32, 58),),), POND, 6.5),
+)
