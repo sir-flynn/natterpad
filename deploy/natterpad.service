@@ -14,7 +14,7 @@ UMask=0077
 LimitCORE=0
 LockPersonality=yes
 SystemCallArchitectures=native
-# PipeWire is a local socket. Internet is only for the first Whisper download.
+# PipeWire is a local socket. Internet is only for the first Whisper download and the daily update check.
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 
 [Install]

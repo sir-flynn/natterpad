@@ -11,7 +11,7 @@
 
 Natterpad is an independent project, not affiliated with or endorsed by Ulanzi, who make the [keypad](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018).
 
-[Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+[Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Updates](#updates) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Hold the mic key and talk. Words appear in the focused window while you hold it, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
@@ -154,7 +154,7 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
-**Updating:** quit Natterpad and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu. Natterpad asks for each permission once per version, and after that only from its menu.
+**After an [update](#updates):** without an Apple developer signature, macOS treats each version as a new app. Expect to allow the permissions again, and perhaps to choose **Open Anyway**. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu. Natterpad asks for each permission once per version, and after that only from its menu.
 
 **Limits:**
 
@@ -194,6 +194,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `correction` | `on` | Check each phrase again when the key is released |
 | `display` | `live` | `live` types words into the window as you talk. `popup` shows them in a [pop-up](#the-pop-up) first, and is not on the Mac yet |
 | `stats` | `on` | Count words and time |
+| `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
@@ -234,6 +235,25 @@ A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natt
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
+## Updates
+
+Natterpad tells you once when there is a new version. Nothing is installed until you ask for it:
+
+- **Linux:** run `natterpad update`. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If the new version doesn't start, the old one is put back. It refuses to touch a folder with your own changes in it.
+- **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. On a Mac you then have to [allow the permissions again](#install-on-a-mac).
+
+Dictation pauses while the new version is put in place. Your settings, names, stats and speech model are kept.
+
+Every release is signed, and an update that isn't signed by Natterpad's own key is refused. [SECURITY.md](SECURITY.md) says what that protects you from.
+
+**What is contacted:** about once a day, Natterpad fetches one small file from this project's releases on `github.com`, which passes the request on to `githubusercontent.com`. It asks again after an hour if there is no answer. As with any web request, GitHub sees your IP address, and it sees that the request is from Natterpad. Nothing else is sent, not even your version. To turn it off:
+
+```bash
+natterpad settings set updates off
+```
+
+`natterpad update` and the menu item still work then, and contact GitHub only when you use them.
+
 ## Your stats
 
 ```bash
@@ -267,7 +287,7 @@ Yes, there is [an app](#install-on-a-mac) for Macs with Apple silicon. It hasn't
 
 ### Does it work offline?
 
-Yes, once the speech model has downloaded. There is no account, API key or subscription.
+Yes, once the speech model has downloaded. There is no account, API key or subscription. It looks for [updates](#updates) about once a day, which you can turn off, and carries on without them when you are offline.
 
 ### Does it work on Wayland?
 
@@ -289,7 +309,7 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
-- The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
+- The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
 - If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
@@ -323,7 +343,7 @@ Then delete this folder and restart the computer, which removes the remaining ke
 uv run python -m unittest discover tests  # run the tests
 ```
 
-On Windows and Mac, `uv run python -m natterpad` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller.
+On Windows and Mac, `uv run python -m natterpad` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller. [RELEASING.md](RELEASING.md) says how to publish a version.
 
 Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 
