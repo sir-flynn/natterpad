@@ -11,7 +11,8 @@ from natterpad.version import VERSION
 from tests.linux_update_case import RESTART, RESYNC, ROOT, SUDO, SYNC, LinuxUpdateCase, git
 from tests.update_case import NEWER
 
-_ENDINGS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+if sys.platform == "linux":
+    from natterpad.linux.signals import ENDINGS
 
 
 @unittest.skipUnless(sys.platform == "linux", "Linux only")
@@ -41,13 +42,13 @@ class RollbackTest(LinuxUpdateCase):
         self.script(self.home / "stubs/uv", f'echo uv "$@" >> {self.home}/calls\n'
                                             f'[ -n "$3" ] && exec sleep 2\nexec sleep 30')
         self.release()
-        for ending in _ENDINGS:
+        for ending in ENDINGS:
             with self.subTest(ending):
                 self.calls()
                 command = self.start_update(until=SYNC)
                 command.send_signal(ending)
                 self.wait_for_call(RESYNC, command)
-                for again in (*_ENDINGS, signal.SIGTSTP):
+                for again in (*ENDINGS, signal.SIGTSTP):
                     command.send_signal(again)
                 output, _ = command.communicate(timeout=30)
                 self.assertIn("it was interrupted", output)
@@ -122,7 +123,10 @@ class RollbackTest(LinuxUpdateCase):
 
 @unittest.skipUnless(sys.platform == "linux" and shutil.which("uv"), "Linux with uv")
 class RealUvTest(LinuxUpdateCase):
-    """With the real uv, and a package that is another version in the new release."""
+    """With the real uv, and a package that is another version in the new release.
+
+    The versions differ in length, as Python would take files of the same size and second for the same file.
+    """
 
     def setUp(self):
         super().setUp()
@@ -166,19 +170,19 @@ class RealUvTest(LinuxUpdateCase):
 
     def test_the_old_package_comes_back_with_the_old_version(self):
         self.start_service()
-        self.commit_with_package("2.0", NEWER, broken="")
+        self.commit_with_package("2.0.0", NEWER, broken="")
         self.refuse("The update was undone")
         self.assertEqual(self.package(), "1.0")
         self.assertEqual(self.running(), VERSION)
 
     def test_a_half_installed_package_is_repaired(self):
-        new = self.commit_with_package("2.0", NEWER)
+        new = self.commit_with_package("2.0.0", NEWER)
         self.interrupt_after_the_move(new, service=False)
         subprocess.run([self.home / "stubs/uv", "sync", "--locked"], cwd=self.app, env=self.environment, check=True,
                        capture_output=True)
         next((self.app / ".venv").rglob("croak.py")).unlink()
         self.succeed()
-        self.assertEqual(self.package(), "2.0")
+        self.assertEqual(self.package(), "2.0.0")
 
 
 if __name__ == "__main__":
