@@ -44,6 +44,7 @@ class KeyFilter:
         self._emit = emit
         self._holds_enter = holds_enter
         self._enter = _HeldKey()
+        self._keeping_enter = False
         self.use(talk_key, cancel_key)
         self._talk_code, self._cancel_code = self._wanted
         self._talk = _HeldKey()
@@ -77,15 +78,15 @@ class KeyFilter:
         return False
 
     def _keeps_enter(self, down: bool, time_ms: int, with_modifier: bool) -> bool:
+        """Repeats and the release go the same way as the press."""
         if not down:
-            kept, self._enter.held = self._enter.held, False
-            return kept
-        if self._enter.surely_up(time_ms) and (with_modifier or not self._holds_enter()):
-            self._enter.held = False
-            return False
+            was_held, self._enter.held = self._enter.held, False
+            return was_held and self._keeping_enter
         if self._enter.down(time_ms):
-            self._emit(Action.CONFIRM)
-        return True
+            self._keeping_enter = not with_modifier and self._holds_enter()
+            if self._keeping_enter:
+                self._emit(Action.CONFIRM)
+        return self._keeping_enter
 
     def _handle_talk(self, down: bool, time_ms: int) -> None:
         was_held = self._talk.held

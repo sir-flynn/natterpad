@@ -24,6 +24,7 @@ from .typer import RememberingTyper
 
 log = logging.getLogger(__name__)
 
+_ENTER_WAIT = 1.0
 KEY_SETTINGS = ("talk-key", "cancel-key")
 
 
@@ -169,11 +170,18 @@ class Engine(ABC):
             case Action.CANCEL:
                 self._session.cancel()
             case Action.CONFIRM:
+                window = self._focus.window()
                 if not self._session.confirm():  # nothing is on its way to this window
-                    self._disturb()
-                    self._typer.enter()
+                    self._pass_on_enter(window)
             case Action.OTHER:
                 self._disturb()
+
+    def _pass_on_enter(self, window: str | None) -> None:
+        """Press it where the user did, once no other key is held that would change what it does."""
+        self._disturb()
+        deadline = time.monotonic() + _ENTER_WAIT
+        while self._focus.window() == window and not self._typer.enter() and time.monotonic() < deadline:
+            time.sleep(0.01)
 
     def _record(self) -> Recording | None:
         recording = self._microphone.start_recording()

@@ -23,8 +23,9 @@ class Typer(RememberingTyper):
     def _send_delete_word(self) -> None:
         self._tap(DELETE, Quartz.kCGEventFlagMaskAlternate)
 
-    def _send_enter(self) -> None:
+    def _send_enter(self) -> bool:
         self._tap(RETURN)
+        return True
 
     def _tap(self, code: int, flags: int = 0, char: str = "") -> None:
         """The flags are always set, so a modifier the user is holding never turns this into a shortcut."""

@@ -46,6 +46,7 @@ class FakeScreen:
 
     def enter(self):
         self.windows[self.focused] += "\n"
+        return True
 
     def window(self):
         return self.focused
@@ -74,7 +75,7 @@ class PopupSessionTest(unittest.TestCase):
         self.rec = self.start()
 
     def utterance(self):
-        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused,
+        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
                                disturbed=False, add_space=False, confirm=False, complete=False,
                                away_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                released_at=time.monotonic(), release=lambda: None)
@@ -153,6 +154,23 @@ class PopupSessionTest(unittest.TestCase):
         self.session.cancel()
         self.settle("Run the tests.")
         self.assertEqual(self.screen.windows["first"], "Run the ")
+
+    def test_cancel_takes_back_confirm_from_a_phrase_without_words(self):
+        self.session.add_words(self.rec, "one two")
+        second = self.start()
+        self.session.confirm()
+        self.assertTrue(second.confirm)
+        self.session.cancel()
+        self.assertFalse(second.confirm)
+        self.assertEqual(self.screen.queue, ["One ", ""])
+
+    def test_confirm_is_held_back_while_the_focus_is_not_known(self):
+        self.session.add_words(self.rec, "run")
+        self.screen.focused = None
+        self.assertTrue(self.session.confirm())
+        self.screen.focused = "first"
+        self.settle("Run.")
+        self.assertEqual(self.screen.windows["first"], "Run. \n")
 
     def test_confirm_during_a_phrase_without_words(self):
         self.assertTrue(self.session.confirm())
@@ -318,9 +336,21 @@ class PopupSessionTest(unittest.TestCase):
         for idle, expected in ((None, None), (-1, "second"), (0.05, None)):
             self.rec.window = None
             self.screen.activity = idle and time.monotonic() + idle
-            with self.subTest(idle), mock.patch.object(self.screen, "window", iter([None, "second"]).__next__):
+            answers = iter([None, "second", "second"])
+            with self.subTest(idle), mock.patch.object(self.screen, "window", answers.__next__):
                 self.session._note_window(self.rec)
                 self.assertEqual(self.rec.window, expected)
+
+    def test_our_own_typing_does_not_make_an_answer_doubtful(self):
+        self.screen.activity = self.session._typed_at = time.monotonic() + 0.05
+        with mock.patch.object(self.screen, "window", iter([None, "first"]).__next__):
+            self.assertEqual(self.session._find_window(), "first")
+
+    def test_the_user_is_told_when_the_window_is_not_known(self):
+        self.session.add_words(self.rec, "run")
+        with mock.patch.object(self.session, "_find_window", return_value=None):
+            self.session._note_window(self.rec)
+        self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
 
     def test_waiting_phrases_give_up_on_their_own_minute(self):
         self.session.add_words(self.rec, "alpha")

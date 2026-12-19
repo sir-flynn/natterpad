@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
+_PROMPT = 0.5  # nobody presses the key and then changes window sooner than this
+_UNPLACED: Card = ((" [Can't tell which window this is for]", False),)
 _ENTER: Card = ((" [Enter]", False),)  # shown after a phrase that Confirm was pressed for
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
@@ -25,6 +27,8 @@ _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what
 
 
 def _shown(rec: Recording) -> Card:
+    if rec.unplaced:
+        return rec.card + _UNPLACED
     return rec.card + _ENTER if rec.card and rec.confirm else rec.card
 
 
@@ -58,6 +62,7 @@ class PopupDictation(Dictation):
     def cancel(self) -> None:
         """Delete the previous word: in the pop-up if there are any, otherwise in the window."""
         with self._typing:
+            self._take_back_confirm()
             held = [rec for rec in self._phrases() if rec.text[len(rec.screen):].strip()]
             if held:
                 rec = held[-1]
@@ -66,10 +71,10 @@ class PopupDictation(Dictation):
                 rec.cuts = add_cut(rec.cuts, len(rec.text.split()), removed.strip())
                 rec.card = plain(rec.text)
                 rec.confirm = False
-        if held:
-            self._show()
-        else:
+        if not held:
             super().cancel()
+        if self.busy:
+            self._show()
 
     def confirm(self) -> bool:
         held = super().confirm()
@@ -138,21 +143,30 @@ class PopupDictation(Dictation):
                 self._popup.hide()
 
     def _note_window(self, rec: Recording) -> None:
+        rec.window = self._find_window()
+        if rec.window is None and self._focus.window() is not None:
+            rec.unplaced = True
+            if rec in self._phrases():
+                self._show()
+
+    def _find_window(self) -> str | None:
+        """The window in use when the key was pressed, or None if that can't be told."""
         pressed = time.monotonic()
         for attempt in range(_LOOKUPS):
             window = self._focus.window()
             if window is not None:  # an empty answer stands, as a later one may be for another window
-                if not self._may_have_moved(pressed, retried=attempt > 0):
-                    rec.window = window
-                return
+                return None if self._may_have_moved(pressed, retried=attempt > 0) else window
             time.sleep(_LOOKUP_GAP)
+        return None
 
     def _may_have_moved(self, pressed: float, retried: bool) -> bool:
         """True if a slow answer may be about a window that the user went to after pressing the key."""
-        if not retried and time.monotonic() - pressed < _LOOKUP_GAP:
+        if not retried and time.monotonic() - pressed < _PROMPT:
             return False
         activity = self._focus.last_activity()
-        return retried if activity is None else activity > pressed
+        if activity is None:
+            return retried
+        return activity > max(pressed, self._typed_at + OWN_KEYS)  # our own typing counts as activity too
 
     def _keep_typing(self) -> None:
         while True:

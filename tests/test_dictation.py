@@ -17,6 +17,7 @@ class FakeDesktop:
         self.focused = "first"
         self.windows = {"first": "", "second": ""}
         self.deleted = 0
+        self.shift = False
         self.activity = None
         self.terminal = True
         self.leave_for = None  # seconds the user is away, from the next deletion
@@ -46,7 +47,10 @@ class FakeDesktop:
         self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
 
     def enter(self):
+        if self.shift:
+            return False
         self.type("\n")
+        return True
 
     def window(self):
         return self.focused
@@ -94,6 +98,26 @@ class EditTest(unittest.TestCase):
         self.assertTrue(self.session.confirm())
         self.session.revert(self.rec)
         self.assertEqual(self.desktop.windows["first"], "\n")
+
+    def test_confirm_waits_for_shift_and_then_looks_at_the_window_again(self):
+        self.session.add_words(self.rec, "run")
+        self.session.confirm()
+        self.desktop.shift = True
+        threading.Timer(0.5, self.switch_and_release_shift).start()
+        threading.Timer(1.0, setattr, (self.desktop, "focused", "first")).start()
+        self.session.settle(self.rec, "Run.", lambda: None)
+        self.assertEqual(self.desktop.windows, {"first": "Run. \n", "second": ""})
+
+    def switch_and_release_shift(self):
+        self.desktop.focused = "second"
+        self.desktop.shift = False
+
+    def test_an_enter_right_after_the_last_word_is_not_taken_for_a_paste(self):
+        self.session.add_words(self.rec, "run")
+        self.session.settle(self.rec, "Run.", lambda: None)
+        typed = self.rec.typed_at
+        self.assertFalse(self.session.confirm())
+        self.assertGreaterEqual(time.monotonic() - typed, 0.2)
 
     def test_cancel_takes_back_confirm(self):
         self.session.add_words(self.rec, "run the tests")

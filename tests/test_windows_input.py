@@ -87,6 +87,17 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(MousePointer().window(), WindowsFocus().window())
 
 
+    def test_enter_waits_for_shift(self):
+        self.typer.type("sent")
+        _send([_key(0x10, 0x2A)])
+        self.pump(0.2)
+        self.assertFalse(self.typer.enter())
+        _send([_key(0x10, 0x2A, KEYEVENTF_KEYUP)])
+        self.pump(0.2)
+        self.assertTrue(self.typer.enter())
+        self.pump(0.3)
+        self.assertEqual(self.box.get("1.0", "end-1c"), "sent\n")
+
     def test_phrase_waits_for_its_window(self):
         self.leave_and_return(WindowsFocus(), "Run the tests now ")
 

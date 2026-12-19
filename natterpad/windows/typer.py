@@ -4,7 +4,7 @@ import logging
 import time
 
 from ..desktop.typer import RememberingTyper
-from .focus import WindowsFocus, held_modifiers
+from .focus import WindowsFocus, held_modifiers, shift_held
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
 
 log = logging.getLogger(__name__)
@@ -29,8 +29,12 @@ class Typer(RememberingTyper):
         _send([_key(_VK_CONTROL, _SCAN_CONTROL), *_tap(_VK_BACK, _SCAN_BACK),
                _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
 
-    def _send_enter(self) -> None:
-        _send([*_release_modifiers(), *_tap(_VK_RETURN, _SCAN_RETURN)])
+    def _send_enter(self) -> bool:
+        """Never waits, because the user may be switching windows with Alt+Tab."""
+        if held_modifiers() or shift_held():
+            return False
+        _send(_tap(_VK_RETURN, _SCAN_RETURN))
+        return True
 
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
@@ -44,10 +48,7 @@ def _tap(vk: int = 0, scan: int = 0, flags: int = 0) -> list[INPUT]:
 
 
 def _release_modifiers() -> list[INPUT]:
-    """Ctrl+Backspace would delete whole words, and Shift+Enter start a line.
-
-    So wait for those keys to be let go, then let go of them.
-    """
+    """Ctrl+Backspace would delete whole words, so wait for Ctrl to be let go, then let go of it."""
     deadline = time.monotonic() + _MODIFIER_WAIT
     while (held := held_modifiers()) and time.monotonic() < deadline:
         time.sleep(0.01)

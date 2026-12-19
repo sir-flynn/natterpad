@@ -37,7 +37,8 @@ class RememberingTyper(ABC):
     def _send_delete_word(self) -> None: ...
 
     @abstractmethod
-    def _send_enter(self) -> None: ...
+    def _send_enter(self) -> bool:
+        """False if a held key is in the way, and nothing was sent."""
 
     def type(self, text: str) -> None:
         text = typeable(text)
@@ -61,10 +62,10 @@ class RememberingTyper(ABC):
             self._typed = remaining
             self._send_delete_word()
 
-    def enter(self) -> None:
+    def enter(self) -> bool:
         with self._lock:
             self._typed = ""
-            self._send_enter()
+            return self._send_enter()
 
     def forget(self) -> None:
         """The cursor may have moved, so earlier text is no longer known to be before it."""

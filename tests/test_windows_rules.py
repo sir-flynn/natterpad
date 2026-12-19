@@ -40,6 +40,13 @@ class KeyFilterTest(unittest.TestCase):
         self.assertFalse(self.keys.handle(VK_RETURN, True, 800, shift_or_ctrl=True))
         self.assertEqual(self.seen, [Action.CONFIRM, Action.OTHER, Action.OTHER])
 
+    def test_an_enter_held_since_before_the_phrase_is_passed_on(self):
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 0))
+        self.typing = True
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 500))
+        self.assertFalse(self.keys.handle(VK_RETURN, False, 600))
+        self.assertNotIn(Action.CONFIRM, self.seen)
+
     def test_volume_keys_do_not_touch_the_text(self):
         self.assertFalse(self.keys.handle(0xAF, True, 0))
         self.assertEqual(self.seen, [])

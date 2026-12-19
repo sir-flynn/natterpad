@@ -70,9 +70,10 @@ class Typer:
             for _ in range(count):
                 self._tap(e.KEY_BACKSPACE, False)
 
-    def enter(self) -> None:
+    def enter(self) -> bool:
         with self._lock:
             self._tap(e.KEY_ENTER, False)
+        return True  # Linux does not say which keys are held
 
     def delete_word(self) -> None:
         """Delete the word before the cursor, as the focused app defines a word."""
