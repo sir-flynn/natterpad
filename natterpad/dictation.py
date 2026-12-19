@@ -200,6 +200,8 @@ class Dictation:
         """Bring the screen in line with rec.text. False if another window is focused."""
         while True:
             with self._typing:
+                if rec.screen == rec.text:
+                    return True  # wherever the user is now
                 if self._away(rec):
                     return False
                 if not rec.text.startswith(rec.screen):

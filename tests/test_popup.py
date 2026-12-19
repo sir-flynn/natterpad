@@ -197,7 +197,7 @@ class PopupSessionTest(unittest.TestCase):
         def type_slowly(text):
             time.sleep(0.7)  # longer than the pause after returning to a window
             type_at_once(text)
-            if other.screen:  # so this is the last word
+            if text.isspace():  # the end of the phrase
                 self.screen.focused = "first"
 
         self.session.add_words(other, "gamma")
