@@ -11,7 +11,9 @@ from unittest import mock
 if sys.platform == "win32":
     raise unittest.SkipTest("needs file locks")
 
+from vibekey import settings
 from vibekey.macos import instance
+from vibekey.macos.battery import ask
 from vibekey.macos.key_codes import CODES, TAB, leaves_text_alone
 from vibekey.macos.privacy_pages import control_page
 
@@ -39,6 +41,15 @@ class PrivacyPageTest(unittest.TestCase):
                               ("27", "Device Control and Data Access"), ("27.2.1", "Device Control and Data Access"),
                               ("27.3", "System & App Protection Override"), ("28.0", "System & App Protection Override")):
             self.assertEqual(control_page(version), page, version)
+
+
+class NotYetTest(unittest.TestCase):
+    def test_what_the_mac_lacks_is_said_plainly(self):
+        with mock.patch.object(settings, "MACOS", True), self.assertRaisesRegex(ValueError, "not on the Mac yet"):
+            settings.SETTINGS["display"].parse("popup")
+        self.assertEqual(settings.SETTINGS["display"].parse("live"), "live")
+        with self.assertRaisesRegex(OSError, "not on the Mac yet"):
+            ask()
 
 
 class InstanceTest(unittest.TestCase):

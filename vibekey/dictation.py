@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 _CHUNK = 8  # characters deleted between checks that the window is still focused
 _NEXT_WORD = re.compile(r"\s*\S+|\s+")
 _YIELD = 0.002  # lets a waiting keypad key in between words
-_OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
+OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
 
 
 class Typer(Protocol):
@@ -250,7 +250,7 @@ class Dictation:
         if not rec.typed_at:
             return False
         activity = self._focus.last_activity()
-        since = max(rec.typed_at + _OWN_KEYS, rec.away_at + RESUME_DELAY)
+        since = max(rec.typed_at + OWN_KEYS, rec.away_at + RESUME_DELAY)
         return activity is not None and activity > since
 
     def _elsewhere(self, rec: Recording) -> bool:

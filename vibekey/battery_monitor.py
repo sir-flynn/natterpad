@@ -1,0 +1,78 @@
+"""Watches the keypad's battery between phrases, and warns when it is nearly empty."""
+import logging
+import threading
+import time
+from collections.abc import Callable
+
+from .battery import Battery
+from .popup import NOTICE_SECONDS, Popup, plain
+
+log = logging.getLogger(__name__)
+
+_WARN_AT = (5, 10)  # percent, lowest first
+_CHARGED = 20  # it must have been charged, even if we never saw it happen
+_EVERY = 600.0
+_SETTLE = 2.0  # after a phrase, so that a quick second one is left in peace
+
+
+class Warnings:
+    """Decides when to warn: once at each level, and again only after charging."""
+
+    def __init__(self) -> None:
+        self._warned = 101
+
+    def due(self, battery: Battery) -> bool:
+        if battery.charging or battery.percent >= _CHARGED:
+            self._warned = 101
+            return False
+        level = next((level for level in _WARN_AT if battery.percent <= level), None)
+        if level is None or level >= self._warned:
+            return False
+        self._warned = level
+        return True
+
+
+class BatteryMonitor:
+    """Reads the level after a phrase, when the keypad is awake, or else every ten minutes."""
+
+    def __init__(self, ask: Callable[[], Battery | None], busy: Callable[[], bool], popup: Popup,
+                 on_level: Callable[[Battery], None] = lambda _battery: None) -> None:
+        self._ask = ask
+        self._busy = busy
+        self._popup = popup
+        self._on_level = on_level
+        self._warnings = Warnings()
+        self._phrase_done = threading.Event()
+        self._read_at: float | None = None
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="battery", daemon=True).start()
+
+    def phrase_done(self) -> None:
+        self._phrase_done.set()
+
+    def _run(self) -> None:
+        while True:
+            try:
+                self.check()
+            except Exception as err:
+                log.warning("the battery check failed: %s", type(err).__name__)
+            self._phrase_done.wait(_EVERY)
+            self._phrase_done.clear()
+            time.sleep(_SETTLE)
+
+    def check(self) -> None:
+        now = time.monotonic()
+        if self._busy() or (self._read_at is not None and now - self._read_at < _EVERY):
+            return
+        try:
+            battery = self._ask()
+        except OSError as err:  # no permission, or no keypad: there is simply no level
+            log.debug("no battery level: %s", err)
+            return
+        if battery is None:
+            return
+        self._read_at = now
+        self._on_level(battery)
+        if not self._busy() and self._warnings.due(battery):
+            self._popup.show(plain(f"Keypad battery is at {battery.percent}%. Charge it soon.", NOTICE_SECONDS))

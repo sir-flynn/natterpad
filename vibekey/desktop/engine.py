@@ -80,18 +80,24 @@ class Engine(ABC):
         self._status.show(Look.BUSY, "Loading the speech model")
         model, gpu_failed = self._load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
-        self._session = Dictation(jobs, self._typer, self._focus, self._record,
-                                  STALE_SECONDS[model.model.device])
+        self._session = self._make_session(jobs, STALE_SECONDS[model.model.device])
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
                                   self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
-                         args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
+                         args=(jobs, Transcriber(model), self._session, self._on_fatal,
+                               self._phrase_done)).start()
         self._start_keys(self._actions.put)
         self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
         if gpu_failed:
             self._ready_text += ". The GPU didn't work, see the log"
         log.info("dictation ready")
         self._status.show(Look.READY, self._ready_text, notify=True)
+
+    def _make_session(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
+        return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
+
+    def _phrase_done(self) -> None:
+        """Called after each phrase, when the keypad is awake."""
 
     def _act(self, action: Action) -> None:
         match action:

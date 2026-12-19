@@ -65,9 +65,20 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
     return False
 
 
+def _keep_words(rec: Recording, session: Dictation) -> None:
+    """Finish with the words heard so far, which may not have been typed yet."""
+    try:
+        session.settle(rec, "")
+    except Exception:
+        log.exception("the words could not be typed")
+
+
 def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dictation,
-                     on_fatal: Callable[[], None]) -> None:
-    """Runs for ever. on_fatal must end the process, so it restarts with a fresh CUDA context."""
+                     on_fatal: Callable[[], None], on_done: Callable[[], None] = lambda: None) -> None:
+    """Runs for ever. on_fatal must end the process, so it restarts with a fresh CUDA context.
+
+    on_done is called after each phrase.
+    """
     failures = 0
     while True:
         rec: Recording = jobs.get()
@@ -77,8 +88,10 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dicta
         except Exception:
             failures += 1
             log.exception("dictation failed (%d in a row)", failures)
+            _keep_words(rec, session)
             if failures >= MAX_FAILURES:
                 on_fatal()
         finally:
             rec.stop()
             session.finish_job(rec)
+            on_done()

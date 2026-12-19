@@ -1,32 +1,50 @@
 """The Windows app's keys, microphone, speech model and typing."""
+import queue
 import time
 from collections.abc import Callable
 
+from ..battery_monitor import BatteryMonitor
 from ..desktop.actions import Action
 from ..desktop.engine import Engine
-from ..desktop.look import Status
 from ..desktop.microphone import Microphone
 from ..desktop.model import Loaded, Report
-from ..settings import keys
+from ..dictation import Dictation
+from ..popup_session import PopupDictation
+from ..settings import get, keys
+from .battery import ask
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
 from .microphone import WASAPI
 from .model import load_model
+from .popup import LayeredPopup
+from .tray import Tray
 from .typer import Typer
 
 _LOST_RELEASE_SECONDS = 1.5  # Windows repeats a held key more often than this
 
 
 class WindowsEngine(Engine):
-    def __init__(self, status: Status, on_fatal: Callable[[], None]) -> None:
-        super().__init__(status, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal)
+    def __init__(self, tray: Tray, on_fatal: Callable[[], None]) -> None:
+        super().__init__(tray, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal)
         self._press_window = ""
+        self._show_battery = tray.show_battery
 
     def _load_model(self, report: Report) -> Loaded:
         return load_model(report)
 
+    def _make_session(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
+        popup = LayeredPopup()
+        self._battery = BatteryMonitor(ask, lambda: self._session.busy, popup, self._show_battery)
+        if get("display") == "popup":
+            return PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup)
+        return super()._make_session(jobs, stale_seconds)
+
+    def _phrase_done(self) -> None:
+        self._battery.phrase_done()
+
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
+        self._battery.start()
         KeyboardHook(KeyFilter(emit, *keys())).start()
 
     def _before_press(self) -> None:

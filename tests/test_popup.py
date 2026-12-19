@@ -1,0 +1,264 @@
+import queue
+import random
+import threading
+import time
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from vibekey import dictation, popup_session, worker
+from vibekey.changes import count_changed, mark_changes
+from vibekey.cleanup import drop_last_word
+from vibekey.popup import plain, view
+from vibekey.popup_session import PopupDictation
+
+
+class FakeScreen:
+    """The desktop, the typer and the pop-up. Deleting is allowed only for Cancel's whole word."""
+
+    def __init__(self):
+        self.focused = "first"
+        self.windows = {"first": "", "second": ""}
+        self.activity = None
+        self.words = None  # what the pop-up shows
+        self.marked = []
+        self.switch_after = None  # letters typed before the user changes window
+        self.away_for = 0.005
+
+    def typeable(self, text):
+        return text
+
+    def type(self, text):
+        for char in text:
+            self.windows[self.focused] += char
+            if self.switch_after is not None:
+                self.switch_after -= 1
+                if self.switch_after == 0:
+                    self.focused = "second"
+                    threading.Timer(self.away_for, setattr, (self, "focused", "first")).start()
+
+    def backspace(self, count):
+        raise AssertionError("nothing should be deleted")
+
+    def delete_word(self):
+        self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
+
+    def window(self):
+        return self.focused
+
+    def last_activity(self):
+        return self.activity
+
+    def clicks_move_cursor(self):
+        return True
+
+    def show(self, shown):
+        self.words = "".join(text for text, _ in shown.runs)
+        self.marked = [text for text, corrected in shown.runs if corrected]
+
+    def hide(self):
+        self.words = None
+
+
+class PopupSessionTest(unittest.TestCase):
+    def setUp(self):
+        self.screen = FakeScreen()
+        self.session = PopupDictation(queue.Queue(), self.screen, self.screen, self.utterance, 10.0, self.screen)
+        self.rec = self.start()
+
+    def utterance(self):
+        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused,
+                               disturbed=False, add_space=False, away_at=0.0, typed_at=0.0, retyped=0,
+                               released_at=time.monotonic(), release=lambda: None)
+
+    def start(self):
+        self.session.press()
+        rec = self.session._live[-1]
+        self.session.release()
+        return rec
+
+    def settle(self, reviewed, rec=None):
+        done = self.session.settle(rec or self.rec, reviewed)
+        self.session.finish_job(rec or self.rec)
+        return done
+
+    def test_words_reach_the_window_once_and_corrected(self):
+        self.assertEqual(self.screen.words, "")
+        self.session.add_words(self.rec, "move lunch to Friday")
+        self.session.add_words(self.rec, "then tell Sam")
+        self.assertEqual(self.screen.words, "Move lunch to Friday then tell Sam")
+        self.assertEqual(self.screen.windows["first"], "")
+        self.assertTrue(self.settle("Move lunch to Friday, then tell Sam."))
+        self.assertEqual(self.screen.windows["first"], "Move lunch to Friday, then tell Sam. ")
+        self.assertEqual(self.screen.marked, ["Friday,", "Sam."])
+        self.assertEqual(self.rec.retyped, len("FridaySam"))
+
+    def test_enter_pressed_early_loses_nothing(self):
+        self.session.add_words(self.rec, "run the tests")
+        self.session.disturb()
+        self.screen.windows["first"] = "sent\n"
+        self.settle("Run the test.")
+        self.assertEqual(self.screen.windows["first"], "sent\nRun the test. ")
+
+    def test_cancel_takes_words_from_the_popup_first(self):
+        self.screen.windows["first"] = "before "
+        self.session.add_words(self.rec, "send it to John")
+        self.session.cancel()
+        self.assertEqual(self.screen.words, "Send it to ")
+        self.session.add_words(self.rec, "Jane")
+        self.settle("Send it to John Jane.")
+        self.assertEqual(self.screen.windows["first"], "before Send it to Jane. ")
+        self.session.cancel()
+        self.assertEqual(self.screen.windows["first"], "before Send it to ")
+
+    def test_cancelling_every_word(self):
+        self.session.add_words(self.rec, "hello")
+        self.session.cancel()
+        self.settle("Hello.")
+        self.assertEqual(self.screen.windows["first"], "")
+        self.assertIsNone(self.screen.words)
+
+    def test_cancel_with_no_words_yet_deletes_in_the_window(self):
+        self.screen.windows["first"] = "one two"
+        self.session.cancel()
+        self.assertEqual(self.screen.windows["first"], "one ")
+
+    def test_cancel_while_waiting_for_the_window(self):
+        self.session.add_words(self.rec, "one two")
+        self.screen.focused = "second"
+        typing = threading.Thread(target=self.settle, args=("One, two.",))
+        typing.start()
+        time.sleep(0.2)
+        self.assertEqual(self.screen.words, "One, two.")
+        self.session.cancel()
+        self.screen.focused = "first"
+        typing.join(3)
+        self.assertEqual(self.screen.windows, {"first": "One, ", "second": ""})
+
+    def test_a_phrase_elsewhere_does_not_drop_the_waiting_one(self):
+        self.session.add_words(self.rec, "for the first")
+        self.screen.focused = "second"
+        other = self.start()
+        with mock.patch.object(dictation, "RESUME_DELAY", 0.01):
+            self.assertFalse(self.settle("For the first.", self.rec))
+            self.session.add_words(other, "for the second")
+            self.assertTrue(self.settle("For the second.", other))
+            third = self.start()
+            third.window = self.screen.focused = "first"
+            self.session.add_words(third, "and more")
+            self.assertTrue(self.settle("And more.", third))
+        self.assertEqual(self.screen.windows, {"first": "For the first. And more. ", "second": "For the second. "})
+        self.assertEqual(self.session._parked, [])
+
+    def test_leaving_an_app_that_reports_no_focus(self):
+        self.screen.focused = self.rec.window = ""
+        self.screen.windows[""] = ""
+        self.session.add_words(self.rec, "private note")
+        self.screen.focused = "second"
+        threading.Timer(0.3, setattr, (self.screen, "focused", "")).start()
+        self.assertTrue(self.settle("Private note."))
+        self.assertEqual(self.screen.windows, {"first": "", "second": "", "": "Private note. "})
+
+    def test_focus_is_looked_up_again_when_it_is_not_known(self):
+        for answers, expected in (([None, "first"], "first"), (["", "second"], "")):
+            with self.subTest(answers), mock.patch.object(self.screen, "window", iter(answers).__next__):
+                self.session._note_window(self.rec)
+                self.assertEqual(self.rec.window, expected)
+
+    def test_an_unknown_focus_is_not_taken_for_the_right_window(self):
+        self.rec.window = ""
+        for focused, elsewhere in (("", False), (None, True), ("second", True)):
+            self.screen.focused = focused
+            self.assertEqual(self.session._elsewhere(self.rec), elsewhere)
+
+    def test_cancel_while_the_phrase_is_being_typed(self):
+        self.session.add_words(self.rec, "move lunch to Friday")
+        self.rec.screen, self.screen.windows["first"] = "Move lunch", "Move lunch"
+        self.session.cancel()
+        self.assertTrue(self.session._sync(self.rec))
+        self.assertEqual(self.screen.windows["first"], "Move lunch to ")
+
+    def test_words_survive_a_failed_transcription(self):
+        def fail(*_args):
+            raise RuntimeError("out of memory")
+
+        self.session.add_words(self.rec, "keep these words")
+        jobs = queue.Queue()
+        jobs.put(self.rec)
+        self.rec.stop = lambda: None
+        done = threading.Event()
+        with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("vibekey.worker", "ERROR"):
+            threading.Thread(target=worker.dictation_worker, daemon=True,
+                             args=(jobs, None, self.session, self.fail, done.set)).start()
+            self.assertTrue(done.wait(5))
+        self.assertEqual(self.screen.windows["first"], "Keep these words ")
+
+    def test_given_up_or_too_short(self):
+        self.session.add_words(self.rec, "oops")
+        self.session.revert(self.rec)
+        self.session.finish_job(self.rec)
+        self.assertIsNone(self.screen.words)
+        rec = self.start()
+        self.session.add_words(rec, "hello")
+        self.screen.focused = "second"
+        with mock.patch.object(dictation, "RESUME_SECONDS", 0.1):
+            self.assertFalse(self.settle("Hello.", rec))
+        self.assertIsNone(self.screen.words)
+        self.assertEqual(self.screen.windows, {"first": "", "second": ""})
+
+    def test_waits_for_the_keyboard_to_be_left_alone(self):
+        self.session.add_words(self.rec, "hello")
+        self.screen.activity = held = time.monotonic()
+        self.settle("Hello.")
+        self.assertGreater(time.monotonic() - held, 0.25)
+        self.assertEqual(self.screen.windows["first"], "Hello. ")
+
+    def test_a_restless_mouse_does_not_hold_it_up_for_ever(self):
+        self.session.add_words(self.rec, "hello")
+        self.screen.last_activity = time.monotonic
+        with mock.patch.object(popup_session, "_PATIENCE", 0.3):
+            self.assertTrue(self.settle("Hello."))
+        self.assertEqual(self.screen.windows["first"], "Hello. ")
+
+    def test_second_phrase_after_leaving_in_the_middle_of_a_word(self):
+        """Only the rest of the word being typed can follow the user, and no words are lost."""
+        rng = random.Random(5)
+        words = "the cat, sat. on WhatsApp it's 7 then than extraordinary".split()
+        with mock.patch.multiple(dictation, RESUME_DELAY=0.002, RESUME_POLL=0.0005, _YIELD=0):
+            for _ in range(400):
+                self.setUp()
+                phrases = [" ".join(rng.choices(words, k=rng.randint(1, 12))) for _ in range(2)]
+                self.screen.switch_after = rng.randint(1, len(" ".join(phrases)) + 2)
+                self.say_both(phrases)
+                first, second = self.screen.windows["first"], self.screen.windows["second"]
+                self.assertLessEqual(len(second.split()), 1)
+                wanted = " ".join(phrases) + " "
+                self.assertEqual(len(first) + len(second), len(wanted))
+                start = next(at for at in range(len(wanted) + 1) if first[:at] + second + first[at:] == wanted)
+                self.assertNotIn(" ", wanted[start:start + len(second)].strip())
+
+    def say_both(self, phrases):
+        for rec, final in ((self.rec, phrases[0]), (self.start(), phrases[1])):
+            rec.window = "first"
+            self.session.add_words(rec, final.replace(",", ""))
+            self.assertTrue(self.settle(final, rec))
+
+
+class ViewTest(unittest.TestCase):
+    def test_marks(self):
+        self.assertEqual(mark_changes("a b c", "a x y c"), [("a", False), (" ", False), ("x", True), (" ", True),
+                                                            ("y", True), (" ", False), ("c", False)])
+        self.assertEqual(mark_changes("", ""), [])
+        self.assertEqual(count_changed("a bb ccc", "a ccc"), 2)
+
+    def test_long_text_keeps_its_end(self):
+        shown = "".join(text for text, _ in plain("word " * 200 + "end").runs)
+        self.assertTrue(shown.startswith("… word ") and shown.endswith("end"))
+        self.assertLess(len(shown), 330)
+        marked = view(mark_changes("", "word " * 200 + "end")).runs
+        self.assertEqual(marked[-1], ("end", True))
+        self.assertEqual(plain("").runs, ())
+
+
+if __name__ == "__main__":
+    unittest.main()

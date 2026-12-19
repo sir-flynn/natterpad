@@ -176,10 +176,12 @@ vibekey restart                         # use the changes
 | `talk-key` | `F13` | Hold to dictate |
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
 | `correction` | `on` | Check each phrase again when the key is released |
+| `display` | `live` | `live` types words into the window as you talk. `popup` shows them in a [pop-up](#the-pop-up) first, and is not on the Mac yet |
 | `stats` | `on` | Count words and time |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+| `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
 
@@ -190,6 +192,28 @@ On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device c
 Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
+
+### The pop-up
+
+Linux and Windows only. It is not on the Mac yet.
+
+After `vibekey settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
+
+- The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
+- If you press Enter early, the phrase is typed after it. Nothing is lost.
+- If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
+- It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
+- On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
+
+This is new, and has not been tried with a real keypad yet.
+
+### Battery warning
+
+Linux and Windows only. It is not on the Mac yet.
+
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `vibekey battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes. If the keypad doesn't answer, it is asked again after the next phrase.
+
+If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Your stats
 
@@ -255,7 +279,8 @@ Not at the moment. It looks for the AU05 specifically.
 - On a Mac, VibeKey takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let VibeKey control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, VibeKey can't tell them apart, so typing doesn't pause when you switch between them.
-- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+- The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after VibeKey is removed. VibeKey only ever asks it for the battery level.
 
 Please report security problems [privately](SECURITY.md).
 

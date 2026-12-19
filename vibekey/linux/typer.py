@@ -7,6 +7,7 @@ from evdev import UInput
 from evdev import ecodes as e
 
 from ..characters import NORMALISE
+from ..settings import get
 from .focus import DesktopFocus, modifier_for_app
 
 log = logging.getLogger(__name__)
@@ -23,7 +24,9 @@ _SHIFTED = {
     "~": e.KEY_BACKSLASH, "¬": e.KEY_GRAVE, "<": e.KEY_COMMA, ">": e.KEY_DOT, "?": e.KEY_SLASH,
     "|": e.KEY_102ND,
 }
-_KEY_DELAY = 0.008
+# A slow desktop loses keys once about 30 changes are waiting, so "normal" allows it a quarter
+# of a second to catch up, and "fast" a tenth.
+_KEY_DELAYS = {"normal": 0.008, "fast": 0.003}
 
 
 def _keystroke(char: str) -> tuple[int, bool] | None:
@@ -44,6 +47,7 @@ class Typer:
         keys |= set(_SHIFTED.values()) | {
             e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE,
         }
+        self._delay = _KEY_DELAYS[get("typing-speed")]
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
         self._lock = threading.Lock()
 
@@ -90,5 +94,5 @@ class Typer:
     def _emit(self, code: int, value: int) -> None:
         self._ui.write(e.EV_KEY, code, value)
         self._ui.syn()
-        time.sleep(_KEY_DELAY)
+        time.sleep(self._delay)
 

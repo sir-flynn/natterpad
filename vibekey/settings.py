@@ -57,6 +57,13 @@ def _text(value: str) -> str:
     return value.strip()
 
 
+def _display(value: str) -> str:
+    value = _one_of("live", "popup")(value)
+    if MACOS and value == "popup":
+        raise ValueError("the pop-up is not on the Mac yet, so only live works")
+    return value
+
+
 def _switch(value: str) -> str:
     if value.casefold() in {"1", "on", "yes", "true"}:
         return "on"
@@ -81,11 +88,17 @@ SETTINGS = {
     "talk-key": Setting("F13", _key(), "hold this key to dictate"),
     "cancel-key": Setting("F14", _key(NO_KEY), "press this key to delete the previous word"),
     "correction": Setting("on", _switch, "check each phrase again when the key is released"),
+    "display": Setting("live", _display, "live types as you talk" if MACOS
+                       else "live types as you talk, popup shows words first"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
     "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),
     "compute": Setting(AUTOMATIC, _text, "CTranslate2 compute type, such as int8"),
 }
+
+
+if not WINDOWS and not MACOS:  # those take a whole phrase at once
+    SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 
 
 def get(name: str) -> str:

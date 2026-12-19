@@ -4,6 +4,7 @@ from ctypes import wintypes
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 
 LRESULT = ctypes.c_ssize_t
 ULONG_PTR = ctypes.c_size_t
@@ -34,6 +35,16 @@ ERROR_FILE_NOT_FOUND = 2
 
 SEM_NOGPFAULTERRORBOX = 0x0002
 
+WS_POPUP = 0x80000000
+# Always on top, left out of Alt+Tab, drawn with transparency, and never clicked or focused.
+WS_EX_OVERLAY = 0x00000008 | 0x00000080 | 0x00080000 | 0x00000020 | 0x08000000
+SW_HIDE = 0
+SW_SHOWNOACTIVATE = 4
+WM_APP = 0x8000
+SPI_GETWORKAREA = 0x0030
+ULW_ALPHA = 2
+DPI_PER_MONITOR_AWARE_V2 = -4
+
 
 class KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
@@ -48,6 +59,18 @@ class KEYBDINPUT(ctypes.Structure):
 class MOUSEINPUT(ctypes.Structure):
     _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
                 ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+
+class BITMAPINFOHEADER(ctypes.Structure):
+    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+                ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+
+
+class BLENDFUNCTION(ctypes.Structure):
+    _fields_ = [("BlendOp", wintypes.BYTE), ("BlendFlags", wintypes.BYTE),
+                ("SourceConstantAlpha", ctypes.c_ubyte), ("AlphaFormat", wintypes.BYTE)]
 
 
 class _InputUnion(ctypes.Union):
@@ -85,3 +108,21 @@ _declare(kernel32.CreateEventW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL,
 _declare(kernel32.OpenEventW, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR)
 _declare(kernel32.SetEvent, wintypes.BOOL, wintypes.HANDLE)
 _declare(kernel32.WaitForSingleObject, wintypes.DWORD, wintypes.HANDLE, wintypes.DWORD)
+_declare(user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+         *[ctypes.c_int] * 4, wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, ctypes.c_void_p)
+_declare(user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+_declare(user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_declare(user32.DispatchMessageW, LRESULT, ctypes.POINTER(wintypes.MSG))
+_declare(user32.KillTimer, wintypes.BOOL, wintypes.HWND, ULONG_PTR)
+_declare(user32.SystemParametersInfoW, wintypes.BOOL, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT)
+_declare(user32.SetThreadDpiAwarenessContext, ctypes.c_void_p, ctypes.c_void_p)
+_declare(user32.GetDpiForWindow, wintypes.UINT, wintypes.HWND)
+_declare(user32.UpdateLayeredWindow, wintypes.BOOL, wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
+         ctypes.POINTER(wintypes.SIZE), wintypes.HDC, ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
+         ctypes.POINTER(BLENDFUNCTION), wintypes.DWORD)
+_declare(gdi32.CreateCompatibleDC, wintypes.HDC, wintypes.HDC)
+_declare(gdi32.CreateDIBSection, wintypes.HBITMAP, wintypes.HDC, ctypes.POINTER(BITMAPINFOHEADER), wintypes.UINT,
+         ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD)
+_declare(gdi32.SelectObject, wintypes.HGDIOBJ, wintypes.HDC, wintypes.HGDIOBJ)
+_declare(gdi32.DeleteObject, wintypes.BOOL, wintypes.HGDIOBJ)
+_declare(gdi32.DeleteDC, wintypes.BOOL, wintypes.HDC)

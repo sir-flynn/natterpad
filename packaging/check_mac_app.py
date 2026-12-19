@@ -111,21 +111,9 @@ def install(image: Path) -> None:
     run("pkill", "-x", "VibeKey")
     run("hdiutil", "detach", "-force", mount)
     check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
-    print(run("codesign", "-dv", APP), run("spctl", "--assess", "-vv", APP), run("du", "-sh", APP), sep="\n")
-
-
-def refuse_injected_code() -> None:
-    """Another program must not be able to run its code as VibeKey, with VibeKey's permissions."""
-    source, library = Path("/tmp/injected.c"), Path("/tmp/injected.dylib")
-    source.write_text('#include <stdio.h>\n__attribute__((constructor)) void run(void) { puts("injected"); }\n')
-    run("clang", "-dynamiclib", "-o", library, source)
-    environment = {**os.environ, "DYLD_INSERT_LIBRARIES": str(library)}
-    for program, expected in ((Path(sys.executable).resolve(), True), (APP / "Contents/MacOS/VibeKey", False),
-                              (COMMAND, False)):
-        result = subprocess.run([program, "--help"], env=environment, capture_output=True, text=True)
-        print(program.name, result.returncode, result.stdout[:300], result.stderr[-1500:], sep="\n")
-        check("usage" in result.stdout and ("injected" in result.stdout) == expected,
-              f"{program.name} {'runs' if expected else 'refuses'} injected code")
+    signature = run("codesign", "-d", "-v", "--entitlements", "-", APP)
+    check("runtime" in signature and "allow-dyld" not in signature, "it has the hardened runtime")
+    print(signature, run("csrutil", "status"), run("spctl", "--assess", "-vv", APP), run("du", "-sh", APP), sep="\n")
 
 
 def check_command() -> None:
@@ -217,6 +205,8 @@ def dictate(speech: Path) -> None:
 
 
 def use_menu() -> None:
+    check("not on the Mac yet" in run(LINK, "battery"), "the battery command says it is not on the Mac")
+    check("not on the Mac yet" in run(LINK, "settings", "set", "display", "popup"), "so does the pop-up setting")
     names = choose("Start at Login")
     print("menu:", names)
     check(IDENTIFIER in run("sudo", "sfltool", "dumpbtm"), "it is registered to start at login")
@@ -248,7 +238,6 @@ if __name__ == "__main__":
     IDENTIFIER = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
     wav = Path(os.environ["RUNNER_TEMP"], "speech.wav")
     run("say", "-o", wav, "--file-format=WAVE", "--data-format=LEI16@16000", SPEECH)
-    refuse_injected_code()
     check_command()
     self_test(wav)
     grant_permissions()

@@ -42,7 +42,8 @@ class SettingsTest(unittest.TestCase):
 
     def test_bad_values_are_refused(self):
         for name, value in (("talk-key", "A"), ("talk-key", "F14"), ("talk-key", "none"), ("talk-key", "F25"),
-                            ("stats", "maybe"), ("device", "tpu"), ("model", " "), ("colour", "red")):
+                            ("stats", "maybe"), ("device", "tpu"), ("model", " "), ("display", "modal"),
+                            ("colour", "red")):
             with self.subTest(name=name, value=value):
                 self.refuse("settings", "set", name, value)
         self.assertEqual(settings.saved(), {})
