@@ -127,11 +127,11 @@ Please report security problems [privately](SECURITY.md).
 
 ```bash
 systemctl --user disable --now vibekey
-rm ~/.config/systemd/user/vibekey.service
+rm -r ~/.config/systemd/user/vibekey.service*
 sudo rm /etc/udev/rules.d/70-vibekey.rules
 ```
 
-Then delete this folder. The speech model is in `~/.cache/huggingface/hub`.
+Then delete this folder and restart the computer, which removes the remaining keypad permission. The speech model is in `~/.cache/huggingface/hub`.
 
 ## Development
 
