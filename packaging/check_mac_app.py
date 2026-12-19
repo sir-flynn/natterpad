@@ -5,6 +5,7 @@ System Integrity Protection is off, and it removes the current user's VibeKey da
 Run from the repository root: PYTHONPATH=. uv run python packaging/check_mac_app.py DMG SCREENSHOTS
 """
 import os
+import pickle
 import plistlib
 import re
 import shutil
@@ -128,6 +129,41 @@ def check_command() -> None:
     check("F20" in run(LINK, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
 
 
+def refuse_foreign_code() -> None:
+    """VibeKey has permissions that other programs lack, so its arguments must not let them run their code in it."""
+    proof = Path("/tmp/vibekey-foreign-code")
+    code = f"open({str(proof)!r}, 'w').close()"
+    tracker = "from multiprocessing.resource_tracker import main"
+    flags = ("-B", "-S", "-I")
+    read, write = os.pipe()
+    payload = pickle.dumps({}) + pickle.dumps(_Foreign(code))
+    os.write(write, payload)
+    os.close(write)
+    attacks = {"a command": (*flags, "-c", code), "a longer helper": (*flags, "-c", f"{tracker};{code}"),
+               "two commands": (*flags, "-c", f"{tracker};{code}", "-c", f"{tracker};main(0)"),
+               "a worker": ("--multiprocessing-fork", "tracker_fd=0", f"pipe_handle={read}")}
+    ran = []
+    for name, arguments in attacks.items():
+        proof.unlink(missing_ok=True)
+        result = subprocess.run([APP / "Contents/MacOS/VibeKey", *arguments], pass_fds=[read], timeout=60,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        print(name, result.returncode, result.stderr[-300:])
+        if proof.exists():
+            ran.append(name)
+    os.close(read)
+    check(not ran, f"it runs no code from its arguments {ran or ''}")
+
+
+class _Foreign:
+    """Runs its code when it is unpickled."""
+
+    def __init__(self, code: str) -> None:
+        self._code = code
+
+    def __reduce__(self):
+        return exec, (self._code,)
+
+
 def self_test(speech: Path) -> None:
     result = subprocess.run([APP / "Contents/MacOS/VibeKey", "--self-test", speech, SPEECH], timeout=600)
     check(result.returncode == 0, "the self-test passes")
@@ -239,6 +275,7 @@ if __name__ == "__main__":
     IDENTIFIER = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
     wav = Path(os.environ["RUNNER_TEMP"], "speech.wav")
     run("say", "-o", wav, "--file-format=WAVE", "--data-format=LEI16@16000", SPEECH)
+    refuse_foreign_code()
     check_command()
     self_test(wav)
     grant_permissions()
