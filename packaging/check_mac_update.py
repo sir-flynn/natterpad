@@ -1,0 +1,80 @@
+"""Updates an installed Natterpad from its own menu, as a person would, after refusing a changed download.
+
+For CI only, like check_mac_app.py, whose helpers it uses. FOLDER/www is served on https://localhost:8443 meanwhile.
+Run from the repository root with PYTHONPATH=.
+uv run python packaging/check_mac_update.py OLD_DMG FOLDER OLD NEW SCREENSHOTS
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import check_mac_app as mac
+from check_mac_app import (
+    APP, COMMAND, DATA, LOG, check, choose, logged, permission, run, running, screenshot, wait_until,
+)
+
+STATS = '{"days": {"2026-12-19": {"phrases": 1, "typed": 1234}}, "hours": [1234' + ", 0" * 23 + "]}"
+
+
+def allow() -> None:
+    """Allow this build and no other, as System Settings does for an app without an Apple signature."""
+    requirement = re.search(r"designated => (.+)", run("codesign", "-d", "-r-", APP))[1]
+    compiled = Path("/tmp/natterpad-requirement")
+    subprocess.run(["csreq", "-r-", "-b", compiled], input=requirement, text=True, check=True)
+    print("allowing", requirement)
+    for service in ("Microphone", "Accessibility"):
+        permission(service, f"X'{compiled.read_bytes().hex()}'")
+
+
+def main(image: Path, folder: Path, old: str, new: str) -> None:
+    mac.install(image)
+    check(run(COMMAND, "--version") == old, f"{old} is installed")
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "stats.json").write_text(STATS)
+    run(COMMAND, "settings", "set", "talk-key", "F15")
+    run(COMMAND, "names", "add", "Natterjack")
+    kept = {name: (DATA / name).read_bytes() for name in ("stats.json", "settings.json", "names.txt")}
+    allow()
+    run("open", APP)
+    check(wait_until(lambda: logged("dictation ready"), 180), "it becomes ready")
+    models = sorted((DATA / "models").rglob("*"))
+
+    told = DATA / "updates.json"
+    check(wait_until(lambda: told.exists() and json.loads(told.read_text())["told"] == new, 240),
+          "it finds the new version by itself")
+    screenshot("told-about-update")
+    check(f"Natterpad {new} is available" in run(COMMAND, "update"), "the command says so too")
+
+    download = folder / f"www/releases/download/v{new}/Natterpad-{new}-Apple-silicon.tar.xz"
+    good = download.read_bytes()
+    download.write_bytes(good[:-1] + bytes([good[-1] ^ 1]))
+    names = choose(f"Update to {new}")
+    check(f"Update to {new}" in names and f"What's New in {new}" in names, "the menu offers it")
+    check(wait_until(lambda: logged("isn't the file that was signed"), 120), "a changed download is refused")
+    check(run(COMMAND, "--version") == old and running(), "the old version goes on")
+    download.write_bytes(good)
+
+    choose(f"Update to {new}")
+    check(wait_until(lambda: run(COMMAND, "--version") == new, 180), f"{new} is installed from the menu")
+    check(wait_until(lambda: logged("waiting for the Microphone permission"), 60),
+          "it starts again by itself, and macOS wants the permissions again")
+    screenshot("asks-again-after-update")
+    allow()
+    check(wait_until(lambda: logged("dictation ready", 2), 180), "it becomes ready once they are allowed")
+    check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
+    check(not list(APP.parent.glob(".natterpad-update-*")), "nothing is left behind")
+    for name, data in kept.items():
+        check((DATA / name).read_bytes() == data, f"{name} is kept")
+    check(sorted((DATA / "models").rglob("*")) == models, "the speech model is kept")
+    log = LOG.read_text()
+    print(log)
+    check("Traceback" not in log and Path.home().name not in log, "the log has no errors or personal paths")
+
+
+if __name__ == "__main__":
+    mac.SCREENSHOTS = Path(sys.argv[5])
+    mac.SCREENSHOTS.mkdir(exist_ok=True)
+    mac.IDENTIFIER = "io.github.sir-flynn.natterpad"
+    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:5])

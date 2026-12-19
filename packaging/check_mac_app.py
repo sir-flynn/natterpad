@@ -125,6 +125,8 @@ def install(image: Path) -> None:
 
 
 def check_command() -> None:
+    version = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
+    check(run(COMMAND, "--version") == version == run("uv", "version", "--short"), "every version is the same")
     run("sudo", "mkdir", "-p", LINK.parent)
     run("sudo", "ln", "-sfn", COMMAND, LINK)
     check("No stats yet" in run(LINK, "stats"), "the natterpad command runs through its link")

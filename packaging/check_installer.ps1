@@ -48,6 +48,7 @@ Get-Content $log | Out-Host
 Remove-Item $log
 
 $natterpad = "$app\bin\natterpad.cmd"
+Assert ("$(& $natterpad --version)" -eq (uv version --short)) 'the app has the same version as the installer'
 Assert ("$(& $natterpad stats)" -match 'No stats yet') 'the stats command runs'
 New-Item (Split-Path $stats) -ItemType Directory -Force | Out-Null
 '{"days": {"2026-12-19": {"phrases": 1, "typed": 1234}}, "hours": [1234' + (', 0' * 23) + ']}' | Set-Content $stats
