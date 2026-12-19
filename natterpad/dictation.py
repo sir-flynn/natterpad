@@ -117,16 +117,19 @@ class Dictation:
 
     def _take_back_confirm(self) -> None:
         """The user is still editing, so isn't ready to send anything after all."""
-        for rec in self._phrases():
-            if not self._elsewhere(rec):
-                rec.confirm = False
+        for rec in self._maybe_here():
+            rec.confirm = False
+
+    def holds_enter(self) -> bool:
+        """A quick guess at whether confirm() will have to wait. It never waits for typing in progress."""
+        return time.monotonic() - self._typed_at < _ENTER_DELAY or any(not rec.complete for rec in self._maybe_here())
 
     def confirm(self) -> bool:
         """Enter was pressed. True if it will be sent after the phrases that are still on their way to this window."""
         with self._typing:
-            for rec in reversed(self._phrases()):
-                if not rec.complete and (self._focus.window() is None or not self._elsewhere(rec)):
-                    rec.confirm = True  # if the focus isn't known, _sync finds out before sending it
+            for rec in reversed(self._maybe_here()):
+                if not rec.complete:
+                    rec.confirm = True  # _sync makes sure of the window before sending it
                     return True
         time.sleep(max(0.0, self._typed_at + _ENTER_DELAY - time.monotonic()))
         return False
@@ -290,6 +293,16 @@ class Dictation:
         activity = self._focus.last_activity()
         since = max(rec.typed_at + OWN_KEYS, rec.away_at + RESUME_DELAY)
         return activity is not None and activity > since
+
+    def _maybe_here(self) -> list[Recording]:
+        """Phrases for the focused window, and all of them while that isn't known."""
+        if not (phrases := self._phrases()):
+            return []
+        window = self._focus.window()
+        return [rec for rec in phrases if window is None or self._may_be_for(rec, window)]
+
+    def _may_be_for(self, rec: Recording, window: str) -> bool:
+        return not rec.window or rec.window == window
 
     def _elsewhere(self, rec: Recording) -> bool:
         """True unless this phrase's window, when known, is seen to be focused."""

@@ -23,8 +23,9 @@ class EnterTest(unittest.TestCase):
             enter = mock.Mock(side_effect=[False, True])  # Alt is held at first, as while switching windows
             engine = SimpleNamespace(_disturb=lambda: None, _typer=SimpleNamespace(enter=enter),
                                      _focus=SimpleNamespace(window=iter(windows).__next__))
-            Engine._pass_on_enter(engine, "first")
-            self.assertEqual(enter.call_count, sent, windows)
+            with mock.patch.object(Engine._pass_on_enter.__globals__["log"], "warning") as warning:
+                Engine._pass_on_enter(engine, "first")
+            self.assertEqual((enter.call_count, warning.called), (sent, sent < 2), windows)
 
 
 class TypeableTest(unittest.TestCase):

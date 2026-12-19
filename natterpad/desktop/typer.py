@@ -64,8 +64,10 @@ class RememberingTyper(ABC):
 
     def enter(self) -> bool:
         with self._lock:
-            self._typed = ""
-            return self._send_enter()
+            sent = self._send_enter()
+            if sent:
+                self._typed = ""
+            return sent
 
     def forget(self) -> None:
         """The cursor may have moved, so earlier text is no longer known to be before it."""

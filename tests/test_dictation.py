@@ -92,6 +92,8 @@ class EditTest(unittest.TestCase):
     def test_confirm_elsewhere_is_not_held_back(self):
         self.session.add_words(self.rec, "run")
         self.desktop.focused = "second"
+        self.session._typed_at = 0.0  # not just now
+        self.assertFalse(self.session.holds_enter())
         self.assertFalse(self.session.confirm())
 
     def test_confirm_during_a_phrase_without_words(self):
@@ -115,9 +117,12 @@ class EditTest(unittest.TestCase):
     def test_an_enter_right_after_the_last_word_is_not_taken_for_a_paste(self):
         self.session.add_words(self.rec, "run")
         self.session.settle(self.rec, "Run.", lambda: None)
+        self.session.finish_job(self.rec)
         typed = self.rec.typed_at
+        self.assertTrue(self.session.holds_enter())
         self.assertFalse(self.session.confirm())
         self.assertGreaterEqual(time.monotonic() - typed, 0.2)
+        self.assertFalse(self.session.holds_enter())
 
     def test_cancel_takes_back_confirm(self):
         self.session.add_words(self.rec, "run the tests")

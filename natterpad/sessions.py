@@ -58,5 +58,8 @@ class Sessions:
     def confirm(self) -> bool:
         return self.current.confirm()
 
+    def holds_enter(self) -> bool:
+        return self.current.holds_enter()
+
     def disturb(self, add_space: bool = False) -> None:
         self.current.disturb(add_space)
