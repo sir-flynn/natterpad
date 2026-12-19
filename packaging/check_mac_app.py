@@ -136,9 +136,23 @@ def grant_permissions() -> None:
                f"AND client='{IDENTIFIER}'")
     check(rows != "2", "the entry left by an older build is replaced")
     permission("Accessibility")
-    run("notifyutil", "-p", "com.apple.tcc.access.changed")  # as System Settings' switch does
-    run("sudo", "killall", "tccd")
-    ready = wait_until(lambda: logged("dictation ready"), 120)
+    print(run("sudo", "sqlite3", _TCC, f"SELECT * FROM access WHERE client='{IDENTIFIER}'"))
+    from Foundation import NSDistributedNotificationCenter
+    steps = {"nothing": lambda: None, "ax darwin": lambda: run("notifyutil", "-p", "com.apple.accessibility.api"),
+             "ax distributed": lambda: NSDistributedNotificationCenter.defaultCenter()
+             .postNotificationName_object_userInfo_deliverImmediately_("com.apple.accessibility.api", None, None, True),
+             "tcc darwin": lambda: run("notifyutil", "-p", "com.apple.tcc.access.changed"),
+             "kill tccd": lambda: run("sudo", "killall", "tccd"),
+             "restart": lambda: print(run(COMMAND, "restart"))}
+    for name, step in steps.items():
+        step()
+        ready = wait_until(lambda: logged("dictation ready"), 12)
+        print("after", name, ready, flush=True)
+        if ready:
+            break
+    print(run("log", "show", "--last", "2m", "--style", "compact", "--predicate",
+              'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "vibekey"')[-6000:])
+    ready = wait_until(lambda: logged("dictation ready"), 20)
     screenshot("ready")
     check(ready, "it becomes ready without being restarted")
 

@@ -150,8 +150,14 @@ class KeysTest(unittest.TestCase):
 
     def run_events(self, *actions):
         """Run the app's event loop while each action happens in turn."""
-        for delay, action in enumerate([*actions, self.stop], 1):
-            AppHelper.callLater(delay * 0.3, action)
+        waiting = [*actions, self.stop]
+
+        def step():
+            waiting.pop(0)()
+            if waiting:
+                AppHelper.callLater(0.3, step)
+
+        AppHelper.callLater(0.3, step)
         self.app.run()
 
     def stop(self):
