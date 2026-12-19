@@ -11,7 +11,7 @@ from ApplicationServices import (
 
 from .carbon import is_secure_event_input_enabled
 
-PASSWORD_FIELD = "password field"
+_PASSWORD_FIELD = "password field"
 _ANSWER_SECONDS = 0.25  # an app that has hung must not hold up the talk key
 _TERMINALS = {
     "com.apple.Terminal", "com.googlecode.iterm2", "net.kovidgoyal.kitty", "org.alacritty",
@@ -37,8 +37,13 @@ class MacFocus:
             app = AXUIElementCreateApplication(front.processIdentifier())
         pid = _pid(app)
         if is_secure_event_input_enabled() and not self.is_terminal(_identity(pid, None)):
-            return PASSWORD_FIELD  # terminals can hide the keyboard all the time
+            # Terminals can hide the keyboard all the time. The number makes every answer different,
+            # so no phrase can ever belong to a password field.
+            return f"{_PASSWORD_FIELD} {next(_numbers)}"
         return _identity(pid, _attribute(app, "AXFocusedWindow"))
+
+    def in_password_field(self) -> bool:
+        return self.window().startswith(_PASSWORD_FIELD)
 
     def window_at(self, x: float, y: float) -> str:
         error, element = AXUIElementCopyElementAtPosition(self._system, x, y, None)

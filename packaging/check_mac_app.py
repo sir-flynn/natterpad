@@ -113,6 +113,18 @@ def install(image: Path) -> None:
     print(run("codesign", "-dv", APP), run("spctl", "--assess", "-vv", APP), run("du", "-sh", APP), sep="\n")
 
 
+def refuse_injected_code() -> None:
+    """Another program must not be able to run its code as VibeKey, with VibeKey's permissions."""
+    source, library = Path("/tmp/injected.c"), Path("/tmp/injected.dylib")
+    source.write_text('#include <stdio.h>\n__attribute__((constructor)) void run(void) { puts("injected"); }\n')
+    run("clang", "-dynamiclib", "-o", library, source)
+    environment = {**os.environ, "DYLD_INSERT_LIBRARIES": str(library)}
+    for program, expected in ((Path(sys.executable).resolve(), True), (APP / "Contents/MacOS/VibeKey", False),
+                              (COMMAND, False)):
+        output = subprocess.run([program, "--help"], env=environment, capture_output=True, text=True).stdout
+        check("usage" in output and ("injected" in output) == expected, f"injected code in {program.name}: {expected}")
+
+
 def check_command() -> None:
     link = Path("/usr/local/bin/vibekey")
     run("sudo", "mkdir", "-p", link.parent)
@@ -153,8 +165,13 @@ def grant_permissions() -> None:
 def take_permission_away() -> None:
     print(run("tccutil", "reset", "Accessibility", IDENTIFIER))
     pump(2)
-    press(CODES["F13"], True)
-    press(CODES["F13"], False)
+    for _ in range(6):
+        press(CODES["F13"], True)
+        pump(1)
+        press(CODES["F13"], False)
+        pump(3)
+        if _ == 3:
+            edit_permissions("SELECT 1")
     check(wait_until(lambda: logged("waiting for the Accessibility permission", 2)), "it notices a lost permission")
     permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready", 2), 60), "it recovers when the permission is back")
@@ -229,6 +246,7 @@ if __name__ == "__main__":
     IDENTIFIER = plistlib.loads((APP / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
     wav = Path(os.environ["RUNNER_TEMP"], "speech.wav")
     run("say", "-o", wav, "--file-format=WAVE", "--data-format=LEI16@16000", SPEECH)
+    refuse_injected_code()
     check_command()
     self_test(wav)
     grant_permissions()

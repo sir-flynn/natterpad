@@ -29,6 +29,7 @@ class Instance:
         """Ask a running VibeKey to quit and wait for it. True when none is left."""
         if self._lock(0):
             return True
+        time.sleep(_POLL_SECONDS)  # one that has just started may not have replaced the old number yet
         owner = os.pread(self._file, 20, 0)
         if not owner.isdigit():
             return self._lock(_WAIT_SECONDS)  # it has only just started

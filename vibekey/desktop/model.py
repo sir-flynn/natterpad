@@ -58,7 +58,7 @@ def _fetch(setup: Setup, models: Path, report: Report) -> str:
     options = {"revision": setup.revision, "cache_dir": models, "allow_patterns": _FILES}
     try:
         folder = snapshot_download(setup.repo, local_files_only=True, **options)
-        if _complete(Path(folder), setup.repo):
+        if _complete(Path(folder), setup):
             return folder
         log.info("the last download did not finish")
     except LocalEntryNotFoundError:
@@ -68,9 +68,11 @@ def _fetch(setup: Setup, models: Path, report: Report) -> str:
     return snapshot_download(setup.repo, tqdm_class=bar, **options)
 
 
-def _complete(folder: Path, repo: str) -> bool:
-    # Other models may lack these files, but the pinned one is misread without them.
-    optional = () if repo == PINNED_MODEL else ("preprocessor_config.json", "tokenizer.json")
+def _complete(folder: Path, setup: Setup) -> bool:
+    """Without its tokenizer, faster-whisper would fetch one that is not pinned."""
+    optional = [] if setup.repo == PINNED_MODEL else ["preprocessor_config.json"]  # only some models have it
+    if setup.revision is None:
+        optional.append("tokenizer.json")
     return all(any(folder.glob(name)) for name in _FILES if name not in optional)
 
 

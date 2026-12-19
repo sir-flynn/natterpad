@@ -13,7 +13,7 @@ from ..desktop.model import Loaded, Report
 from ..recording import Recording
 from ..settings import keys
 from .carbon import is_secure_event_input_enabled
-from .focus import PASSWORD_FIELD, MacFocus, MousePointer
+from .focus import MacFocus, MousePointer
 from .hotkeys import HotKeys
 from .key_codes import CODES
 from .main_thread import on_main_thread
@@ -67,9 +67,13 @@ class MacEngine(Engine):
         on_main_thread(self._hot_keys.register)
 
     def _record(self) -> Recording | None:
+        from ApplicationServices import AXIsProcessTrusted, AXUIElementCopyAttributeValue
+        log.info("LAB %s %s %s %s", AXIsProcessTrusted(), Quartz.CGPreflightPostEventAccess(),
+                 Quartz.CGPreflightListenEventAccess(),
+                 AXUIElementCopyAttributeValue(self._focus._system, "AXFocusedApplication", None)[0])
         for permission in missing():  # turned off while VibeKey was running
             self._wait_for(permission)
-        if self._focus.window() == PASSWORD_FIELD:
+        if self._focus.in_password_field():
             log.info("not recording in a password field")
             self._status.show(Look.PROBLEM, "Not typing into a password field")
             return None
@@ -83,6 +87,8 @@ class MacEngine(Engine):
         if hidden or self._keys_were_hidden:
             self._disturb()  # other keys can't be noticed, so one may have been pressed
         self._keys_were_hidden = hidden
+        if hidden and self._focus.in_password_field():
+            self._release()
         super()._check_recording()
 
     def _release_missed(self) -> bool:

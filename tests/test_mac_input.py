@@ -27,7 +27,7 @@ from vibekey.desktop.actions import Action
 from vibekey.desktop.engine import StartError
 from vibekey.dictation import Dictation
 from vibekey.macos.carbon import is_secure_event_input_enabled
-from vibekey.macos.focus import PASSWORD_FIELD, MacFocus, MousePointer
+from vibekey.macos.focus import MacFocus, MousePointer
 from vibekey.macos.hotkeys import HotKeys
 from vibekey.macos.key_codes import CODES, TAB
 from vibekey.macos.other_keys import OtherKeys
@@ -118,8 +118,10 @@ class TypingTest(unittest.TestCase):
         normal = self.focus.window()
         self.boxes.focus("secret")
         self.assertTrue(is_secure_event_input_enabled())
-        self.assertEqual(self.focus.window(), PASSWORD_FIELD)
+        self.assertTrue(self.focus.in_password_field())
+        self.assertNotEqual(self.focus.window(), self.focus.window(), "no phrase can belong to it")
         self.boxes.focus("first")
+        self.assertFalse(self.focus.in_password_field())
         self.assertEqual(self.focus.window(), normal)
 
     def test_phrase_waits_for_its_window(self):
