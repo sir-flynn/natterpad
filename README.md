@@ -151,7 +151,7 @@ If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 ## Your stats
 
 ```bash
-vibekey stats           # words, time saved, streaks and more
+vibekey stats           # time saved, charts, streaks and more
 vibekey stats --wpm 60  # set your typing speed, remembered from then on
 vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them

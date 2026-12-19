@@ -13,7 +13,7 @@ import pystray
 
 from ..config import STATS_FILE
 from ..names import create_names_file
-from ..report import render
+from ..dashboard import render
 from ..stats import load
 from .environment import fresh_environment
 from .icon import AMBER, TEAL, draw_icon
