@@ -1,5 +1,4 @@
 """Going back to the old version after `natterpad update` fails or is cut short."""
-import os
 import shutil
 import signal
 import subprocess
@@ -134,7 +133,8 @@ class RealUvTest(LinuxUpdateCase):
         self.environment |= {
             "UV_OFFLINE": "1", "UV_CACHE_DIR": str(self.home / "cache"), "UV_NO_CONFIG": "1",
             "UV_PYTHON": str(Path(sys.executable).resolve()), "UV_PYTHON_DOWNLOADS": "never",
-            "PYTHONPATH": next(path for path in sys.path if path.endswith("site-packages"))}  # what the app itself needs
+            # What the app itself needs.
+            "PYTHONPATH": next(path for path in sys.path if path.endswith("site-packages"))}
         self.old = self.commit_with_package("1.0")
         git(self.app, "pull", "--quiet", self.origin, "main")
         subprocess.run([uv, "sync", "--locked"], cwd=self.app, env=self.environment, check=True, capture_output=True)

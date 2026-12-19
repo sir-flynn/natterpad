@@ -34,16 +34,19 @@ serve(Noted(SimpleNamespace(busy=False)))
 time.sleep(60)
 """
 # Keeps the number of crashes in a file. A version with a file called "broken" in it never gets ready.
-_SYSTEMCTL = """echo systemctl "$@" >> {home}/calls
+_SYSTEMCTL = """broken() {{ [ -e {app}/broken ] || [ -e {home}/broken ]; }}
+echo systemctl "$@" >> {home}/calls
 [ ! -e {home}/unreachable ] || exit 0  # it says nothing, as without a session bus
 case "$2" in
   show) case "$*" in
     *ActiveState*) cat {home}/state ;;
-    *NRestarts*) [ -e {app}/broken -o -e {home}/broken ] && [ -s {home}/started ] && echo x >> {home}/crashes; wc -l < {home}/crashes ;;
+    *NRestarts*) [ -s {home}/started ] && broken && echo x >> {home}/crashes
+      wc -l < {home}/crashes ;;
   esac ;;
   restart) [ -s {home}/pid ] && kill $(cat {home}/pid); rm -f {home}/run/natterpad.sock
     echo yes > {home}/started
-    [ -e {app}/broken ] || [ -e {home}/broken ] || {{ {python} {home}/service.py {app} {home} > /dev/null 2>&1 & echo $! > {home}/pid; }} ;;
+    broken || {{ {python} {home}/service.py {app} {home} > /dev/null 2>&1 &
+      echo $! > {home}/pid; }} ;;
 esac
 """
 _UV = """echo uv "$@" >> {home}/calls
