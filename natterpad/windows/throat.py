@@ -1,4 +1,6 @@
 """Draws the toad's throat, which holds the pop-up's microphone and the keypad's battery."""
+from functools import lru_cache
+
 from PIL import Image, ImageDraw
 
 from ..battery import Battery
@@ -8,19 +10,23 @@ from ..desktop.icon import draw_shapes
 from ..palette import ALARM, CHARGING, POND, THROAT
 
 ACROSS = 64  # at 100% scaling
-_EDGE = 5
+_EDGE, _SWELL = 5, 1.5
 _MICROPHONE = 21
 _BATTERY = (28, 14)
 _GAP = 3
 
 
-def draw_throat(battery: Battery | None, edge: str, height: int, scale: float) -> Image.Image:
-    """Round if it is as high as it is wide, and stretched if it is higher. The height is in pixels."""
+@lru_cache(maxsize=64)  # it is drawn again for every frame
+def draw_throat(battery: Battery | None, edge: str, height: int, scale: float, level: int = 0) -> Image.Image:
+    """Round if it is as high as it is wide, and stretched if it is higher. The height is in pixels.
+
+    The level is how loud the voice is, which makes the edge swell.
+    """
     smooth = 4
     width = round(ACROSS * scale)
     image = Image.new("RGBA", (width * smooth, height * smooth))
     ImageDraw.Draw(image).rounded_rectangle((0, 0, image.width - 1, image.height - 1), image.width / 2, fill=THROAT,
-                                            outline=edge, width=round(_EDGE * scale * smooth))
+                                            outline=edge, width=round((_EDGE + _SWELL * level) * scale * smooth))
     image = image.resize((width, height), Image.Resampling.LANCZOS)
     parts = [draw_shapes(MICROPHONE, round(_MICROPHONE * scale))]
     if battery:

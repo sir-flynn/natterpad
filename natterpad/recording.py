@@ -6,7 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .config import MAX_RECORDING_SECONDS, TAIL_SECONDS
+from .config import MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
 from .cuts import Cut
 from .popup import Card
 
@@ -15,6 +15,10 @@ class AudioSource(Protocol):
     """An open microphone that feeds 16 kHz mono 16-bit PCM to the recording."""
 
     def close(self) -> None: ...
+
+
+def _floats(pcm: bytes) -> np.ndarray:
+    return np.frombuffer(pcm, dtype=np.int16, count=len(pcm) // 2).astype(np.float32) / 32768.0
 
 
 class Recording:
@@ -70,11 +74,14 @@ class Recording:
     def samples(self) -> np.ndarray:
         with self._buf_lock:
             data = bytes(self._buf)
-        if len(data) % 2:
-            data = data[:-1]
-        if not data:
-            return np.zeros(0, dtype=np.float32)
-        return np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+        return _floats(data)
+
+    def newest(self, seconds: float) -> np.ndarray:
+        """The end of what has been heard so far."""
+        with self._buf_lock:
+            whole = len(self._buf) // 2 * 2
+            data = bytes(self._buf[max(0, whole - 2 * int(seconds * SAMPLE_RATE)):whole])
+        return _floats(data)
 
     def wait(self, timeout: float) -> None:
         self._released.wait(timeout)

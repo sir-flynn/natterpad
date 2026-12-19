@@ -1,7 +1,8 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
 Each line of input is a JSON object: {"cards": [[[text, corrected, shown], ...], ...], "seconds": 1.5,
-"listening": true, "battery": [percent, charging]} shows the window, and {} hides it.
+"listening": true, "battery": [percent, charging]} shows the window, and {} hides it. {"level": 3}
+says how loud the voice is, from 0 to 5.
 The words are only ever in memory.
 
 GTK uses X11 here, because only there can a window stay out of the way of the keyboard focus on
@@ -11,6 +12,7 @@ import ctypes
 import json
 import os
 import sys
+from collections.abc import Callable
 
 import gi
 
@@ -26,7 +28,8 @@ window { background: transparent; }
 .see-through .panel { background: rgba(34, 42, 18, 0.8); }
 .waiting .panel { background: #5b6f24; border-color: #222a12; }
 .words { color: #f7efd0; font-size: 14pt; padding: 14px 22px 14px 72px; }
-.throat { background: #f7efd0; color: #222a12; border: 5px solid #5b6f24; border-radius: 32px; }
+.throat { background: #f7efd0; color: #222a12; border: 5px solid #5b6f24; border-radius: 32px;
+          transition: box-shadow 120ms ease-out; }
 .waiting .throat { border-color: #222a12; }
 .hearing .throat { border-color: #f2dc3c; }
 .battery { border: 1px solid #222a12; border-radius: 4px; padding: 2px; }
@@ -35,9 +38,11 @@ window { background: transparent; }
 .level { background: #222a12; border-radius: 1px; }
 .level.low { background: #c62828; }
 .level.charging { background: #2c7a34; }
-"""
+""" + b"".join(b".hearing .throat.level-%d { box-shadow: inset 0 0 0 %.1fpx #f2dc3c; }\n" % (level, 1.5 * level)
+           for level in range(1, 6))  # the ring swells with the voice
 _PLAIN = '<span alpha="{alpha}">{text}</span>'
-_CORRECTED = '<span background="#f2dc3c" foreground="#222a12" alpha="{alpha}" background_alpha="{alpha}">{text}</span>'
+_CORRECTED = '<span background="#f2dc3c" foreground="{colour}" alpha="{alpha}" background_alpha="{back}">{text}</span>'
+_CREAM, _POND = (0xf7, 0xef, 0xd0), (0x22, 0x2a, 0x12)
 _OPAQUE = 65535
 _LISTENING = '<span foreground="#b4bd85">Listening…</span>'
 _LOW_PERCENT = 10
@@ -47,14 +52,53 @@ _THROAT, _MICROPHONE = 64, 20
 _EXTENSION = "io.github.sir_flynn.Natterpad"
 _ANSWER_MS = 200
 _INPUT_SHAPE = 2
+_ARRIVE_MS, _GLOW_MS, _FRAME_MS, _RISE = 160, 250, 16, 14
 
 
-def markup(runs: list) -> str:
-    """Each run is its text, whether it was corrected, and how much of it shows, from 0 to 1."""
+def alpha(amount: float) -> int:
+    return max(1, round(amount * _OPAQUE))  # 0 would mean opaque
+
+
+def markup(runs: list, glow: float) -> str:
+    """Each run is its text, whether it was corrected, and how much of it shows, from 0 to 1.
+
+    The glow, also from 0 to 1, is how far the marks on corrected words have come up.
+    """
+    colour = "#" + "".join(f"{round(a + (b - a) * glow):02x}" for a, b in zip(_CREAM, _POND))
     return "".join(
-        (_CORRECTED if corrected else _PLAIN).format(text=GLib.markup_escape_text(text),
-                                                     alpha=max(1, round(shown * _OPAQUE)))  # 0 would mean opaque
+        (_CORRECTED if corrected else _PLAIN).format(text=GLib.markup_escape_text(text), colour=colour,
+                                                     alpha=alpha(shown), back=alpha(shown * glow))
         for text, corrected, shown in runs) or _LISTENING
+
+
+class Motion:
+    """Calls a step with how far it has got, from 0 to 1. Only the newest run counts."""
+
+    def __init__(self, milliseconds: int, step: Callable[[float], None]) -> None:
+        self._microseconds, self._step = milliseconds * 1000, step
+        self._timer = 0
+
+    def start(self) -> None:
+        self.stop()
+        if not Gtk.Settings.get_default().get_property("gtk-enable-animations"):
+            self._step(1.0)
+            return
+        self._started = GLib.get_monotonic_time()
+        self._step(0.0)
+        self._timer = GLib.timeout_add(_FRAME_MS, self._advance)
+
+    def stop(self) -> None:
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+
+    def _advance(self) -> bool:
+        progress = min(1.0, (GLib.get_monotonic_time() - self._started) / self._microseconds)
+        self._step(1 - (1 - progress) ** 3)  # fast at first, then gently to a stop
+        if progress < 1:
+            return GLib.SOURCE_CONTINUE
+        self._timer = 0
+        return GLib.SOURCE_REMOVE
 
 
 def let_clicks_through(xid: int) -> None:
@@ -79,6 +123,9 @@ class Card(Gtk.Overlay):
     def __init__(self) -> None:
         super().__init__()
         self.set_size_request(_WIDTH, _THROAT)  # without a width, the window grows with every change
+        self._runs: list = []
+        self._glow = 1.0
+        self._glowing = Motion(_GLOW_MS, self._set_glow)
         panel = Gtk.Box()
         self._words = Gtk.Label(xalign=0, wrap=True, hexpand=True)
         panel.add(self._words)
@@ -90,11 +137,23 @@ class Card(Gtk.Overlay):
         self.show_all()
 
     def show_phrase(self, runs: list, battery: list | None, newest: bool, listening: bool) -> None:
-        self._words.set_markup(markup(runs))
+        was_corrected = any(corrected for _, corrected, _ in self._runs)
+        self._runs = runs
+        if not was_corrected and any(corrected for _, corrected, _ in runs):
+            self._glowing.start()
+        else:
+            self._set_glow(self._glow)
         add_class(self, "see-through", not listening)
         add_class(self, "waiting", listening and not newest)
         add_class(self, "hearing", listening and newest)
         self._throat.battery.set_level(battery)
+
+    def hear(self, level: int) -> None:
+        self._throat.hear(level)
+
+    def _set_glow(self, glow: float) -> None:
+        self._glow = glow
+        self._words.set_markup(markup(self._runs, glow))
 
 
 class Throat(Gtk.Box):
@@ -111,6 +170,12 @@ class Throat(Gtk.Box):
         contents.add(self.battery)
         self.add(contents)
         add_class(self, "throat")
+        self._level = 0
+
+    def hear(self, level: int) -> None:
+        add_class(self, f"level-{self._level}", False)
+        add_class(self, f"level-{level}")
+        self._level = level
 
 
 class BatteryIcon(Gtk.Box):
@@ -151,6 +216,9 @@ class Stack:
         self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_BETWEEN, visible=True)
         self._window.add(self._box)
         self._cards: list[Card] = []  # from the bottom up
+        self._place = 0, 0
+        self._arriving = Motion(_ARRIVE_MS, self._arrive)
+        self._arrived = 1.0
         self._window.realize()
         let_clicks_through(self._window.get_window().get_xid())
 
@@ -166,11 +234,26 @@ class Stack:
             card.show()
         height = self._box.get_preferred_height_for_width(_WIDTH).natural_height
         self._window.resize(_WIDTH, height)
-        self._window.move(area.x + (area.width - _WIDTH) // 2, area.y + area.height - height - _MARGIN)
-        self._window.show()
+        self._place = area.x + (area.width - _WIDTH) // 2, area.y + area.height - height - _MARGIN
+        if self._window.get_visible():
+            self._arrive(self._arrived)
+        else:
+            self._arriving.start()
+            self._window.show()
+
+    def hear(self, level: int) -> None:
+        for card in self._cards:
+            card.hear(level)
 
     def hide(self) -> None:
+        self._arriving.stop()
         self._window.hide()
+
+    def _arrive(self, progress: float) -> None:
+        self._arrived = progress
+        x, y = self._place
+        self._window.move(x, y + round(_RISE * (1 - progress)))
+        Gtk.Widget.set_opacity(self._window, progress)  # the one for windows is deprecated
 
 
 def screen_in_use() -> str:
@@ -210,6 +293,10 @@ class Screens:
         if seconds:
             self._timer = GLib.timeout_add(int(seconds * 1000), self._expire)
 
+    def hear(self, level: int) -> None:
+        for stack in self._stacks.values():
+            stack.hear(level)
+
     def hide(self) -> None:
         self._stop_timer()
         for stack in self._stacks.values():
@@ -227,7 +314,7 @@ class Screens:
 
 
 class Requests:
-    """Reads the input as it arrives. Several lines may come at once, and only the last still matters."""
+    """Reads the input as it arrives. Several lines may come at once, and only the last of each kind still matters."""
 
     def __init__(self, screens: Screens) -> None:
         self._screens = screens
@@ -247,12 +334,17 @@ class Requests:
             Gtk.main_quit()
             return GLib.SOURCE_REMOVE
         *lines, self._partial = (self._partial + data).split(b"\n")
-        if lines:
-            request = json.loads(lines[-1])
+        requests = [json.loads(line) for line in lines]
+        views = [request for request in requests if "level" not in request]
+        levels = [request["level"] for request in requests if "level" in request]
+        if views:
+            request = views[-1]
             if request:
                 self._screens.show(request["cards"], request["listening"], request["seconds"], request["battery"])
             else:
                 self._screens.hide()
+        if levels:
+            self._screens.hear(levels[-1])
         return GLib.SOURCE_CONTINUE
 
 

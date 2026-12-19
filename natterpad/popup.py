@@ -3,6 +3,8 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple, Protocol
 
+import numpy as np
+
 from .battery import Battery
 from .changes import Run
 
@@ -10,6 +12,8 @@ _LONGEST = 320  # characters; the newest words of a longer phrase are shown
 _MOST_CARDS = 4
 _TRAIL = (0.6, 0.3)  # how much of the words typed last still shows, the newest first
 NOTICE_SECONDS = 10.0
+LOUDEST = 5
+_QUIETEST_DB, _LOUDEST_DB = -55.0, -20.0
 
 
 class Piece(NamedTuple):
@@ -40,6 +44,17 @@ class Popup(Protocol):
 
     def hide(self) -> None: ...
 
+    def hear(self, level: int) -> None:
+        """How loud the voice is now, from 0 to LOUDEST."""
+
+
+def loudness(samples: np.ndarray) -> int:
+    """From 0 to LOUDEST. Even a whisper shows."""
+    if not len(samples):
+        return 0
+    decibels = 20 * np.log10(np.sqrt(np.mean(samples ** 2)) + 1e-6)
+    return round(LOUDEST * float(np.clip((decibels - _QUIETEST_DB) / (_LOUDEST_DB - _QUIETEST_DB), 0, 1)))
+
 
 def card(runs: Iterable[Run]) -> Card:
     """Keep the end of the text, starting at a whole word."""
@@ -60,14 +75,14 @@ def plain(text: str) -> Card:
 
 
 def fade(phrase: Card, left: int) -> Card:
-    """Let the words go as they are typed. This many characters, at the end, are still to come."""
+    """Let the words go as they are typed. This many words, at the end, are still to come."""
     words = [(text, piece.corrected) for piece in phrase for text in re.findall(r"\s+|\S+", piece.text)]
     trail = [0.0, *reversed(_TRAIL)]
     faded: list[Piece] = []
     for text, corrected in reversed(words):
         if left > 0:
             faded.append(Piece(text, corrected))
-            left -= len(text)
+            left -= bool(text.strip())
         else:
             faded.append(Piece(text, corrected, trail[-1]))
             if text.strip() and len(trail) > 1:

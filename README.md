@@ -295,7 +295,7 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 - With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME 49 or later, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
-- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it hears you, and meanwhile the phrases waiting are lighter green.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it listens, which swells with your voice so that you can see it hears you, even in a whisper, and meanwhile the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This has not been tried with a real keypad on Windows yet.

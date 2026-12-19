@@ -1,4 +1,6 @@
 """Draws the pop-up as a picture, in the colours of the README's artwork."""
+from functools import lru_cache
+
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from ..battery import Battery
@@ -11,12 +13,21 @@ _BULGE, _INSET = 8, 4  # how far the throat stands out, to the left and above an
 _BORDER, _BETWEEN = 2, 4
 _SEE_THROUGH = "cc"  # 80% solid
 
+Colour = str | tuple[int, ...]
 
-def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float) -> Image.Image:
-    """Every phrase on its own panel, the newest at the top and the battery on the oldest."""
-    font = ImageFont.truetype(font_path, round(_FONT * scale))
+
+def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float, level: int = 0,
+               glow: float = 1.0) -> Image.Image:
+    """Every phrase on its own panel, the newest at the top and the battery on the oldest.
+
+    The level is how loud the voice is, and the glow how far the marks on the last
+    corrected phrase have come up.
+    """
+    font = _font(font_path, round(_FONT * scale))
     newest = len(view.cards) - 1
-    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale)
+    glowing = max((index for index, card in enumerate(view.cards) if any(piece.corrected for piece in card)), default=0)
+    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale, level,
+                         glow if index == glowing else 1.0)
               for index, card in reversed(list(enumerate(view.cards)))]
     gap = round(_BETWEEN * scale)
     image = Image.new("RGBA", (panels[0].width, sum(panel.height + gap for panel in panels) - gap))
@@ -27,8 +38,13 @@ def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float
     return image
 
 
+@lru_cache(maxsize=4)
+def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, size)
+
+
 def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: bool, font: ImageFont.FreeTypeFont,
-               scale: float) -> Image.Image:
+               scale: float, level: int, glow: float) -> Image.Image:
     def px(size: float) -> int:
         return round(size * scale)
 
@@ -37,10 +53,13 @@ def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: boo
     text_height = len(lines) * _LINE
     height = max(ACROSS, text_height + 2 * _PADDING)
     image = Image.new("RGBA", (px(_WIDTH), px(height)))
-    _draw_panel(image, (px(_BULGE), px(_INSET)), px(_RADIUS), px(_BORDER),
-                fill if listening else fill + _SEE_THROUGH, edge)
-    ring = STRIPE if listening and newest else edge  # yellow while it listens
-    image.alpha_composite(draw_throat(battery, ring, image.height, scale))
+    corner = px(_BULGE), px(_INSET)
+    panel = _draw_panel((image.width - corner[0], image.height - 2 * corner[1]), px(_RADIUS), px(_BORDER),
+                        fill if listening else fill + _SEE_THROUGH, edge)
+    image.alpha_composite(panel, corner)
+    hearing = listening and newest
+    image.alpha_composite(draw_throat(battery, STRIPE if hearing else edge, image.height, scale,
+                                      level if hearing else 0))
     draw = ImageDraw.Draw(image)
     top = (height - text_height) / 2
     for number, line in enumerate(lines):
@@ -49,18 +68,18 @@ def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: boo
             end = x + font.getlength(text)
             if corrected and shown:
                 draw.rectangle((x, middle - px(_LINE / 2 - 1), end, middle + px(_LINE / 2 - 2)),
-                               fill=_mix(STRIPE, fill, shown))
-            colour = POND if corrected else THROAT if card else QUIET
+                               fill=_mix(STRIPE, fill, shown * glow))
+            colour = _mix(POND, THROAT, glow) if corrected else ImageColor.getrgb(THROAT if card else QUIET)
             if shown:
                 draw.text((x, middle), text, font=font, fill=_mix(colour, fill, shown), anchor="lm")
             x = end
     return image
 
 
-def _mix(colour: str, behind: str, amount: float) -> tuple[int, ...]:
+def _mix(colour: Colour, behind: Colour, amount: float) -> tuple[int, ...]:
     """This much of the first colour over the second."""
-    return tuple(round(a * amount + b * (1 - amount))
-                 for a, b in zip(ImageColor.getrgb(colour), ImageColor.getrgb(behind)))
+    over, under = (ImageColor.getrgb(side) if isinstance(side, str) else side for side in (colour, behind))
+    return tuple(round(a * amount + b * (1 - amount)) for a, b in zip(over, under))
 
 
 def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[Piece]]:
@@ -79,11 +98,10 @@ def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[Pie
     return lines
 
 
-def _draw_panel(image: Image.Image, corner: tuple[int, int], radius: int, border: int, fill: str, edge: str) -> None:
-    """Fill the picture from this corner to the right, leaving the same space below as above."""
+@lru_cache(maxsize=32)  # it is drawn again for every frame
+def _draw_panel(size: tuple[int, int], radius: int, border: int, fill: str, edge: str) -> Image.Image:
     smooth = 4
-    size = (image.width - corner[0], image.height - 2 * corner[1])
     panel = Image.new("RGBA", (size[0] * smooth, size[1] * smooth))
     ImageDraw.Draw(panel).rounded_rectangle((0, 0, panel.width - 1, panel.height - 1), radius * smooth, fill=fill,
                                             outline=edge, width=border * smooth)
-    image.alpha_composite(panel.resize(size, Image.Resampling.LANCZOS), corner)
+    return panel.resize(size, Image.Resampling.LANCZOS)
