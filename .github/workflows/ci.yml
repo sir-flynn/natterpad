@@ -217,7 +217,7 @@ jobs:
         shell: bash
         run: |
           folder="$RUNNER_TEMP/practice"
-          sudo sh -c "cat '$folder/certificate.pem' >> /etc/ssl/cert.pem"
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$folder/certificate.pem"
           .venv/bin/python -m tests.fake_github "$folder/www" 8443 "$folder/certificate.pem" &
           uv run python packaging/check_mac_update.py "dist/Natterpad-$OLD-Apple-silicon.dmg" "$folder" "$OLD" "$NEW" screenshots
       - if: always() && github.event_name != 'pull_request'

@@ -1,12 +1,15 @@
 """Downloads from GitHub: HTTPS only, from known hosts, with limits on size and time."""
 import hashlib
+import ssl
 import time
 from collections.abc import Callable, Iterator
 from http.client import HTTPException
 from typing import BinaryIO
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
+
+from truststore import SSLContext
 
 from . import trust
 from .errors import Missing, Unreachable, UpdateError
@@ -33,9 +36,14 @@ def _check(url: str) -> None:
         raise UpdateError("The update was sent on to an address that isn't GitHub's, so it was refused.")
 
 
+def _context() -> ssl.SSLContext:
+    """Checks certificates against the ones that the computer trusts, and that they are for the right host."""
+    return SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def _chunks(url: str, seconds: float) -> Iterator[bytes]:
     _check(url)
-    opener = build_opener(_KnownHosts)
+    opener = build_opener(_KnownHosts, HTTPSHandler(context=_context()))
     opener.addheaders = [("User-Agent", "Natterpad")]  # or Python would send its version
     deadline = time.monotonic() + seconds
     try:

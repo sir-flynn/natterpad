@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import ssl
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from unittest import mock
 
 from nacl.signing import SigningKey
 
-from natterpad.updates import state, trust
+from natterpad.updates import download, state, trust
 from natterpad.updates.manifest import FILE_NAME, INSTALLERS, sign
 from tests.fake_github import FakeGitHub, content, make_certificate
 
@@ -42,7 +43,9 @@ class UpdateCase(unittest.TestCase):
         self.github = FakeGitHub(self.certificate)
         self.addCleanup(self.github.close)
         home = dict.fromkeys(("APPDATA", "XDG_CONFIG_HOME", "HOME"), str(self.folder))
-        self.patch(mock.patch.dict(os.environ, {**home, "SSL_CERT_FILE": str(self.certificate)}))
+        self.patch(mock.patch.dict(os.environ, home))
+        context = ssl.create_default_context(cafile=self.certificate)
+        self.patch(mock.patch.object(download, "_context", lambda: context))
         self.patch(mock.patch.object(state, "_FILE", self.folder / "state/updates.json"))
         self.patch(mock.patch.multiple(trust, REPOSITORY=self.github.repository, HOSTS=frozenset({self.github.host}),
                                        PUBLIC_KEYS=(KEY.verify_key.encode().hex(),)))

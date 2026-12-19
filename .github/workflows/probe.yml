@@ -21,18 +21,20 @@ jobs:
       - run: uv sync
       - run: |
           cat > probe.py <<'P'
-          import ssl, sys, urllib.request
-          print(getattr(sys, "frozen", False), ssl.OPENSSL_VERSION, ssl.get_default_verify_paths(), ssl.create_default_context().cert_store_stats())
-          for url in ("https://github.com/", "https://localhost:8443/"):
+          import sys
+          from natterpad.updates import download, trust
+          trust.HOSTS = {"github.com", "localhost:8443"}
+          print(getattr(sys, "frozen", False))
+          for url in ("https://github.com/robots.txt", "https://localhost:8443/"):
               try:
-                  print(url, urllib.request.urlopen(url, timeout=10).status)
+                  print(url, len(download.fetch_small(url, 10**6)))
               except Exception as err:
                   print(url, repr(err))
           P
           ls -la /etc/ssl
           uv run python packaging/practice_release.py prepare "$RUNNER_TEMP/practice"
           mkdir "$RUNNER_TEMP/practice/www"
-          sudo sh -c "cat '$RUNNER_TEMP/practice/certificate.pem' >> /etc/ssl/cert.pem"
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/practice/certificate.pem"
           .venv/bin/python -m tests.fake_github "$RUNNER_TEMP/practice/www" 8443 "$RUNNER_TEMP/practice/certificate.pem" &
           sleep 3
           openssl x509 -in "$RUNNER_TEMP/practice/certificate.pem" -noout -text | tail -30

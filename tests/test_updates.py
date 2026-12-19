@@ -17,6 +17,8 @@ from natterpad.version import VERSION, Version, parse
 from tests.fake_github import content, redirect
 from tests.update_case import KEY, LATEST, NEWER, UpdateCase, describe, signed
 
+CONTEXT = download._context  # the real one, as the other tests trust the stand-in
+
 
 class VersionTest(unittest.TestCase):
     def test_every_place_has_the_same_version(self):
@@ -114,8 +116,8 @@ class ReleaseTest(UpdateCase):
         with self.assertRaises(Unreachable):
             find_newer()
         self.publish(signed(describe()))
-        with mock.patch.dict("os.environ", SSL_CERT_FILE=str(self.folder / "none")), self.assertRaises(Unreachable):
-            find_newer()
+        with mock.patch.object(download, "_context", CONTEXT), self.assertRaises(Unreachable):
+            find_newer()  # the computer doesn't trust this server
         with mock.patch.object(trust, "REPOSITORY", "https://localhost:1"), \
                 mock.patch.object(trust, "HOSTS", {"localhost:1"}), self.assertRaises(Unreachable):
             find_newer()

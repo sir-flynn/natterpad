@@ -16,6 +16,7 @@ dependencies = [
     "huggingface-hub==2.4.0",
     "numpy==2.5.4",
     "pynacl==1.6.2",  # checks the signature on updates, with libsodium
+    "truststore==0.10.5",  # the system's own certificates, as a Mac app's Python has none. huggingface-hub needs it too
     "evdev==2.0.0; sys_platform == 'linux'",
     "nvidia-cublas-cu12==12.9.3.13; sys_platform == 'linux'",
     "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'linux'",

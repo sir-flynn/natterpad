@@ -5,6 +5,7 @@ To serve a folder: python -m tests.fake_github FOLDER PORT CERTIFICATE
 import functools
 import http.server
 import shutil
+import socketserver
 import ssl
 import subprocess
 import sys
@@ -21,7 +22,8 @@ def make_certificate(path: Path) -> None:
     openssl = shutil.which("openssl") or _GIT_FOR_WINDOWS
     key = path.with_suffix(".key")
     subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
-                    "-addext", "subjectAltName=DNS:localhost", "-keyout", key, "-out", path],
+                    "-addext", "subjectAltName=DNS:localhost", "-addext", "extendedKeyUsage=serverAuth",
+                    "-keyout", key, "-out", path],
                    check=True, capture_output=True)
 
 
@@ -50,8 +52,16 @@ def redirect(url: str) -> Answer:
     return answer
 
 
-class FakeGitHub(http.server.ThreadingHTTPServer):
+class _Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        """Without looking up this computer's name, which can take a Mac half a minute."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
+class FakeGitHub(_Server):
 
     def __init__(self, certificate: Path) -> None:
         super().__init__(("localhost", 0), _Handler)
@@ -87,6 +97,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 if __name__ == "__main__":
     folder, port, made_certificate = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=folder)
-    with http.server.ThreadingHTTPServer(("localhost", port), handler) as static:
+    with _Server(("localhost", port), handler) as static:
         secure(static, made_certificate)
         static.serve_forever()

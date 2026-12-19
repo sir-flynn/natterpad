@@ -279,6 +279,7 @@ dependencies = [
     { name = "pyobjc-framework-servicemanagement", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
     { name = "pystray", marker = "sys_platform == 'win32'" },
     { name = "sounddevice", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or sys_platform == 'win32'" },
+    { name = "truststore", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -307,6 +308,7 @@ requires-dist = [
     { name = "pyobjc-framework-servicemanagement", marker = "sys_platform == 'darwin'", specifier = "==13.1" },
     { name = "pystray", marker = "sys_platform == 'win32'", specifier = "==0.19.5" },
     { name = "sounddevice", marker = "sys_platform == 'darwin' or sys_platform == 'win32'", specifier = "==0.5.6" },
+    { name = "truststore", specifier = "==0.10.5" },
 ]
 
 [package.metadata.requires-dev]
