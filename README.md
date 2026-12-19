@@ -1,62 +1,108 @@
 # vibekey
 
-Push-to-talk dictation for the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) on Linux. Hold the mic key and words appear in the focused window. Release it and the whole phrase is reviewed once, retyping only from the first change onwards. A shorter pause becomes a comma, and a longer one ends the sentence with a full stop. A laugh is written out in full instead of shortened to "Ha". Fillers such as "um" and stuttered words are dropped. Names such as scOS and WhatsApp get their proper spelling. Speech is transcribed locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Audio is not sent anywhere.
+Private push-to-talk dictation for Linux, using the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) keypad.
 
-## Keys
+Hold the mic key and talk. Words appear in the focused window as you speak. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
-Program these as single keys, with no modifiers, in Ulanzi Studio on Windows or macOS, then sync them to the keypad. Studio does not run on Linux. The keypad emits whatever was last synced.
+## Features
 
-| Control | Key | Action |
-| --- | --- | --- |
-| Mic | F13, held | Dictate while held |
-| Cancel | F14 | Delete the previous word (Alt+Backspace in a terminal, Ctrl+Backspace in other apps) |
-| Confirm | Enter | Passed through |
-| Knob press | Backspace | Passed through |
-| Knob clockwise | Right | Passed through |
-| Knob anticlockwise | Left | Passed through |
-
-The daemon grabs only the keypad, so a normal keyboard is untouched. F13 and F14 are consumed. The other keys are retyped into the focused window.
+- **Types into the focused window.** Text arrives through a virtual keyboard, so apps need no plugin.
+- **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop.
+- **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
+- **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
+- **Leaves your other keyboards alone.** Only the keypad is captured.
 
 ## Requirements
 
-- Linux with PipeWire
-- Python 3.12
-- An NVIDIA GPU is the default. Set `VIBEKEY_DEVICE=cpu` to run without one. CPU is much slower.
-- [`uv`](https://docs.astral.sh/uv/) installs the pinned dependencies.
+- The Ulanzi AU05 VibeKey with its USB dongle. Other keypads and microphones are not supported.
+- Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
+- **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
+- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#configuration), but much more slowly.
+- About 4.5 GB of disk space for the dependencies and the speech model.
+- [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
+- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
 
-The first run downloads the Whisper model `large-v3-turbo` from Hugging Face.
+Dictation is in English only.
+
+## Set up the keypad
+
+Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. Program each control as a single key with no modifiers, then sync it to the keypad.
+
+| Control | Program as | What it does |
+| --- | --- | --- |
+| Mic | F13 | Dictates while held |
+| Cancel | F14 | Deletes the previous word |
+| Confirm | Enter | Enter |
+| Knob press | Backspace | Backspace |
+| Knob clockwise | Right | Moves the cursor right |
+| Knob anticlockwise | Left | Moves the cursor left |
+
+Only F13 and F14 are special. Any other key you program is passed through unchanged.
 
 ## Install
 
 ```bash
+git clone https://github.com/@OWNER@/vibekey.git
+cd vibekey
 uv sync
 ./install.sh
 ```
 
-`install.sh` installs the udev rule, writes a user systemd service pointed at this checkout, and starts it. Log in again, or replug the dongle, if the keypad is still root-only.
+`install.sh` asks for your password to add a udev rule, then installs and starts a user service. The service runs from this folder, so run `./install.sh` again if you move it.
 
-Run it in the foreground instead:
+The first start downloads the speech model (about 1.6 GB) from Hugging Face. Watch the log until it says `dictation ready`:
 
 ```bash
-./run.sh
+journalctl --user -u vibekey -f
 ```
 
-It logs `dictation ready` once the model is loaded.
-
 ## Configuration
+
+**Names:** add them to `SPELLINGS` in `vibekey/config.py`.
+
+**Model and device:** run `systemctl --user edit vibekey` and set any of these variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `VIBEKEY_MODEL` | `large-v3-turbo` | faster-whisper model name |
 | `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
 | `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
+| `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
 
-Add names you say often to `SPELLINGS` in `vibekey/config.py`, then restart the service.
+For example, to run on the CPU:
 
-Language is English. On a machine with more than one GPU, set `CUDA_VISIBLE_DEVICES` in the user service. This repo does not pin a device.
+```ini
+[Service]
+Environment=VIBEKEY_DEVICE=cpu VIBEKEY_COMPUTE=int8
+```
 
-Audio is kept in memory and dropped when the mic key is released. `$XDG_RUNTIME_DIR` must be set. The daemon creates `$XDG_RUNTIME_DIR/vibekey` and checks that it is a private directory. It does not store recordings there.
+Restart to apply any change:
+
+```bash
+systemctl --user restart vibekey
+```
+
+## Troubleshooting
+
+- **Keys do nothing:** replug the dongle, or log out and back in, so the new permissions apply.
+- **`AU05 microphone not present` in the log:** check that the dongle's microphone appears in your sound settings.
+- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/focus.py`.
+
+## Privacy and security
+
+- Audio is held in memory while a phrase is transcribed and is never written to disk.
+- The network is used only to fetch the model and check it for updates with Hugging Face.
+- The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+
+## Development
+
+```bash
+./run.sh                                  # run in the foreground (stop the service first)
+uv run python -m unittest discover tests  # run the tests
+```
+
+Issues and pull requests are welcome.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). This is an independent project, not affiliated with Ulanzi.

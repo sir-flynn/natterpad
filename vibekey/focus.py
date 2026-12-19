@@ -6,8 +6,14 @@ A burst of plain Backspaces is not used: the focused app drops some of them,
 so one press removes an arbitrary number of characters.
 """
 import logging
+import subprocess
+from pathlib import Path
 
 log = logging.getLogger(__name__)
+
+_SYSTEM_PYTHON = "/usr/bin/python3"
+_LOOKUP = Path(__file__).with_name("active_window.py")
+_LOOKUP_SECONDS = 1.0
 
 # AT-SPI application names that translate Ctrl+Backspace into a single
 # backspace, and Alt+Backspace into delete-word.
@@ -41,25 +47,9 @@ def modifier_for_app(name: str | None) -> str:
 def focused_app_name() -> str | None:
     """Application name of the window AT-SPI marks active, or None."""
     try:
-        import gi
-
-        gi.require_version("Atspi", "2.0")
-        from gi.repository import Atspi
-    except Exception:
-        log.debug("AT-SPI is unavailable", exc_info=True)
+        result = subprocess.run([_SYSTEM_PYTHON, "-I", str(_LOOKUP)], capture_output=True, text=True,
+                                timeout=_LOOKUP_SECONDS, check=True)
+    except (OSError, subprocess.SubprocessError) as err:
+        log.warning("focused window lookup failed: %s", err)
         return None
-    try:
-        Atspi.init()
-        desktop = Atspi.get_desktop(0)
-        active = Atspi.StateType.ACTIVE
-        for index in range(desktop.get_child_count()):
-            app = desktop.get_child_at_index(index)
-            if app is None:
-                continue
-            for child in range(app.get_child_count()):
-                window = app.get_child_at_index(child)
-                if window is not None and window.get_state_set().contains(active):
-                    return app.get_name()
-    except Exception:
-        log.debug("focused window lookup failed", exc_info=True)
-    return None
+    return result.stdout.strip() or None
