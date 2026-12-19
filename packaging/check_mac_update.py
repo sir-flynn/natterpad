@@ -12,20 +12,26 @@ from pathlib import Path
 
 import check_mac_app as mac
 from check_mac_app import (
-    APP, COMMAND, DATA, LOG, check, choose, logged, permission, run, running, screenshot, wait_until,
+    APP, COMMAND, DATA, LOG, check, choose, logged, permission, pump, run, running, screenshot, wait_until,
 )
 
 STATS = '{"days": {"2026-12-19": {"phrases": 1, "typed": 1234}}, "hours": [1234' + ", 0" * 23 + "]}"
 
 
-def allow() -> None:
-    """Allow this build and no other, as System Settings does for an app without an Apple signature."""
+def allow(times: int) -> None:
+    """Allow this build and no other, as a person does for an app without an Apple signature."""
+    check(wait_until(lambda: logged("waiting for the Microphone permission", times)), "it asks for the microphone")
+    pump(3)
+    screenshot(f"asks-for-microphone-{times}")
+    print(run("osascript", "-e", 'tell application "System Events" to tell process "UserNotificationCenter" '
+              'to click button "Allow" of window 1'))
+    check(wait_until(lambda: logged("waiting for the Accessibility permission", times)), "it asks to control the Mac")
     requirement = re.search(r"designated => (.+)", run("codesign", "-d", "-r-", APP))[1]
     compiled = Path("/tmp/natterpad-requirement")
     subprocess.run(["csreq", "-r-", "-b", compiled], input=requirement, text=True, check=True)
     print("allowing", requirement)
-    for service in ("Microphone", "Accessibility"):
-        permission(service, f"X'{compiled.read_bytes().hex()}'")
+    permission("Accessibility", f"X'{compiled.read_bytes().hex()}'")
+    check(wait_until(lambda: logged("dictation ready", times), 180), "it becomes ready")
 
 
 def main(image: Path, folder: Path, old: str, new: str) -> None:
@@ -36,9 +42,8 @@ def main(image: Path, folder: Path, old: str, new: str) -> None:
     run(COMMAND, "settings", "set", "talk-key", "F15")
     run(COMMAND, "names", "add", "Natterjack")
     kept = {name: (DATA / name).read_bytes() for name in ("stats.json", "settings.json", "names.txt")}
-    allow()
     run("open", APP)
-    check(wait_until(lambda: logged("dictation ready"), 180), "it becomes ready")
+    allow(1)
     models = sorted((DATA / "models").rglob("*"))
 
     told = DATA / "updates.json"
@@ -58,11 +63,7 @@ def main(image: Path, folder: Path, old: str, new: str) -> None:
 
     choose(f"Update to {new}")
     check(wait_until(lambda: run(COMMAND, "--version") == new, 180), f"{new} is installed from the menu")
-    check(wait_until(lambda: logged("waiting for the Microphone permission"), 60),
-          "it starts again by itself, and macOS wants the permissions again")
-    screenshot("asks-again-after-update")
-    allow()
-    check(wait_until(lambda: logged("dictation ready", 2), 180), "it becomes ready once they are allowed")
+    allow(2)  # it starts again by itself, and macOS wants the permissions again
     check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
     check(not list(APP.parent.glob(".natterpad-update-*")), "nothing is left behind")
     for name, data in kept.items():
