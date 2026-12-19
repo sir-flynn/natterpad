@@ -1,4 +1,5 @@
 """Run with: uv run python -m unittest discover tests"""
+import json
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -11,13 +12,14 @@ from vibekey.report import duration, render, streaks, total
 
 class StatsTest(unittest.TestCase):
     def setUp(self):
+        self.second = 0
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "state" / "stats.json"
 
     def record(self, screen, day=19, **changes):
         counts = {"seconds": 2.0, "spoken": 0, "fillers": 0, "retyped": 0, **changes}
-        stats.record_phrase(screen, path=self.path, now=datetime(2026, 12, day, 14, 30), **counts)
+        stats.record_phrase(screen, path=self.path, now=datetime(2026, 12, day, 14, 30, self.second), **counts)
 
     def test_counts_add_up_by_day(self):
         self.record("Send it to Sam. ", spoken=5, fillers=1, retyped=3)
@@ -37,7 +39,7 @@ class StatsTest(unittest.TestCase):
         self.assertNotIn("zebra", saved)
         self.assertNotIn("marmalade", saved)
         self.assertEqual(self.path.stat().st_mode & 0o077, 0)
-        self.assertEqual([item.name for item in self.path.parent.iterdir()], ["stats.json"])
+        self.assertLessEqual({item.name for item in self.path.parent.iterdir()}, {"stats.json", "stats.lock"})
 
     def test_silence_and_opting_out_are_not_counted(self):
         self.record(" ")
@@ -47,12 +49,28 @@ class StatsTest(unittest.TestCase):
 
     def test_damaged_file_is_kept(self):
         self.path.parent.mkdir()
-        for damaged in ("{oops", "[]", '{"days": {}}'):
+        hours = [0] * 24
+        broken = ["{oops", "[]", '{"days": {}}', *map(json.dumps, (
+            {"days": {"2026-12-19": 3}, "hours": hours}, {"days": {"2026-12-19": {"typed": None}}, "hours": hours},
+            {"days": {"someday": {}}, "hours": hours}, {"days": {}, "hours": ["1"] * 24},
+        ))]
+        for second, damaged in enumerate(broken):
             with self.subTest(damaged):
+                self.second = second
                 self.path.write_text(damaged)
                 self.record("Hello. ")
                 self.assertEqual(stats.load(self.path)["days"]["2026-12-19"]["typed"], 1)
-                self.assertEqual(self.path.with_suffix(".damaged").read_text(), damaged)
+                kept = [item.read_text() for item in self.path.parent.glob("stats-damaged-*")]
+                self.assertEqual(len(kept), second + 1)
+                self.assertIn(damaged, kept)
+
+    def test_reset_deletes_every_copy(self):
+        self.record("Hello. ")
+        for name in ("stats.tmp", "stats-damaged-20261219-143000.json"):
+            (self.path.parent / name).write_text("old")
+        stats.reset(self.path)
+        self.assertLessEqual({item.name for item in self.path.parent.iterdir()}, {"stats.lock"})
+        self.assertEqual(stats.load(self.path), stats.empty())
 
     def test_unwritable_folder_does_not_raise(self):
         self.path.parent.write_text("a file, not a folder")

@@ -56,7 +56,7 @@ def render(data: dict, today: date, wpm: int) -> str:
         ("Words typed for you", lambda c: f"{c['typed']:,}"),
         ("Characters typed", lambda c: f"{c['characters']:,}"),
         ("Phrases", lambda c: f"{c['phrases']:,}"),
-        ("Time speaking", lambda c: duration(c["seconds"])),
+        ("Time dictating", lambda c: duration(c["seconds"])),
         ("Typing it would take", lambda c: duration(typing_seconds(c, wpm))),
         ("Time saved", lambda c: duration(typing_seconds(c, wpm) - c["seconds"])),
         ("Speaking speed", lambda c: f"{_per(c['spoken'], c['seconds'] / 60):.0f} wpm"),
@@ -73,7 +73,7 @@ def render(data: dict, today: date, wpm: int) -> str:
         ("Average phrase", f"{_per(everything['typed'], everything['phrases']):.0f} words"),
         ("Fillers left out", f"{everything['fillers']:,}"),
         ("Phrases corrected", f"{everything['corrected']:,} ({corrected:.0%})"),
-        ("Characters retyped", f"{everything['retyped']:,}"),
+        ("Characters corrected", f"{everything['retyped']:,}"),
         ("Pages written", f"{everything['typed'] / _WORDS_PER_PAGE:,.1f}"),
         ("Best day", f"{best} ({days[best].get('typed', 0):,} words)"),
         ("Busiest hour", f"{hour:02}:00 to {(hour + 1) % 24:02}:00"),
@@ -81,7 +81,8 @@ def render(data: dict, today: date, wpm: int) -> str:
         ("Streak", f"{_days(current)} (longest {_days(longest)})"),
     ]
     lines += ["", *(f"{label:<22}{value}" for label, value in facts)]
-    lines += ["", f"Time saved assumes you type {wpm} words per minute. Change it with --wpm."]
+    lines += ["", f"Time saved assumes you type {wpm} words per minute (change it with --wpm).",
+              "Time dictating is how long the mic key was held, pauses included."]
     return "\n".join(lines)
 
 
@@ -100,6 +101,14 @@ def _positive(value: str) -> int:
     return number
 
 
+def _confirmed() -> bool:
+    try:
+        return input("Delete all your stats? This can't be undone. [y/N] ").strip().lower() == "y"
+    except EOFError:
+        print()
+        return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="vibekey stats", description="Show your dictation stats.")
     parser.add_argument("--wpm", type=_positive, default=_TYPING_WPM, help="your typing speed (default: %(default)s)")
@@ -107,14 +116,14 @@ def main() -> None:
     parser.add_argument("--reset", action="store_true", help="delete every saved count")
     options = parser.parse_args()
     if options.reset:
-        if input("Delete all your stats? This can't be undone. [y/N] ").strip().lower() == "y":
-            STATS_FILE.unlink(missing_ok=True)
+        if _confirmed():
+            stats.reset()
             print("Stats deleted.")
         return
     try:
         data = stats.load()
         print(json.dumps(data, indent=2) if options.json else render(data, date.today(), options.wpm))
-    except (ValueError, KeyError, TypeError):
+    except ValueError:
         parser.exit(1, f"The stats file is damaged: {STATS_FILE}\n")
 
 

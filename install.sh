@@ -11,7 +11,12 @@ sudo udevadm trigger --subsystem-match=input --action=change
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 sed "s|@VIBEKEY_ROOT@|$root|g" deploy/vibekey.service \
   > "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vibekey.service"
+link="$HOME/.local/bin/vibekey"
 mkdir -p "$HOME/.local/bin"
-ln -sf "$root/run.sh" "$HOME/.local/bin/vibekey"
+if [[ -e $link || -L $link ]] && [[ $(readlink "$link") != */run.sh ]]; then
+  echo "Skipped the vibekey command, because $link is something else. Use $root/run.sh stats" >&2
+else
+  ln -sfn "$root/run.sh" "$link"
+fi
 systemctl --user daemon-reload
 systemctl --user enable --now vibekey.service

@@ -13,6 +13,7 @@ dependencies = [
     "faster-whisper==1.2.1",
     "ctranslate2==4.8.5",
     "evdev",
+    "filelock",
     "numpy",
     "nvidia-cublas-cu12",
     "nvidia-cudnn-cu12==9.*",
