@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Linux Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
 </picture>
 </p>
 
@@ -15,7 +15,7 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
-  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation on Linux. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
 </picture>
 </p>
 
