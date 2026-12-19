@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 if sys.platform != "win32" or not os.environ.get("VIBEKEY_TEST_CABLE"):
     raise unittest.SkipTest("needs Windows and VB-CABLE")
@@ -39,6 +40,20 @@ class MicrophoneTest(unittest.TestCase):
         self.assertAlmostEqual(len(samples) / SAMPLE_RATE, 2.25, delta=0.5)
         middle = samples[SAMPLE_RATE // 2:SAMPLE_RATE * 3 // 2]
         self.assertEqual(int(np.abs(np.fft.rfft(middle)).argmax()), 440)
+
+    def test_records_on_another_thread(self):
+        """As in the app, where the keys are handled away from the main thread."""
+        microphone = Microphone("CABLE Output")
+
+        def record():
+            microphone.prepare()
+            return microphone.start_recording()
+
+        with ThreadPoolExecutor() as pool, self.assertNoLogs("vibekey.windows.microphone", "WARNING"):
+            recording = pool.submit(record).result(timeout=20)
+        time.sleep(1)
+        recording.abort()
+        self.assertGreater(len(recording.samples()), SAMPLE_RATE // 2)
 
     def test_missing_microphone_is_not_replaced(self):
         with self.assertLogs("vibekey.windows.microphone", "WARNING"):

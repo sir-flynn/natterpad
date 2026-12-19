@@ -51,6 +51,10 @@ class Microphone:
         self._pattern = pattern
         self._source: WasapiSource | None = None
 
+    def prepare(self) -> None:
+        """Call first on the thread that records, because PortAudio sets up Windows audio per thread."""
+        self._refresh()
+
     def start_recording(self) -> Recording | None:
         for attempt in ("known devices", "fresh devices"):
             if attempt == "fresh devices":

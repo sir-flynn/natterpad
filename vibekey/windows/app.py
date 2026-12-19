@@ -6,13 +6,12 @@ import subprocess
 import sys
 
 from .engine import Engine
+from .environment import fresh_environment
 from .instance import Instance, stop_running
 from .logs import start_logging
 from .self_test import run_self_test
 from .tray import Tray
 from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, user32
-
-log = logging.getLogger("vibekey")
 
 
 def _arguments() -> argparse.Namespace:
@@ -24,16 +23,23 @@ def _arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _restart() -> None:
-    command = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "vibekey"]
-    subprocess.Popen([*command, "--restarted"])
-    _exit()
+class App:
+    def __init__(self) -> None:
+        self._tray = Tray(on_restart=self.restart, on_quit=self.quit)
 
+    def run(self) -> None:
+        self._tray.run(on_ready=Engine(self._tray, on_fatal=self.restart).run)
 
-def _exit() -> None:
-    """End at once. Waiting for the transcription threads could take seconds."""
-    logging.shutdown()
-    os._exit(0)
+    def restart(self) -> None:
+        command = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "vibekey"]
+        subprocess.Popen([*command, "--restarted"], env=fresh_environment())
+        self.quit()
+
+    def quit(self) -> None:
+        """End at once. Waiting for the transcription threads could take seconds."""
+        self._tray.hide()
+        logging.shutdown()
+        os._exit(0)
 
 
 def main() -> None:
@@ -48,7 +54,6 @@ def main() -> None:
         user32.MessageBoxW(None, "VibeKey is already running. Look for its icon near the clock.", "VibeKey",
                            MB_ICONINFORMATION | MB_SETFOREGROUND)
         return
-    tray = Tray(on_restart=_restart)
-    instance.on_stop(tray.stop)
-    tray.run(on_ready=Engine(tray, on_fatal=_restart).run)
-    _exit()
+    app = App()
+    instance.on_stop(app.quit)
+    app.run()

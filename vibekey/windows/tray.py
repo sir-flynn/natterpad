@@ -24,7 +24,7 @@ class Colour(Enum):
 
 
 class Tray:
-    def __init__(self, on_restart: Callable[[], None]) -> None:
+    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
         self._images = {colour: draw_icon(colour.value) for colour in Colour}
         self._shown = (Colour.BUSY, "Starting")
         self._icon = pystray.Icon("VibeKey", self._images[Colour.BUSY], "VibeKey: Starting", pystray.Menu(
@@ -34,19 +34,26 @@ class Tray:
             pystray.MenuItem("Edit names", lambda: _edit_names()),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
             pystray.MenuItem("Restart", lambda: on_restart()),
-            pystray.MenuItem("Quit", self.stop),
+            pystray.MenuItem("Quit", lambda: on_quit()),
         ))
 
     def run(self, on_ready: Callable[[], None]) -> None:
-        """Blocks until stop(). on_ready runs on its own thread once the icon exists."""
+        """Blocks for ever. on_ready runs on its own thread once the icon exists."""
         def setup(icon: pystray.Icon) -> None:
             icon.visible = True
             on_ready()
 
         self._icon.run(setup)
 
-    def stop(self) -> None:
-        self._icon.stop()
+    def hide(self) -> None:
+        """Windows leaves a dead icon behind unless it is removed before the process ends."""
+        self._icon.visible = False
+
+    def show_progress(self, text: str) -> None:
+        """Changes only the tooltip, because refreshing the menu closes it."""
+        title = f"VibeKey: {text}"
+        if title != self._icon.title:
+            self._icon.title = title
 
     def show(self, colour: Colour, text: str, notify: bool = False) -> None:
         if (colour, text) == self._shown:

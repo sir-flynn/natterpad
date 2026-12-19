@@ -20,7 +20,7 @@ class InstallTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.target = Path(folder.name, "cuda", "1")
+        self.root = Path(folder.name, "cuda")
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as archive:
             archive.writestr("nvidia/bin/example.dll", b"library")
@@ -32,14 +32,16 @@ class InstallTest(unittest.TestCase):
 
     def test_only_libraries_are_unpacked(self):
         seen = []
-        install((self.wheel,), self.target, lambda done, total: seen.append((done, total)))
-        self.assertEqual(sorted(path.name for path in self.target.iterdir()), ["escape.dll", "example.dll"])
-        self.assertEqual(seen[-1], (self.wheel.size, self.wheel.size))
+        [target] = install((self.wheel,), self.root, lambda done, total: seen.append((done, total)))
+        self.assertEqual(sorted(path.name for path in target.iterdir()), ["escape.dll", "example.dll"])
+        self.assertEqual(seen, [(self.wheel.size, self.wheel.size)])
+        install((self.wheel,), self.root, lambda done, total: seen.append((done, total)))
+        self.assertEqual(len(seen), 1, "a complete library is not downloaded again")
 
     def test_changed_download_is_refused(self):
         with self.assertRaises(RuntimeError):
-            install((self.wheel._replace(sha256="0" * 64),), self.target, lambda _done, _total: None)
-        self.assertFalse(self.target.exists())
+            install((self.wheel._replace(sha256="0" * 64),), self.root, lambda _done, _total: None)
+        self.assertFalse((self.root / "example").exists())
 
 
 @unittest.skipUnless(os.environ.get("VIBEKEY_TEST_CUDA"), "large download")

@@ -19,7 +19,7 @@ UninstallDisplayIcon={app}\VibeKey.exe
 LicenseFile=LICENSE
 DefaultDirName={autopf}\VibeKey
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -67,6 +67,8 @@ begin
   Result := '';
   App := ExpandConstant('{app}\VibeKey.exe');
   if FileExists(App) then
-    if not Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode) or (ExitCode <> 0) then
+    Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+    { The app itself may be damaged, so ask Windows whether it is still running. }
+    if CheckForMutexes('Local\VibeKeyRunning') then
       Result := 'VibeKey is still running. Quit it from its icon near the clock, then try again.';
 end;

@@ -1,5 +1,6 @@
 """The focused window, and the one under the mouse pointer."""
 import ctypes
+import time
 from ctypes import wintypes
 
 from .winapi import GA_ROOT, user32
@@ -11,6 +12,8 @@ _TERMINAL_CLASSES = {
     "kitty",
     "org.wezfurlong.wezterm",
 }
+_MODIFIERS = (0x11, 0x12, 0x5B, 0x5C)  # Ctrl, Alt and the Windows keys
+_DOWN = 0x8000
 
 
 class WindowsFocus:
@@ -20,12 +23,18 @@ class WindowsFocus:
         """An identity which stays the same when the window's title changes."""
         return _identity(user32.GetForegroundWindow())
 
-    def last_activity(self) -> None:
-        """Not needed: the keyboard hook and PhraseWatch report every key and click themselves."""
+    def last_activity(self) -> float | None:
+        """Only held modifiers. The keyboard hook and PhraseWatch report other keys and clicks."""
+        return time.monotonic() if held_modifiers() else None
 
     def clicks_move_cursor(self) -> bool:
         """False in a terminal, where clicking to return leaves the cursor where it was."""
         return not is_terminal(self.window())
+
+
+def held_modifiers() -> list[int]:
+    """Keys that would turn Backspace into another command."""
+    return [key for key in _MODIFIERS if user32.GetAsyncKeyState(key) & _DOWN]
 
 
 def window_under_pointer() -> str:
@@ -41,4 +50,4 @@ def is_terminal(window: str) -> bool:
 
 
 def _identity(handle: int | None) -> str:
-    return str(handle or "")
+    return str(handle or 0)  # never empty, so a phrase is always tied to what was focused

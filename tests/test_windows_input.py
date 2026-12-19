@@ -18,7 +18,8 @@ from vibekey.windows.key_filter import VK_F13, Action, KeyFilter
 from vibekey.windows.keyboard_hook import KeyboardHook
 from vibekey.windows.model import MODEL_REPOS
 from vibekey.windows.phrase_watch import ClickFilter
-from vibekey.windows.typer import Typer, _send, _tap
+from vibekey.windows.typer import Typer, _key, _send, _tap
+from vibekey.windows.winapi import KEYEVENTF_KEYUP
 
 
 class TerminalFocus(WindowsFocus):
@@ -56,6 +57,16 @@ class TypingTest(unittest.TestCase):
         self.typer.backspace(5)
         self.typer.type("work")
         self.assertEqual(self.shown(), "Café costs £5, it's \"ok\" work")
+
+    def test_held_ctrl_does_not_delete_words(self):
+        self.typer.type("keep these words abc")
+        self.assertEqual(self.shown(), "keep these words abc")
+        _send([_key(0x11, 0x1D)])
+        self.addCleanup(_send, [_key(0x11, 0x1D, KEYEVENTF_KEYUP)])
+        self.pump(0.1)
+        self.assertIsNotNone(WindowsFocus().last_activity())
+        self.typer.backspace(3)
+        self.assertEqual(self.shown(), "keep these words ")
 
     def test_long_text_keeps_its_order(self):
         text = " ".join(f"word{index}" for index in range(300))

@@ -16,7 +16,7 @@ class KeyFilterTest(unittest.TestCase):
         self.assertTrue(self.keys.handle(VK_F13, True, 1000))
         self.assertTrue(self.keys.handle(VK_F13, True, 1030))
         self.assertTrue(self.keys.handle(VK_F13, False, 1060))
-        self.assertEqual(self.seen, [Action.PRESS, Action.RELEASE])
+        self.assertEqual(self.seen, [Action.PRESS, Action.STILL_HELD, Action.STILL_HELD, Action.RELEASE])
 
     def test_press_after_a_missed_release(self):
         self.keys.handle(VK_F13, True, 2**32 - 100)

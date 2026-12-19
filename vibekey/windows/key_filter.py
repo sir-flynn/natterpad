@@ -15,6 +15,7 @@ _REPEAT_MS = 1500
 
 class Action(Enum):
     PRESS = auto()
+    STILL_HELD = auto()  # an auto-repeat of the mic key
     RELEASE = auto()
     CANCEL = auto()
     OTHER = auto()
@@ -64,6 +65,8 @@ class KeyFilter:
                 if was_held:
                     self._emit(Action.RELEASE)
                 self._emit(Action.PRESS)
+            else:
+                self._emit(Action.STILL_HELD)
         elif was_held:
             self._talk.held = False
             self._emit(Action.RELEASE)

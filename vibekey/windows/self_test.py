@@ -21,7 +21,7 @@ def run_self_test(wav: str, expected: str) -> int:
     try:
         KeyboardHook(KeyFilter(lambda _action: None)).start()
         log.info("self-test: keyboard hook installed, %d audio devices", len(sd.query_devices()))
-        transcriber = Transcriber(load_model(_log_download))
+        transcriber = Transcriber(load_model(_log_download).model)
         audio = _read_wav(wav)
         checks = {"live": lambda: transcriber.extend(audio, 0.0, final=True)[0],
                   "review": lambda: transcriber.review(audio).text}

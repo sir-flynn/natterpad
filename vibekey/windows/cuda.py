@@ -7,6 +7,7 @@ import hashlib
 import logging
 import os
 import shutil
+import time
 import urllib.request
 import zipfile
 from collections.abc import Callable
@@ -20,6 +21,7 @@ log = logging.getLogger(__name__)
 Report = Callable[[int, int], None]  # bytes done, bytes in total
 _CHUNK = 1 << 20
 _TIMEOUT_SECONDS = 60
+_RETRY_DELAYS = (2, 10)
 
 
 class Wheel(NamedTuple):
@@ -37,31 +39,50 @@ _WHEELS = (
           "nvidia_cudnn_cu12-9.10.2.21-py3-none-win_amd64.whl",
           "c6288de7d63e6cf62988f0923f96dc339cea362decb1bf5b3141883392a7d65e", 692_992_268),
 )
-_LIBRARIES = CUDA_DIR / "cublas-12.9.2.10-cudnn-9.10.2.21"
 
 
 def enable_cuda(report: Report) -> None:
     """Make the libraries loadable by CTranslate2, downloading them if needed."""
-    if not _LIBRARIES.is_dir():
-        install(_WHEELS, _LIBRARIES, report)
-    os.environ["PATH"] = f"{_LIBRARIES}{os.pathsep}{os.environ['PATH']}"
+    folders = install(_WHEELS, CUDA_DIR, report)
+    os.environ["PATH"] = os.pathsep.join([*map(str, folders), os.environ["PATH"]])
 
 
-def install(wheels: tuple[Wheel, ...], target: Path, report: Report) -> None:
-    """Unpack the DLLs into target, which appears only once everything is complete."""
-    log.info("downloading the CUDA libraries")
-    shutil.rmtree(target.parent, ignore_errors=True)  # older versions and interrupted downloads
-    partial = target.parent / "partial"
-    partial.mkdir(parents=True)
+def install(wheels: tuple[Wheel, ...], root: Path, report: Report) -> list[Path]:
+    """Unpack each wheel's DLLs into its own folder, which appears only once it is complete."""
+    folders = [root / PurePosixPath(wheel.url).stem for wheel in wheels]
+    root.mkdir(parents=True, exist_ok=True)
+    for old in set(root.iterdir()) - set(folders):  # older versions and interrupted downloads
+        shutil.rmtree(old, ignore_errors=True)
     total = sum(wheel.size for wheel in wheels)
     done = 0
-    for wheel in wheels:
-        archive = partial / "download.whl"
-        _download(wheel, archive, lambda count, before=done: report(before + count, total))
-        _unpack(archive, partial)
-        archive.unlink()
+    for wheel, folder in zip(wheels, folders):
+        if not folder.is_dir():
+            log.info("downloading %s", folder.name)
+            partial = root / "partial"
+            _retry(lambda: _fetch(wheel, partial, lambda count: report(done + count, total)), OSError)
+            _retry(lambda: partial.rename(folder), PermissionError)  # antivirus may still be reading it
         done += wheel.size
-    partial.rename(target)
+    return folders
+
+
+def _retry(action: Callable[[], object], error: type[OSError]) -> None:
+    for delay in _RETRY_DELAYS:
+        try:
+            action()
+            return
+        except error as err:
+            log.warning("trying again in %ds: %s", delay, err)
+            time.sleep(delay)
+    action()
+
+
+def _fetch(wheel: Wheel, partial: Path, progress: Callable[[int], None]) -> None:
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir()
+    archive = partial / "download.whl"
+    _download(wheel, archive, progress)
+    _unpack(archive, partial)
+    archive.unlink()
 
 
 def _download(wheel: Wheel, archive: Path, progress: Callable[[int], None]) -> None:
@@ -73,6 +94,8 @@ def _download(wheel: Wheel, archive: Path, progress: Callable[[int], None]) -> N
             file.write(chunk)
             count += len(chunk)
             progress(count)
+    if count < wheel.size:
+        raise ConnectionError(f"the download stopped after {count} of {wheel.size} bytes")
     if digest.hexdigest() != wheel.sha256:
         raise RuntimeError(f"{archive.name} does not match its pinned checksum")
 

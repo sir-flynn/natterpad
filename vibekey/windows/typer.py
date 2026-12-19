@@ -2,9 +2,10 @@
 import ctypes
 import logging
 import threading
+import time
 
 from ..cleanup import drop_last_word
-from .focus import WindowsFocus, is_terminal
+from .focus import WindowsFocus, held_modifiers, is_terminal
 from .text import typeable
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
 
@@ -12,6 +13,7 @@ log = logging.getLogger(__name__)
 
 _VK_BACK, _SCAN_BACK = 0x08, 0x0E
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
+_MODIFIER_WAIT = 1.0
 
 
 class Typer:
@@ -64,7 +66,7 @@ class Typer:
 
     def _backspace(self, count: int) -> None:
         self._typed = self._typed[:max(0, len(self._typed) - count)]
-        _send(_tap(_VK_BACK, _SCAN_BACK) * count)
+        _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])
 
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
@@ -75,6 +77,14 @@ def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
 
 def _tap(vk: int = 0, scan: int = 0, flags: int = 0) -> list[INPUT]:
     return [_key(vk, scan, flags), _key(vk, scan, flags | KEYEVENTF_KEYUP)]
+
+
+def _release_modifiers() -> list[INPUT]:
+    """Ctrl+Backspace would delete whole words, so wait for Ctrl to be let go, then let go of it."""
+    deadline = time.monotonic() + _MODIFIER_WAIT
+    while (held := held_modifiers()) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return [_key(vk, flags=KEYEVENTF_KEYUP) for vk in held]
 
 
 def _send(events: list[INPUT]) -> None:

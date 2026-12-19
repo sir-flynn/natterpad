@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from vibekey.cleanup import _spelling_pattern, spell_names
 from vibekey.names import DEFAULT_NAMES, load_names, names_file
 
 
@@ -30,3 +31,7 @@ class NamesTest(unittest.TestCase):
         self.write(b"\xff\xfe\x00")
         with self.assertLogs("vibekey.names", "WARNING"):
             self.assertEqual(load_names(), DEFAULT_NAMES)
+
+    def test_backslash_in_a_name(self):
+        with mock.patch("vibekey.cleanup._SPELLINGS", [(_spelling_pattern(r"AC\DC"), r"AC\DC")]):
+            self.assertEqual(spell_names(r"play ac\dc"), r"play AC\DC")

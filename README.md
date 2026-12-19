@@ -87,7 +87,7 @@ journalctl --user -u vibekey -f
 For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
-2. There is no release yet. Sign in to GitHub, open the latest successful [CI run](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml), and download and unzip `VibeKey-Setup`.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Setup`.
 3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
 4. Wait for the tray icon near the clock to turn green. The first start downloads what your computer needs:
 
@@ -104,7 +104,7 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 **Limits:**
 
-- It can't type into programs running as administrator, or notice its keys while one is focused.
+- It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - F13 and F14 from any keyboard are captured, because Windows doesn't say which one sent them.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 

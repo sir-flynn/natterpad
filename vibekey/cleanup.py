@@ -23,7 +23,7 @@ _SPELLINGS = [(_spelling_pattern(name), name) for name in load_names()]
 
 def spell_names(text: str) -> str:
     for pattern, name in _SPELLINGS:
-        text = pattern.sub(name, text)
+        text = pattern.sub(lambda _match, name=name: name, text)
     return text
 
 

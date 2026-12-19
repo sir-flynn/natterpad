@@ -3,7 +3,8 @@ import io
 import logging
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 import ctranslate2
 import numpy as np
@@ -37,26 +38,32 @@ _GPU = Setup("cuda", "int8_float16", PINNED_MODEL, PINNED_REVISION)
 _CPU = Setup("cpu", "int8", "Systran/faster-whisper-small.en", "d1d751a5f8271d482d14ca55d9e2deeebbae577f")
 
 
-def load_model(report: Report) -> WhisperModel:
+class Loaded(NamedTuple):
+    model: WhisperModel
+    gpu_failed: bool
+
+
+def load_model(report: Report) -> Loaded:
     device = os.environ.get("VIBEKEY_DEVICE", "auto")
+    gpu_failed = False
     if device != "cpu" and ctranslate2.get_cuda_device_count() > 0:
         try:
             enable_cuda(lambda done, total: report("NVIDIA libraries", done, total))
-            return _load(_customised(_GPU), report)
+            return Loaded(_load(_customised(_GPU, os.environ.get("VIBEKEY_COMPUTE")), report), gpu_failed)
         except Exception:  # an old GPU or driver, too little memory, no network
             log.exception("the GPU cannot be used; using the CPU")
-    return _load(_customised(_CPU), report)
+            gpu_failed = True
+    compute = os.environ.get("VIBEKEY_COMPUTE") if device == "cpu" else None  # it was meant for the GPU
+    return Loaded(_load(_customised(_CPU, compute), report), gpu_failed)
 
 
-def _customised(setup: Setup) -> Setup:
-    """Apply VIBEKEY_MODEL and VIBEKEY_COMPUTE, which mean the same as on Linux."""
-    name = os.environ.get("VIBEKEY_MODEL")
-    return Setup(
-        device=setup.device,
-        compute=os.environ.get("VIBEKEY_COMPUTE", setup.compute),
-        repo=MODEL_REPOS.get(name, name) if name else setup.repo,
-        revision=None if name else setup.revision,
-    )
+def _customised(setup: Setup, compute: str | None) -> Setup:
+    """Apply the user's choice of compute type, and of model from VIBEKEY_MODEL."""
+    if compute:
+        setup = replace(setup, compute=compute)
+    if name := os.environ.get("VIBEKEY_MODEL"):
+        setup = replace(setup, repo=MODEL_REPOS.get(name, name), revision=None)
+    return setup
 
 
 def _load(setup: Setup, report: Report) -> WhisperModel:
