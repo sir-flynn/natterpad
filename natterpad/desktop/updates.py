@@ -61,7 +61,8 @@ class Updates:
         self._available = version
         self._menu.show_update(version)
         if news:
-            self._menu.tell(f"Natterpad {version} is available. To install it, click Natterpad's icon and choose Update.")
+            self._menu.tell(f"Natterpad {version} is available. "
+                            "To install it, click Natterpad's icon and choose Update.")
 
     def install(self) -> None:
         """Returns at once. The menu shows how it goes."""

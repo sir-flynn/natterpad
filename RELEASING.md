@@ -29,9 +29,7 @@ PUBLIC_KEYS: tuple[str, ...] = ("<release public key>", "<spare public key>")
 
 **5. Protect the tags.** **Rules** > **Rulesets** > **New tag ruleset**: target `v*`, restrict creations, updates and deletions, and let only yourself bypass it. Then turn on **Immutable releases** under **General**, if it is offered.
 
-**6. Rename the repository** to `natterpad` before the first release. The app looks for updates at `github.com/sir-flynn/natterpad`, and the release stops if that isn't where it runs.
-
-**7. Delete the key files** from the computer once the backups work.
+**6. Delete the key files** from the computer once the backups work.
 
 ## Release a version
 
