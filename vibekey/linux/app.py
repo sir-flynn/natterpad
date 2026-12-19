@@ -1,10 +1,14 @@
 """Linux daemon: grabs the keypad and runs dictation until systemd stops it."""
+import fcntl
 import logging
 import os
 import queue
+import sys
 import threading
 import time
 from functools import partial
+from pathlib import Path
+from typing import TextIO
 
 from evdev import UInput
 
@@ -27,8 +31,21 @@ def wait_for_keyboard():
     return dev
 
 
+def claim_instance() -> TextIO:
+    """Exit if VibeKey is already running. The lock lasts as long as the returned file is open."""
+    folder = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    lock = Path(folder, "vibekey.lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        sys.exit("VibeKey is already running. Stop it first with: systemctl --user stop vibekey")
+    return lock
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    _lock = claim_instance()  # held until the process ends
     jobs: queue.Queue = queue.Queue()
     model = load_model()
     session = Dictation(jobs, Typer(), DesktopFocus(), start_recording,

@@ -93,10 +93,22 @@ begin
   Result := ExpandConstant('{app}\bin') + ';' + PathWithoutCommand;
 end;
 
+procedure RemoveCommandFromPath;
+begin
+  if PathWithoutCommand <> UserPath then
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and not WizardIsTaskSelected('commandline') then
+    RemoveCommandFromPath;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usUninstall) and (PathWithoutCommand <> UserPath) then
-    RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
+  if CurUninstallStep = usUninstall then
+    RemoveCommandFromPath;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

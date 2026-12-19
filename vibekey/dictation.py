@@ -118,13 +118,13 @@ class Dictation:
     def disturb(self, add_space: bool = False) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely.
 
-        add_space still ends the phrase with a space, for keys that rarely move the cursor.
+        add_space still ends the phrase with a space, when the cursor can't have moved.
         """
         with self._typing:
             for rec in self._phrases():
                 if not self._elsewhere(rec):
+                    rec.add_space = add_space and (rec.add_space or not rec.disturbed)
                     rec.disturbed = True
-                    rec.add_space = add_space
 
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""

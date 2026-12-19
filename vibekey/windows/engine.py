@@ -59,7 +59,7 @@ class Engine:
         jobs: queue.Queue = queue.Queue()
         self._session = Dictation(jobs, self._typer, self._focus, self._record,
                                   STALE_SECONDS[model.model.device])
-        self._watch = PhraseWatch(lambda: self._session.busy, self._disturb, self._check_recording)
+        self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
         KeyboardHook(KeyFilter(self._actions.put, *keys())).start()
@@ -97,8 +97,11 @@ class Engine:
         self._session.release()
         self._tray.finish_listening(self._ready_text)
 
-    def _disturb(self) -> None:
-        self._session.disturb(add_space=True)
+    def _clicked(self) -> None:
+        self._disturb(add_space=not self._focus.clicks_move_cursor())
+
+    def _disturb(self, add_space: bool = False) -> None:
+        self._session.disturb(add_space)
         self._typer.forget()
 
     def _check_recording(self) -> None:

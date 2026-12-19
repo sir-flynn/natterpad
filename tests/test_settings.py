@@ -64,6 +64,22 @@ class SettingsTest(unittest.TestCase):
         with self.assertLogs("vibekey.settings", "WARNING"):
             self.assertEqual(settings.keys(), ("F14", "none"))
 
+    def test_reset_cannot_give_both_keys_one_job(self):
+        self.run_command("settings", "set", "talk-key", "F15")
+        self.run_command("settings", "set", "cancel-key", "F13")
+        self.refuse("settings", "reset", "talk-key")
+        self.assertEqual(settings.keys(), ("F15", "F13"))
+        self.run_command("settings", "set", "model", "base.en")
+
+    def test_damaged_file_is_not_overwritten(self):
+        settings.config_dir().mkdir(exist_ok=True)
+        settings.settings_file().write_text('{"model": "small.en",}')
+        self.refuse("settings", "set", "stats", "off")
+        self.refuse("settings", "reset", "stats")
+        self.assertIn("small.en", settings.settings_file().read_text())
+        self.run_command("settings", "reset")
+        self.assertEqual(settings.saved(), {})
+
     def test_names(self):
         self.run_command("names", "add", "Mac", "Mini")
         self.run_command("names", "add", "Github")

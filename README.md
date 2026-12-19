@@ -89,7 +89,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Setup`.
 3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
-4. Wait for the tray icon near the clock to turn green. The first start downloads what your computer needs:
+4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ vibekey restart                         # use the changes
 
 On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
 
-Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`.
+Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -197,7 +197,7 @@ Not at the moment. It looks for the AU05 specifically.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.

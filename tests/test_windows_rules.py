@@ -27,6 +27,10 @@ class KeyFilterTest(unittest.TestCase):
         self.assertFalse(keys.handle(VK_F14, True, 0))
         self.assertEqual(self.seen, [Action.PRESS, Action.OTHER, Action.OTHER])
 
+    def test_volume_keys_do_not_touch_the_text(self):
+        self.assertFalse(self.keys.handle(0xAF, True, 0))
+        self.assertEqual(self.seen, [])
+
     def test_press_after_a_missed_release(self):
         self.keys.handle(VK_F13, True, 2**32 - 100)
         self.keys.handle(VK_F13, True, 5000)

@@ -25,7 +25,6 @@ log = logging.getLogger(__name__)
 Report = Callable[[str, int, int], None]  # what is downloading, bytes done, bytes in total
 _CPU_THREADS = min(8, max(4, (os.cpu_count() or 4) // 2))  # more than CTranslate2 uses by default
 _FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
-_NEEDED = ("config.json", "model.bin", "tokenizer.json")
 
 
 @dataclass(frozen=True)
@@ -82,7 +81,7 @@ def _fetch(setup: Setup, report: Report) -> str:
     options = {"revision": setup.revision, "cache_dir": MODELS_DIR, "allow_patterns": _FILES}
     try:
         folder = snapshot_download(setup.repo, local_files_only=True, **options)
-        if all(Path(folder, name).exists() for name in _NEEDED):
+        if _complete(Path(folder), setup.repo):
             return folder
         log.info("the last download did not finish")
     except LocalEntryNotFoundError:
@@ -90,6 +89,12 @@ def _fetch(setup: Setup, report: Report) -> str:
     log.info("downloading %s", setup.repo)
     bar = _progress_bar(lambda done, total: report("speech model", done, total))
     return snapshot_download(setup.repo, tqdm_class=bar, **options)
+
+
+def _complete(folder: Path, repo: str) -> bool:
+    # Not every model has a preprocessor file, but the pinned one is misread without it.
+    optional = () if repo == PINNED_MODEL else ("preprocessor_config.json",)
+    return all(any(folder.glob(name)) for name in _FILES if name not in optional)
 
 
 def _progress_bar(report: Callable[[int, int], None]) -> type[tqdm]:

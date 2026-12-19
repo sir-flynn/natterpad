@@ -62,7 +62,12 @@ Assert ("$(& $vibekey settings)" -match 'talk-key\s+F15') 'a key can be changed'
 Assert ($LASTEXITCODE -ne 0) 'a typing key is refused'
 & $vibekey restart | Out-Host
 Assert (($LASTEXITCODE -eq 0) -and (Wait-Ready 2)) 'the restart command works'
-Assert ((Invoke-App $Installer $setup) -eq 0) 'it can be upgraded while running'
+Assert ((Invoke-App $Installer ($setup + '/TASKS=startup')) -eq 0) 'the command can be left out'
+Assert ((Get-UserPath) -eq $pathBefore) 'leaving the command out takes it off the PATH'
+Remove-Item $log
+Start-Process "$app\VibeKey.exe"
+Assert (Wait-Ready) 'the app becomes ready once more'
+Assert ((Invoke-App $Installer ($setup + '/TASKS=startup,commandline')) -eq 0) 'it can be upgraded while running'
 Assert ((Get-UserPath) -eq "$app\bin;$pathBefore") 'an upgrade does not repeat the PATH entry'
 Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'the upgrade stopped the old copy'
 
