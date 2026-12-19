@@ -310,7 +310,7 @@ If you installed on Linux before this was added, run `./install.sh` again to all
 
 ## Updates
 
-**There is no release yet,** so Natterpad can't look for updates or install them. Until the first one, [update by hand](#update-by-hand). After that, Natterpad tells you once about each new version, and installs nothing until you ask for it:
+**There is no release yet,** so Natterpad has nothing to update to. Until the first one, [update by hand](#update-by-hand). After that, Natterpad tells you once about each new version, and installs nothing until you ask for it:
 
 - **Linux:** run `natterpad update`. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If that fails, the old version is put back. If Natterpad runs as a service, that includes a new version that doesn't start. It refuses to touch a folder with your own changes in it, and asks for your password only if the release changes what `install.sh` sets up.
 - **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. If it isn't there, choose **Check for updates** first. On a Mac you then have to [allow the permissions again](#install-on-a-mac).

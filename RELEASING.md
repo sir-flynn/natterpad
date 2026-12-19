@@ -39,7 +39,7 @@ PUBLIC_KEYS: tuple[str, ...] = ("<release public key>", "<spare public key>")
 ## The first release
 
 - It has to be **0.2.0** or higher. Copies from before already call themselves 0.1.0, so they would not see a 0.1.0 as new.
-- Everyone who installed earlier has to update by hand once, because their copy has no key. Say so in the release's notes, with a link to the README's [Updates](README.md#updates).
+- Everyone who installed before the keys were added has to update by hand once, because their copy has none. Say so in the release's notes, with a link to the README's [Updates](README.md#updates).
 - In the README, change step 2 of both installs to link to [the latest release](https://github.com/sir-flynn/natterpad/releases/latest), and remove the note in Updates that there is no release yet.
 
 ## Release a version
