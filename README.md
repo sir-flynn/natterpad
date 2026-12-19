@@ -118,7 +118,9 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
-- Stay in the same window until the phrase has settled. The final correction is skipped if you press another key on the keypad or it can see that the window has changed. It can't see your other keyboards or mouse, so moving the cursor with those could make it edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase elsewhere drops the rest of the old one.
+- Pressing another key on the keypad mid-phrase skips the final correction. It can't see your other keyboards, your mouse or which browser tab is open, so moving the cursor or switching tabs before a phrase finishes could make it edit the wrong text.
+- Window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).

@@ -1,8 +1,10 @@
-"""Prints the application name of the active window, then an identity for that window.
+"""Answers each line of input with the active window: its application name, a tab, its identity.
 
 Run as a script by the system Python, which has the AT-SPI bindings that the
 virtual environment lacks.
 """
+import sys
+
 import gi
 
 gi.require_version("Atspi", "2.0")
@@ -10,8 +12,8 @@ from gi.repository import Atspi  # noqa: E402  (the version must be chosen first
 
 
 def active_window() -> tuple[str, str]:
-    Atspi.init()
     desktop = Atspi.get_desktop(0)
+    desktop.clear_cache()  # a long-lived process would otherwise see old focus
     for index in range(desktop.get_child_count()):
         app = desktop.get_child_at_index(index)
         if app is None:
@@ -24,4 +26,6 @@ def active_window() -> tuple[str, str]:
 
 
 if __name__ == "__main__":
-    print(*active_window(), sep="\n")
+    Atspi.init()
+    for _request in sys.stdin:
+        print(*active_window(), sep="\t", flush=True)

@@ -7,6 +7,7 @@ from unittest import mock
 
 from vibekey.__main__ import Dictation
 from vibekey.cleanup import append_words, spell_names
+from vibekey.config import RESUME_DELAY
 from vibekey.transcriber import phrase_from_words, select_new_words
 
 
@@ -46,7 +47,7 @@ class EditTest(unittest.TestCase):
         self.rec = self.utterance()
 
     def utterance(self):
-        rec = SimpleNamespace(screen="", cuts=[], window=None, disturbed=False, released_at=0.0)
+        rec = SimpleNamespace(screen="", cuts=[], window=None, disturbed=False, away_at=0.0, released_at=0.0)
         self.session._live.append(rec)
         return rec
 
@@ -96,13 +97,40 @@ class EditTest(unittest.TestCase):
         self.assertEqual(self.typer.window, "Run the tests now")
         self.assertEqual(self.typer.deleted, 0)
 
-    def test_changed_window_stops_the_review_edit(self):
-        self.rec.window = "first"
+    def focus(self, *windows):
+        """Report these windows in turn, then keep reporting the last one."""
+        seen = list(windows)
+        patcher = mock.patch("vibekey.__main__.focused_window",
+                             side_effect=lambda: seen.pop(0) if len(seen) > 1 else seen[0])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_nothing_reaches_another_window(self):
         self.session.type_owned(self.rec, "Run the tests")
-        with mock.patch("vibekey.__main__.focused_window", return_value="second"):
-            self.session.settle(self.rec, "Run the test.")
-            self.session.revert(self.rec)
-        self.assertEqual(self.typer.deleted, 0)
+        self.rec.window = "first"
+        self.focus("second")
+        self.assertFalse(self.session.type_owned(self.rec, "now"))
+        self.session.disturb()
+        self.session.settle(self.rec, "Run the test now.")
+        self.session.revert(self.rec)
+        self.assertEqual(self.typer.window, "Run the tests")
+        self.assertFalse(self.rec.disturbed)
+
+    def test_phrase_finishes_when_its_window_returns(self):
+        self.session.type_owned(self.rec, "Run the tests")
+        self.rec.window = "first"
+        self.focus("second", "", "first")
+        started = self.rec.released_at = time.monotonic()
+        self.assertTrue(self.session.wait_until_back(self.rec))
+        self.assertGreaterEqual(time.monotonic() - started, RESUME_DELAY)
+        self.session.settle(self.rec, "Run the test now.")
+        self.assertEqual(self.typer.window, "Run the test now. ")
+
+    def test_new_phrase_elsewhere_gives_up_on_the_old_one(self):
+        self.rec.window = "first"
+        self.focus("second")
+        self.utterance()
+        self.assertFalse(self.session.wait_until_back(self.rec))
 
     def test_late_review_only_adds_the_space(self):
         self.session.type_owned(self.rec, "Run the tests")

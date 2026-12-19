@@ -6,7 +6,9 @@ A burst of plain Backspaces is not used: the focused app drops some of them,
 so one press removes an arbitrary number of characters.
 """
 import logging
+import select
 import subprocess
+import threading
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -46,20 +48,51 @@ def modifier_for_app(name: str | None) -> str:
 
 def focused_app_name() -> str | None:
     """Application name of the window AT-SPI marks active, or None."""
-    return _lookup()[0]
+    return _helper.ask()[0] or None
 
 
 def focused_window() -> str | None:
-    """An identity for that window which stays the same when its title changes, or None."""
-    return _lookup()[1]
+    """An identity for that window which stays the same when its title changes.
+
+    Empty when no window reports focus, and None when the lookup failed.
+    """
+    return _helper.ask()[1]
 
 
-def _lookup() -> tuple[str | None, str | None]:
-    try:
-        result = subprocess.run([_SYSTEM_PYTHON, "-I", str(_LOOKUP)], capture_output=True, text=True,
-                                timeout=_LOOKUP_SECONDS, check=True)
-    except (OSError, subprocess.SubprocessError) as err:
-        log.warning("focused window lookup failed: %s", err)
-        return None, None
-    name, _, identity = result.stdout.partition("\n")
-    return name.strip() or None, identity.strip() or None
+class _Helper:
+    """Keeps the lookup process running, because starting it takes most of the time."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen | None = None
+
+    def ask(self) -> tuple[str | None, str | None]:
+        with self._lock:
+            try:
+                return self._exchange()
+            except (OSError, ValueError) as err:
+                log.warning("focused window lookup failed: %s", err)
+                self._stop()
+                return None, None
+
+    def _exchange(self) -> tuple[str, str]:
+        if self._proc is None:
+            self._proc = subprocess.Popen(
+                [_SYSTEM_PYTHON, "-I", str(_LOOKUP)], text=True, bufsize=1,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )
+        self._proc.stdin.write("\n")
+        ready, _, _ = select.select([self._proc.stdout], [], [], _LOOKUP_SECONDS)
+        if not ready:
+            raise TimeoutError("no answer")
+        name, identity = self._proc.stdout.readline().rstrip("\n").split("\t")
+        return name, identity
+
+    def _stop(self) -> None:
+        if self._proc is not None:
+            self._proc.kill()
+            self._proc.wait()
+            self._proc = None
+
+
+_helper = _Helper()

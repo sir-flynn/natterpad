@@ -9,8 +9,8 @@ from evdev import UInput
 
 from .cleanup import append_words
 from .config import (
-    MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, RESCAN_SECONDS, SAMPLE_RATE,
-    STALE_SECONDS, TAIL_SECONDS,
+    MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, RESCAN_SECONDS, RESUME_DELAY,
+    RESUME_POLL, RESUME_SECONDS, SAMPLE_RATE, STALE_SECONDS, TAIL_SECONDS,
 )
 from .cuts import add_cut, remove_cuts
 from .focus import focused_window
@@ -77,6 +77,8 @@ class Dictation:
         """Delete the previous word in the focused window. One press, one word."""
         with self._lock:
             self._typer.delete_word()
+            if any(self._elsewhere(rec) for rec in self._live):
+                return  # the word was in another window, not in this phrase
             remaining, removed = drop_last_word(self._screen)
             self._screen = remaining
             if removed:
@@ -90,11 +92,13 @@ class Dictation:
         """Another key is about to reach the window, so typed text can no longer be edited safely."""
         with self._lock:
             for rec in self._live:
-                rec.disturbed = True
+                rec.disturbed = rec.disturbed or not self._elsewhere(rec)
 
     def type_owned(self, rec: Recording, text: str) -> bool:
-        """Add newly heard words to this utterance."""
+        """Add newly heard words to this utterance. False when its window is not focused."""
         with self._lock:
+            if self.away(rec):
+                return False
             target = typeable(append_words(rec.screen, text))
             if not target.startswith(rec.screen) and not self._can_delete(rec):
                 target = typeable(f"{rec.screen} {text}")
@@ -107,7 +111,7 @@ class Dictation:
             shown = remove_cuts(shown, rec.screen, rec.cuts) if shown else rec.screen.strip()
             rec.cuts = []
             target = shown + " " if shown else ""
-            if rec.disturbed or not (target.startswith(rec.screen) or self._same_window(rec)):
+            if rec.disturbed or self.away(rec):
                 log.info("keeping the live text; the cursor or window may have changed")
                 return False
             if self.stale(rec):
@@ -117,15 +121,35 @@ class Dictation:
 
     def _can_delete(self, rec: Recording) -> bool:
         """False when Backspace could land somewhere other than this utterance."""
-        return not rec.disturbed and not self.stale(rec) and self._same_window(rec)
+        return not rec.disturbed and not self.stale(rec) and not self.away(rec)
 
     @staticmethod
     def stale(rec: Recording) -> bool:
         return bool(rec.released_at) and time.monotonic() - rec.released_at > STALE_SECONDS
 
     @staticmethod
-    def _same_window(rec: Recording) -> bool:
-        return rec.window is None or focused_window() in {None, rec.window}
+    def _elsewhere(rec: Recording) -> bool:
+        """True when a window other than this utterance's is focused."""
+        return bool(rec.window) and focused_window() not in {None, rec.window}
+
+    def away(self, rec: Recording) -> bool:
+        """Like _elsewhere, and still true for a moment after the window is focused again."""
+        if self._elsewhere(rec):
+            rec.away_at = time.monotonic()
+        return bool(rec.away_at) and time.monotonic() - rec.away_at < RESUME_DELAY
+
+    def wait_until_back(self, rec: Recording) -> bool:
+        """Hold a finished utterance until its window is focused again. False to give up on it."""
+        started = time.monotonic()
+        while self.away(rec):
+            with self._lock:
+                superseded = self._live[-1] is not rec
+            if superseded or time.monotonic() - started > RESUME_SECONDS:
+                log.warning("gave up on a phrase whose window was not focused again")
+                return False
+            time.sleep(RESUME_POLL)
+        rec.released_at += time.monotonic() - started  # waiting does not make it stale
+        return True
 
     def _edit(self, rec: Recording, target: str) -> bool:
         """Retype only what differs after the shared start. The caller holds the lock."""
@@ -155,6 +179,8 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
     if session.stale(rec):
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         return committed_until
+    if session.away(rec):
+        return committed_until  # these words are typed when the window is focused again
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
     if text and not session.type_owned(rec, text):
         return committed_until
@@ -192,7 +218,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             return False
         pump(True)
         reviewed = transcriber.review(rec.samples())
-        return session.settle(rec, reviewed)
+        return session.wait_until_back(rec) and session.settle(rec, reviewed)
     return False
 
 
