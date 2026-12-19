@@ -67,18 +67,17 @@ class Dictation:
             rec.release()
 
     def cancel(self) -> None:
-        """Delete the previous dictated word. One press, one word."""
+        """Delete the previous word in the focused window. One press, one word."""
         with self._lock:
+            self._typer.delete_word()
             remaining, removed = drop_last_word(self._screen)
-            if not removed:
-                return
             self._screen = remaining
-            for rec in self._live:
-                if rec.screen.endswith(removed):
-                    rec.screen = rec.screen[:-len(removed)]
-                    rec.dropped += 1
-                    break
-            self._typer.backspace(len(removed))
+            if removed:
+                for rec in self._live:
+                    if rec.screen.endswith(removed):
+                        rec.screen = rec.screen[:-len(removed)]
+                        rec.dropped += 1
+                        break
 
     def current(self, generation: int) -> bool:
         with self._lock:
@@ -127,7 +126,7 @@ class Dictation:
                 self._screen = remaining
                 if rec.screen.endswith(removed):
                     rec.screen = rec.screen[:-len(removed)]
-                self._typer.backspace(len(removed))
+                self._typer.delete_word()
             rec.dropped = 0
             return True
 

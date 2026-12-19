@@ -9,7 +9,7 @@ Program these as single keys, with no modifiers, in Ulanzi Studio on Windows or 
 | Control | Key | Action |
 | --- | --- | --- |
 | Mic | F13, held | Dictate while held |
-| Cancel | F14 | Delete the previous word |
+| Cancel | F14 | Delete the previous word (Alt+Backspace in a terminal, Ctrl+Backspace in other apps) |
 | Confirm | Enter | Passed through |
 | Knob press | Backspace | Passed through |
 | Knob clockwise | Right | Passed through |

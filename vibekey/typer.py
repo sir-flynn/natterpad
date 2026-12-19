@@ -6,6 +6,8 @@ import time
 from evdev import UInput
 from evdev import ecodes as e
 
+from .focus import focused_app_name, modifier_for_app
+
 log = logging.getLogger(__name__)
 
 _NORMALISE = str.maketrans({
@@ -48,7 +50,9 @@ def _keystroke(char: str) -> tuple[int, bool] | None:
 class Typer:
     def __init__(self) -> None:
         keys = {code for code, _ in filter(None, map(_keystroke, map(chr, range(32, 127))))}
-        keys |= set(_SHIFTED.values()) | {e.KEY_LEFTSHIFT, e.KEY_BACKSPACE}
+        keys |= set(_SHIFTED.values()) | {
+            e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE,
+        }
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
         self._lock = threading.Lock()
 
@@ -69,6 +73,20 @@ class Typer:
         with self._lock:
             for _ in range(count):
                 self._tap(e.KEY_BACKSPACE, False)
+
+    def delete_word(self) -> None:
+        """Delete the word before the cursor, as the focused app defines a word."""
+        modifier = e.KEY_LEFTALT if modifier_for_app(focused_app_name()) == "alt" else e.KEY_LEFTCTRL
+        with self._lock:
+            self._chord(modifier, e.KEY_BACKSPACE)
+
+    def _chord(self, modifier: int, key: int) -> None:
+        self._emit(modifier, 1)
+        try:
+            self._emit(key, 1)
+            self._emit(key, 0)
+        finally:
+            self._emit(modifier, 0)
 
     def _tap(self, code: int, shift: bool) -> None:
         if shift:
