@@ -19,6 +19,14 @@ _WINDOW = Path(__file__).with_name("popup_window.py")
 _START_SECONDS = 5.0
 _RETRY_SECONDS = 60.0
 _STUCK_SECONDS = 3.0
+_PASSED_ON = {"DISPLAY", "XAUTHORITY", "HOME", "LANG", "PATH", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+              "XDG_CURRENT_DESKTOP"}
+
+
+def _environment() -> dict[str, str]:
+    """Only what GTK needs, so that nothing else can change what the helper loads."""
+    kept = {name: value for name, value in os.environ.items() if name in _PASSED_ON or name.startswith("LC_")}
+    return {**kept, "GDK_BACKEND": "x11", "NO_AT_BRIDGE": "1"}
 
 
 class HelperPopup:
@@ -68,7 +76,7 @@ class HelperPopup:
         # What GTK prints is dropped, because it must not put words in the log.
         proc = subprocess.Popen(self._command, text=True, bufsize=1, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                env={**os.environ, "GDK_BACKEND": "x11", "NO_AT_BRIDGE": "1"})
+                                env=_environment())
         ready, _, _ = select.select([proc.stdout], [], [], _START_SECONDS)
         if not ready or proc.stdout.readline() != "ready\n":
             proc.kill()

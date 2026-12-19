@@ -3,6 +3,7 @@ import fcntl
 import logging
 import os
 import queue
+import resource
 import sys
 import threading
 import time
@@ -57,6 +58,7 @@ def make_session(jobs: queue.Queue, popup: HelperPopup, stale_seconds: float) ->
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash dump could hold dictated words
     _lock = claim_instance()  # held until the process ends
     jobs: queue.Queue = queue.Queue()
     model = load_model()

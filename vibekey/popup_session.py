@@ -16,6 +16,8 @@ from .recording import Recording
 log = logging.getLogger(__name__)
 
 _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
+_LOOKUPS = 4  # tries at finding out which window the phrase is for
+_LOOKUP_GAP = 0.1
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 
@@ -77,6 +79,17 @@ class PopupDictation(Dictation):
         if done and rec.screen:
             self._popup.show(view(mark_changes(live, rec.screen.strip()), FINAL_SECONDS))
         return done
+
+    def _note_window(self, rec: Recording) -> None:
+        for _ in range(_LOOKUPS):
+            super()._note_window(rec)
+            if rec.window:
+                return
+            time.sleep(_LOOKUP_GAP)
+
+    def _elsewhere(self, rec: Recording) -> bool:
+        """A whole phrase is at stake, so going from an app that reports no focus to one that does counts too."""
+        return bool(self._focus.window()) if rec.window == "" else super()._elsewhere(rec)
 
     def _finish(self, rec: Recording) -> bool:
         """Nothing of this phrase may be in its window yet, so a newer phrase elsewhere must not drop it."""

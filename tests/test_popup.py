@@ -150,6 +150,22 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.windows, {"first": "For the first. And more. ", "second": "For the second. "})
         self.assertEqual(self.session._parked, [])
 
+    def test_leaving_an_app_that_reports_no_focus(self):
+        self.screen.focused = self.rec.window = ""
+        self.screen.windows[""] = ""
+        self.session.add_words(self.rec, "private note")
+        self.screen.focused = "second"
+        threading.Timer(0.3, setattr, (self.screen, "focused", "")).start()
+        self.assertTrue(self.settle("Private note."))
+        self.assertEqual(self.screen.windows, {"first": "", "second": "", "": "Private note. "})
+
+    def test_focus_is_looked_up_again_when_it_is_not_known(self):
+        answers = iter([None, "", "first"])
+        self.rec.window = None
+        with mock.patch.object(self.screen, "window", lambda: next(answers)):
+            self.session._note_window(self.rec)
+        self.assertEqual(self.rec.window, "first")
+
     def test_cancel_while_the_phrase_is_being_typed(self):
         self.session.add_words(self.rec, "move lunch to Friday")
         self.rec.screen, self.screen.windows["first"] = "Move lunch", "Move lunch"
