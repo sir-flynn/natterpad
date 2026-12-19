@@ -11,5 +11,7 @@ sudo udevadm trigger --subsystem-match=input --action=change
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 sed "s|@VIBEKEY_ROOT@|$root|g" deploy/vibekey.service \
   > "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vibekey.service"
+mkdir -p "$HOME/.local/bin"
+ln -sf "$root/run.sh" "$HOME/.local/bin/vibekey"
 systemctl --user daemon-reload
 systemctl --user enable --now vibekey.service

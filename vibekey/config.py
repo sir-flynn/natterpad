@@ -1,5 +1,6 @@
 """Static configuration for the Ulanzi AU05 VibeKey daemon."""
 import os
+from pathlib import Path
 
 VENDOR_ID = 0xFFF1
 PRODUCT_ID = 0x00DD
@@ -40,3 +41,7 @@ PARTIAL_CONTEXT = 1.0
 
 # Names written exactly like this, however Whisper spells or splits them.
 SPELLINGS = ("scOS", "WhatsApp", "VibeKey", "GitHub", "YouTube")
+
+# Lifetime counts for `vibekey stats`. Numbers only.
+STATS_ENABLED = os.environ.get("VIBEKEY_STATS", "1") != "0"
+STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "vibekey/stats.json"

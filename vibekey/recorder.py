@@ -31,6 +31,7 @@ class Recording:
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
         self.typed_at = 0.0
+        self.retyped = 0  # characters deleted by corrections
         self.cuts: list[Cut] = []
         self.window: str | None = None  # focused when the key was pressed
         self.away_at = 0.0  # last time another window was focused

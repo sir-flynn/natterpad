@@ -1,11 +1,12 @@
 """Local speech-to-text with faster-whisper (model stays loaded for low latency)."""
 import logging
 import re
+from typing import NamedTuple
 
 import numpy as np
 from faster_whisper import WhisperModel
 
-from .cleanup import FALSE_STOP, capitalize, drop_disfluencies, spell_names, split_mark
+from .cleanup import FALSE_STOP, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_COMPUTE, WHISPER_DEVICE,
     WHISPER_LANGUAGE, WHISPER_MODEL, WHISPER_REVISION,
@@ -138,6 +139,12 @@ def _load_model() -> WhisperModel:
         return WhisperModel(WHISPER_MODEL, **options)
 
 
+class Review(NamedTuple):
+    text: str
+    spoken: int  # words heard, fillers included
+    fillers: int
+
+
 class Transcriber:
     def __init__(self) -> None:
         log.info("loading whisper %s on %s (%s)", WHISPER_MODEL, WHISPER_DEVICE, WHISPER_COMPUTE)
@@ -161,10 +168,10 @@ class Transcriber:
                 words.append((start + word.start, start + word.end, word.word))
         return select_new_words(words, committed_until, duration, final)
 
-    def review(self, audio: np.ndarray) -> str:
+    def review(self, audio: np.ndarray) -> Review:
         """One pass over the whole utterance, then punctuation that matches the pauses."""
         if len(audio) / SAMPLE_RATE < 0.3:
-            return ""
+            return Review("", 0, 0)
         segments, _ = self._model.transcribe(
             audio, language=WHISPER_LANGUAGE, vad_filter=True, beam_size=5,
             word_timestamps=True, without_timestamps=False, condition_on_previous_text=True,
@@ -176,4 +183,4 @@ class Transcriber:
         for segment in segments:
             for word in segment.words or []:
                 words.append((word.start, word.end, word.word))
-        return phrase_from_words(words, audio)
+        return Review(phrase_from_words(words, audio), len(words), count_fillers(words))

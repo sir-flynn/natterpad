@@ -15,6 +15,7 @@ from .dictation import Dictation
 from .focus import DesktopFocus
 from .keypad import Keypad, find_keyboard
 from .recorder import Recording, start_recording
+from .stats import record_phrase
 from .transcriber import Transcriber
 from .typer import Typer
 
@@ -62,8 +63,11 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             session.revert(rec)
             return False
         pump(True)
-        reviewed = transcriber.review(rec.samples())
-        return session.settle(rec, reviewed)
+        samples = rec.samples()
+        review = transcriber.review(samples)
+        settled = session.settle(rec, review.text)
+        record_phrase(rec.screen, len(samples) / SAMPLE_RATE, review.spoken, review.fillers, rec.retyped)
+        return settled
     return False
 
 

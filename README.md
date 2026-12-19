@@ -80,6 +80,19 @@ The first start downloads the speech model (about 1.6 GB) from Hugging Face. Wat
 journalctl --user -u vibekey -f
 ```
 
+## Your stats
+
+```bash
+vibekey stats           # words, time saved, streaks and more
+vibekey stats --wpm 60  # use your own typing speed
+vibekey stats --json    # the saved counts, for scripts
+vibekey stats --reset   # delete them
+```
+
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`. Set `VIBEKEY_STATS=0` to turn them off.
+
+If the command isn't found, add `~/.local/bin` to your `PATH`.
+
 ## Configuration
 
 **Names:** add them to `SPELLINGS` in `vibekey/config.py`.
@@ -91,6 +104,7 @@ journalctl --user -u vibekey -f
 | `VIBEKEY_MODEL` | pinned `large-v3-turbo` | faster-whisper model name or Hugging Face repo |
 | `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
 | `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
+| `VIBEKEY_STATS` | `1` | `0` stops counting usage |
 | `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
 
 For example, to run on the CPU:
@@ -141,6 +155,7 @@ Not at the moment. It looks for the AU05 specifically.
 ## Privacy and security
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+- [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
 - If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. For the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
@@ -155,6 +170,8 @@ Please report security problems [privately](SECURITY.md).
 ```bash
 systemctl --user disable --now vibekey
 rm -r ~/.config/systemd/user/vibekey.service*
+rm ~/.local/bin/vibekey
+rm -r ~/.local/state/vibekey  # your stats
 sudo rm /etc/udev/rules.d/70-vibekey.rules
 ```
 

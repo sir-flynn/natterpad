@@ -81,6 +81,10 @@ def drop_disfluencies(words: list[Word]) -> list[Word]:
     return kept
 
 
+def count_fillers(words: list[Word]) -> int:
+    return sum(_is_filler(split_mark(text.strip())[0]) for _, _, text in words)
+
+
 def append_words(screen: str, text: str) -> str:
     """The live text once newly heard words are added to what is already on screen."""
     words = text.split()
