@@ -133,7 +133,7 @@ class TypingTest(unittest.TestCase):
 
     def test_a_noted_key_still_arrives(self):
         seen = []
-        self.assertTrue(OtherKeys(lambda: seen.append(True), set()).ensure_running())
+        self.assertTrue(OtherKeys(lambda: seen.append(True)).ensure_running())
         pump(0.5)
         press(_KEY_A, True, 0)  # 0, because the F keys of earlier tests leave Fn held
         press(_KEY_A, False, 0)
@@ -227,9 +227,25 @@ class KeysTest(unittest.TestCase):
         self.run_events(tap(CODES["F16"]), tap(CODES["F14"]))
         self.assertEqual(seen, [Action.CANCEL], "only the unregistered keys are gone")
 
+    def test_hot_keys_can_be_replaced(self):
+        seen = []
+        old, new, taken = (HotKeys(seen.append, key, "none") for key in ("F18", "F19", "F20"))
+        old.register()
+        new.replace(old)
+        self.addCleanup(new.unregister)
+        blocker = HotKeys(lambda _action: None, "F20", "none")
+        blocker.register()
+        self.addCleanup(blocker.unregister)
+        with self.assertRaisesRegex(StartError, "F20"):
+            taken.replace(new)
+        self.run_events(*(lambda code=CODES[key], down=down: press(code, down)
+                          for key in ("F18", "F19") for down in (True, False)))
+        self.assertEqual(seen, [Action.PRESS, Action.RELEASE], "only the new key, which stays when the next is taken")
+
     def test_other_keys_are_noted_but_not_ours(self):
         seen = []
-        keys = OtherKeys(lambda: seen.append(True), {CODES["F16"], CODES["F17"]})
+        keys = OtherKeys(lambda: seen.append(True))
+        keys.own_codes = {CODES["F16"], CODES["F17"]}
         self.assertTrue(keys.ensure_running())
         pump(0.5)
         press(CODES["F16"], True)

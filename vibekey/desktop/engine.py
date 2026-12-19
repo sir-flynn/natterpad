@@ -94,8 +94,7 @@ class Engine(ABC):
         model, gpu_failed = self._load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
         stale_seconds = STALE_SECONDS[model.model.device]
-        live = Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
-        self._session = self._make_sessions(live, jobs, stale_seconds)
+        self._session = self._make_sessions(self._make_live(jobs, stale_seconds), jobs, stale_seconds)
         self._transcriber = Transcriber(model)
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
                                   self._release, self._focus, self._pointer, self._WATCH_SECONDS)
@@ -109,6 +108,9 @@ class Engine(ABC):
         watch(("model", "device", "compute"), self._change_model)
         log.info("dictation ready")
         self._status.show(Look.READY, self._ready_text, notify=True)
+
+    def _make_live(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
+        return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
 
     def _make_sessions(self, live: Dictation, _jobs: queue.Queue, _stale_seconds: float) -> Sessions:
         """Adds the pop-up where there is one."""

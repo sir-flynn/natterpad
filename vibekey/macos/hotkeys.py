@@ -46,6 +46,15 @@ class HotKeys:
                 raise StartError(f"Another app is using {key}. Quit it, or choose another key in Settings.")
             self._registered.append(registered)
 
+    def replace(self, old: "HotKeys") -> None:
+        """Take over from the old keys, which stay if these can't be had. Call on the main thread."""
+        old.unregister()
+        try:
+            self.register()
+        except StartError:
+            old.register()
+            raise
+
     def unregister(self) -> None:
         """Give the keys back to other apps. Call on the main thread."""
         while self._registered:
