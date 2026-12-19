@@ -9,7 +9,7 @@ from .config import (
 )
 from .dictation import Dictation
 from .recording import Recording
-from .settings import is_on
+from .settings import get
 from .stats import record_phrase
 from .transcriber import Review, Transcriber
 
@@ -58,7 +58,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             return False
         pump(True)
         samples = rec.samples()
-        review = transcriber.review(samples) if is_on("correction") else Review("", 0, 0)
+        review = transcriber.review(samples) if get("correction") != "off" else Review("", 0, 0)
         settled = session.settle(rec, review.text)
         record_phrase(rec.screen, len(samples) / SAMPLE_RATE, review.spoken, review.fillers, rec.retyped)
         return settled

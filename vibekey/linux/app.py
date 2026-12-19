@@ -14,6 +14,7 @@ from evdev import UInput
 
 from ..config import RESCAN_SECONDS, STALE_SECONDS
 from ..dictation import Dictation
+from ..settings import get
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .focus import DesktopFocus
@@ -49,7 +50,7 @@ def main() -> None:
     jobs: queue.Queue = queue.Queue()
     model = load_model()
     session = Dictation(jobs, Typer(), DesktopFocus(), start_recording,
-                        STALE_SECONDS[model.model.device])
+                        STALE_SECONDS[model.model.device], in_place=get("correction") == "on")
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, Transcriber(model), session, partial(os._exit, 1)))
     worker.start()

@@ -11,7 +11,7 @@
 
 [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
-Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the mistakes corrected. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
 <p>
 <picture>
@@ -132,7 +132,7 @@ vibekey restart                         # use the changes
 | --- | --- | --- |
 | `talk-key` | `F13` | Hold to dictate |
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
-| `correction` | `on` | Check each phrase again when the key is released |
+| `correction` | `on` | Fix each phrase when the key is released. `retype` rewrites the end instead of using the arrow keys, for apps where those misbehave. `off` skips it |
 | `stats` | `on` | Count words and time |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |

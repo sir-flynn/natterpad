@@ -8,7 +8,7 @@ from collections.abc import Callable
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
-from ..settings import keys
+from ..settings import get, keys
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .focus import WindowsFocus
@@ -58,7 +58,7 @@ class Engine:
         model, gpu_failed = load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
         self._session = Dictation(jobs, self._typer, self._focus, self._record,
-                                  STALE_SECONDS[model.model.device])
+                                  STALE_SECONDS[model.model.device], in_place=get("correction") == "on")
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()

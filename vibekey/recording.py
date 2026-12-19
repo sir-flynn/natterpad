@@ -24,6 +24,7 @@ class Recording:
         self.text = ""  # what the phrase should show
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
+        self.behind = 0  # characters of it after the cursor, while correcting
         self.typed_at = 0.0
         self.retyped = 0  # characters deleted by corrections
         self.cuts: list[Cut] = []
