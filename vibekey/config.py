@@ -22,3 +22,9 @@ RESCAN_SECONDS = 2.0
 TAIL_SECONDS = 0.25
 STALE_SECONDS = 10.0
 MAX_FAILURES = 3
+
+# While the mic key is held, transcribe often and type words whose end is this
+# far behind the latest audio. The tail is typed on release.
+PARTIAL_INTERVAL = 0.3
+COMMIT_LAG = 0.5
+PARTIAL_CONTEXT = 1.0
