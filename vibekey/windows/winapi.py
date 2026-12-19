@@ -4,6 +4,7 @@ from ctypes import wintypes
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+shcore = ctypes.WinDLL("shcore")
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 
 LRESULT = ctypes.c_ssize_t
@@ -41,7 +42,7 @@ WS_EX_OVERLAY = 0x00000008 | 0x00000080 | 0x00080000 | 0x00000020 | 0x08000000
 SW_HIDE = 0
 SW_SHOWNOACTIVATE = 4
 WM_APP = 0x8000
-SPI_GETWORKAREA = 0x0030
+MONITOR_DEFAULTTOPRIMARY = 1
 ULW_ALPHA = 2
 DPI_PER_MONITOR_AWARE_V2 = -4
 
@@ -66,6 +67,15 @@ class BITMAPINFOHEADER(ctypes.Structure):
                 ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
                 ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
                 ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = (
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+    )
 
 
 class BLENDFUNCTION(ctypes.Structure):
@@ -114,9 +124,11 @@ _declare(user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
 _declare(user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 _declare(user32.DispatchMessageW, LRESULT, ctypes.POINTER(wintypes.MSG))
 _declare(user32.KillTimer, wintypes.BOOL, wintypes.HWND, ULONG_PTR)
-_declare(user32.SystemParametersInfoW, wintypes.BOOL, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT)
+_declare(user32.MonitorFromWindow, wintypes.HMONITOR, wintypes.HWND, wintypes.DWORD)
+_declare(user32.GetMonitorInfoW, wintypes.BOOL, wintypes.HMONITOR, ctypes.POINTER(MONITORINFO))
+_declare(shcore.GetDpiForMonitor, ctypes.c_long, wintypes.HMONITOR, ctypes.c_int, ctypes.POINTER(wintypes.UINT),
+         ctypes.POINTER(wintypes.UINT))
 _declare(user32.SetThreadDpiAwarenessContext, ctypes.c_void_p, ctypes.c_void_p)
-_declare(user32.GetDpiForWindow, wintypes.UINT, wintypes.HWND)
 _declare(user32.UpdateLayeredWindow, wintypes.BOOL, wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
          ctypes.POINTER(wintypes.SIZE), wintypes.HDC, ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
          ctypes.POINTER(BLENDFUNCTION), wintypes.DWORD)
