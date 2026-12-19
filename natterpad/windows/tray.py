@@ -17,6 +17,8 @@ from ..desktop.look import Look
 from ..names import create_names_file
 from ..dashboard import render
 from ..stats import load
+from ..updates.manifest import notes_url
+from ..version import Version
 from .environment import fresh_environment
 from .paths import LOG_FILE, REPORT_FILE
 
@@ -24,15 +26,23 @@ log = logging.getLogger(__name__)
 
 
 class Tray:
-    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
+    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None],
+                 on_update: Callable[[], None]) -> None:
         self._lock = threading.RLock()
         self._images = {look: draw_icon(*look.value) for look in Look}
         self._shown = (Look.BUSY, "Starting")
         self._battery: Battery | None = None
+        self._update: Version | None = None
+        self._update_text = ""
         self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
                              visible=lambda _item: self._battery is not None),
+            pystray.MenuItem(lambda _item: self._update_text or f"Update to {self._update}", lambda: on_update(),
+                             enabled=lambda _item: not self._update_text,
+                             visible=lambda _item: self._update is not None),
+            pystray.MenuItem(lambda _item: f"What's new in {self._update}", lambda: os.startfile(notes_url(self._update)),
+                             visible=lambda _item: self._update is not None),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: _show_stats()),
             pystray.MenuItem("Settings", lambda: _open_settings()),
@@ -81,6 +91,21 @@ class Tray:
         with self._lock:
             self._battery = battery
             self._icon.update_menu()
+
+    def show_update(self, version: Version | None, busy: str = "") -> None:
+        with self._lock:
+            self._update, self._update_text = version, busy
+            try:
+                self._icon.update_menu()
+            except Exception:
+                log.exception("could not update the tray icon's menu")
+
+    def tell(self, text: str) -> None:
+        with self._lock:
+            try:
+                self._icon.notify(text, "Natterpad")
+            except Exception:
+                log.exception("could not show a notification")
 
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""

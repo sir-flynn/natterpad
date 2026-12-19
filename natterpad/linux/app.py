@@ -17,6 +17,7 @@ from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..transcriber import Transcriber
+from ..updates.monitor import UpdateMonitor
 from ..worker import dictation_worker
 from .battery import ask
 from .focus import DesktopFocus
@@ -25,8 +26,10 @@ from .keypad import Keypad, find_keyboard
 from .model import load_model
 from .old_name import claim_old_instance
 from .popup import HelperPopup
+from .quiet import serve
 from .recorder import start_recording
 from .typer import Typer
+from .update_notice import tell
 
 log = logging.getLogger("natterpad")
 
@@ -74,6 +77,8 @@ def main() -> None:
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, transcriber, session, partial(os._exit, 1), battery.phrase_done))
     worker.start()
+    serve(session)
+    UpdateMonitor(session.wait_until_idle, lambda version, news: news and tell(popup, version)).start()
     dev = wait_for_keyboard()
     passthrough = UInput.from_device(dev, name="natterpad-passthrough")
     log.info("dictation ready")

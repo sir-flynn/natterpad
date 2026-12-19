@@ -20,7 +20,10 @@ from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
 from ..stats import load
+from ..updates.manifest import notes_url
+from ..version import Version
 from . import command, login_item
+from .notification import notify
 from .paths import LOG_FILE, REPORT_FILE
 from .permissions import Permission, missing
 
@@ -32,9 +35,13 @@ _ICON_POINTS = 18
 class MenuBar:
     """Implements Status. It may be used from any thread, and passes the work to the main one."""
 
-    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
+    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None],
+                 on_update: Callable[[], None]) -> None:
         self._on_restart = on_restart
         self._on_quit = on_quit
+        self._on_update = on_update
+        self._update: Version | None = None
+        self._update_text = ""
         self._shown = (Look.BUSY, "Starting")
         self._lock = threading.Lock()
         self._app = NSApplication.sharedApplication()
@@ -69,6 +76,13 @@ class MenuBar:
         if self._shown[0] is Look.LISTENING:
             self.show(Look.READY, text)
 
+    def show_update(self, version: Version | None, busy: str = "") -> None:
+        """Seen the next time that the menu opens."""
+        self._update, self._update_text = version, busy
+
+    def tell(self, text: str) -> None:
+        notify(text)
+
     def quit(self) -> None:
         self._on_quit()
 
@@ -84,6 +98,9 @@ class MenuBar:
         self._add(menu, self._shown[1])
         for permission in missing():
             self._add(menu, f"Allow {permission.page}…", lambda wanted=permission: _allow(wanted))
+        if version := self._update:
+            self._add(menu, self._update_text or f"Update to {version}", None if self._update_text else self._on_update)
+            self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
         menu.addItem_(NSMenuItem.separatorItem())
         self._add(menu, "Stats", _show_stats)
         self._add(menu, "Settings", command.open_settings)

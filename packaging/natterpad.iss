@@ -58,6 +58,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\Excluded
 
 [Run]
 Filename: "{app}\Natterpad.exe"; Description: "Start Natterpad now"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Natterpad.exe"; Parameters: "--restarted"; Flags: nowait; Check: StartAgain
 
 [UninstallRun]
 Filename: "{app}\Natterpad.exe"; Parameters: "--stop"; RunOnceId: "StopNatterpad"
@@ -67,6 +68,12 @@ Filename: "{app}\Natterpad.exe"; Parameters: "--stop"; RunOnceId: "StopNatterpad
 Type: filesandordirs; Name: "{localappdata}\Natterpad"
 
 [Code]
+{ True when Natterpad itself runs this installer, to update. }
+function StartAgain: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|no}') = 'yes';
+end;
+
 function UserPath: String;
 begin
   if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Result) then

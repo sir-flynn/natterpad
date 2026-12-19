@@ -42,9 +42,10 @@ class Engine(ABC):
     _WATCH_SECONDS = 0.01  # between looks at the mouse and microphone during a phrase
 
     def __init__(self, status: Status, microphone: Microphone, typer: RememberingTyper, focus: WatchedFocus,
-                 pointer: Pointer, on_fatal: Callable[[], None]) -> None:
+                 pointer: Pointer, on_fatal: Callable[[], None], on_ready: Callable[[Sessions], None]) -> None:
         self._status = status
         self._on_fatal = on_fatal
+        self._on_ready = on_ready
         self._actions: queue.Queue[Action] = queue.Queue()
         self._microphone = microphone
         self._downloading = False
@@ -112,6 +113,7 @@ class Engine(ABC):
         watch(MODEL_SETTINGS, loading, self._change_model)
         log.info("dictation ready")
         self._status.show(Look.READY, self._ready_text, notify=True)
+        self._on_ready(self._session)
 
     def _make_live(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
         return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)

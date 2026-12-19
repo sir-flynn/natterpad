@@ -1,4 +1,4 @@
-"""The `natterpad` command: settings, names, stats, battery and restart."""
+"""The `natterpad` command: settings, names, stats, battery, updates and restart."""
 import argparse
 import logging
 import sys
@@ -6,21 +6,27 @@ import sys
 from . import names, report, settings
 from .settings_watch import MODEL_SETTINGS
 from .terminal import Pen, use_colour
+from .updates.errors import UpdateError
+from .version import VERSION
 
 if sys.platform == "win32":
     from .windows.battery import ask
+    from .updates.report import update
     from .windows.control import restart
 elif sys.platform == "darwin":
     from .macos.battery import ask
     from .macos.control import restart
+    from .updates.report import update
 else:
     from .linux.battery import ask
     from .linux.control import restart
+    from .linux.update import update
 
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="natterpad", description="Control Natterpad.")
+    parser.add_argument("--version", action="version", version=VERSION)
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
     options = commands.add_parser("settings", help="show or change settings, including the keys")
@@ -50,6 +56,8 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("battery", help="show the keypad's battery level").set_defaults(
         run=lambda _options: _show_battery())
+    commands.add_parser("update", help="install the newest version" if sys.platform == "linux"
+                        else "see if there is a newer version").set_defaults(run=lambda _options: update())
     commands.add_parser("restart", help="restart Natterpad").set_defaults(
         run=lambda _options: restart())
     return parser
@@ -114,7 +122,7 @@ def main() -> None:
     options = _parser().parse_args()
     try:
         options.run(options)
-    except (OSError, ValueError) as err:
+    except (OSError, ValueError, UpdateError) as err:
         sys.exit(f"natterpad: {err}")
 
 

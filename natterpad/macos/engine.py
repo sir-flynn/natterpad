@@ -13,6 +13,7 @@ from ..desktop.microphone import Microphone
 from ..desktop.model import Loaded, Report
 from ..dictation import Dictation
 from ..recording import Recording
+from ..sessions import Sessions
 from ..settings import keys
 from .carbon import is_secure_event_input_enabled
 from .focus import MacFocus, MousePointer
@@ -34,9 +35,10 @@ _PERMISSION_POLL = 1.0
 class MacEngine(Engine):
     _WATCH_SECONDS = 0.05  # asking another app about its windows is slower than on Windows
 
-    def __init__(self, status: Status, on_fatal: Callable[[], None]) -> None:
+    def __init__(self, status: Status, on_fatal: Callable[[], None], on_ready: Callable[[Sessions], None]) -> None:
         focus = MacFocus()
-        super().__init__(status, Microphone(CORE_AUDIO), Typer(focus), focus, MousePointer(focus), on_fatal)
+        super().__init__(status, Microphone(CORE_AUDIO), Typer(focus), focus, MousePointer(focus), on_fatal,
+                         on_ready)
         self._keys_were_hidden = False
         self._seen_held = False
 

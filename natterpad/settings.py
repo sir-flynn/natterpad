@@ -93,6 +93,7 @@ SETTINGS = {
     "display": Setting("live", _display, "live types as you talk" if MACOS
                        else "live types as you talk, popup shows words first"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
+    "updates": Setting("on", _switch, "ask GitHub once a day if there is a new version"),
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
     "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),
     "compute": Setting(AUTOMATIC, _text, "CTranslate2 compute type, such as int8"),

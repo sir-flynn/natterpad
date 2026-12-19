@@ -20,6 +20,7 @@ class Sessions:
         self._popup = popup
         self._popup_works = popup_works
         self._pressed = live  # took the last key press, so the release is for it too
+        self._paused = False
         self._lock = threading.Lock()  # held while a phrase starts or the session changes
         self.choose()
 
@@ -40,12 +41,23 @@ class Sessions:
         while self.busy:
             time.sleep(_POLL)
 
+    def pause(self) -> bool:
+        """Let no phrase start, as an update is about to stop Natterpad. False if one is in the way."""
+        with self._lock:
+            self._paused = not self.current.busy
+            return self._paused
+
+    def resume(self) -> None:
+        self._paused = False
+
     @property
     def busy(self) -> bool:
         return self.current.busy
 
     def press(self) -> None:
         with self._lock:
+            if self._paused:
+                return
             self._pressed = self.current
             self._pressed.press()
 

@@ -4,11 +4,14 @@ import logging
 import os
 import resource
 import sys
+from functools import partial
 
 from AppKit import NSAlert, NSApplication
 from Foundation import NSActivityUserInitiatedAllowingIdleSystemSleep, NSProcessInfo
 
 from ..desktop.logs import start_logging
+from ..desktop.updates import Updates
+from ..version import VERSION
 from .control import start
 from .engine import MacEngine
 from .instance import Instance
@@ -16,10 +19,12 @@ from .menu import MenuBar
 from .paths import LOG_FILE, app_bundle
 from .python_helper import run_python_helper
 from .self_test import run_self_test
+from .update import clean_up, prepare
 
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="Natterpad")
+    parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--restarted", action="store_true", help="wait for the previous Natterpad to finish")
     parser.add_argument("--self-test", nargs=2, metavar=("WAV", "WORDS"),
                         help="check that this WAV file (16 kHz mono) is transcribed as these words")
@@ -28,13 +33,14 @@ def _arguments() -> argparse.Namespace:
 
 class App:
     def __init__(self) -> None:
-        self._menu = MenuBar(on_restart=self.restart, on_quit=self.quit)
+        self._menu = MenuBar(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.install())
+        self._updates = Updates(self._menu, partial(prepare, self.quit), clean_up)
         # Without this, macOS slows down an app that has no window.
         self._activity = NSProcessInfo.processInfo().beginActivityWithOptions_reason_(
             NSActivityUserInitiatedAllowingIdleSystemSleep, "Waiting for the talk key")
 
     def run(self) -> None:
-        self._menu.run(on_ready=MacEngine(self._menu, on_fatal=self.restart).run)
+        self._menu.run(on_ready=MacEngine(self._menu, on_fatal=self.restart, on_ready=self._updates.start).run)
 
     def restart(self) -> None:
         start("--restarted")

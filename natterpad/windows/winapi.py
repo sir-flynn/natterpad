@@ -34,6 +34,11 @@ WAIT_ABANDONED = 0x80
 INFINITE = 0xFFFFFFFF
 ERROR_FILE_NOT_FOUND = 2
 
+GENERIC_READ = 0x80000000
+FILE_SHARE_READ = 1
+OPEN_EXISTING = 3
+INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
 SEM_NOGPFAULTERRORBOX = 0x0002
 
 WS_POPUP = 0x80000000
@@ -109,6 +114,8 @@ _declare(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
 _declare(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32.GetAsyncKeyState, wintypes.SHORT, ctypes.c_int)
 _declare(user32.MessageBoxW, ctypes.c_int, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
+_declare(kernel32.CreateFileW, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+         wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
 _declare(kernel32.SetErrorMode, wintypes.UINT, wintypes.UINT)
 _declare(kernel32.GetCurrentThread, wintypes.HANDLE)
 _declare(kernel32.SetThreadPriority, wintypes.BOOL, wintypes.HANDLE, ctypes.c_int)

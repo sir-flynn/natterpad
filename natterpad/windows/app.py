@@ -5,12 +5,14 @@ import os
 import sys
 
 from ..desktop.logs import start_logging
+from ..desktop.updates import Updates
 from .control import start
 from .engine import WindowsEngine
 from .instance import Instance, stop_running
 from .paths import LOG_FILE
 from .self_test import run_self_test
 from .tray import Tray
+from .update import clean_up, prepare
 from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, SEM_NOGPFAULTERRORBOX, kernel32, user32
 
 
@@ -25,10 +27,11 @@ def _arguments() -> argparse.Namespace:
 
 class App:
     def __init__(self) -> None:
-        self._tray = Tray(on_restart=self.restart, on_quit=self.quit)
+        self._tray = Tray(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.install())
+        self._updates = Updates(self._tray, prepare, clean_up)
 
     def run(self) -> None:
-        self._tray.run(on_ready=WindowsEngine(self._tray, on_fatal=self.restart).run)
+        self._tray.run(on_ready=WindowsEngine(self._tray, on_fatal=self.restart, on_ready=self._updates.start).run)
 
     def restart(self) -> None:
         start("--restarted")
