@@ -1,5 +1,4 @@
 """The move from VibeKey, in a temporary home with stand-ins for systemctl and sudo. Nothing real is touched."""
-import fcntl
 import json
 import shutil
 import subprocess
@@ -7,6 +6,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+if sys.platform == "linux":
+    import fcntl
 
 ROOT = Path(__file__).parents[1]
 DROP_IN = "[Service]\nEnvironment=CUDA_VISIBLE_DEVICES=1\nEnvironment=VIBEKEY_MODEL=base.en\n"
