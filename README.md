@@ -159,6 +159,7 @@ After `vibekey settings set display popup`, your words appear in a small window 
 - If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
+- With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use.
 
 This is new, and has not been tried with a real keypad yet.
 

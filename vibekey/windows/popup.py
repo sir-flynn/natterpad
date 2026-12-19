@@ -11,8 +11,8 @@ from PIL import Image, ImageChops
 from ..popup import View
 from .popup_image import draw_popup
 from .winapi import (
-    BITMAPINFOHEADER, BLENDFUNCTION, DPI_PER_MONITOR_AWARE_V2, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNOACTIVATE,
-    ULW_ALPHA, WM_APP, WM_TIMER, WS_EX_OVERLAY, WS_POPUP, gdi32, user32,
+    BITMAPINFOHEADER, BLENDFUNCTION, DPI_PER_MONITOR_AWARE_V2, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, SW_HIDE,
+    SW_SHOWNOACTIVATE, ULW_ALPHA, WM_APP, WM_TIMER, WS_EX_OVERLAY, WS_POPUP, gdi32, shcore, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -81,14 +81,23 @@ class LayeredPopup:
             user32.SetTimer(self._handle, _TIMER, int(view.seconds * 1000), None)
 
     def _draw(self, view: View) -> None:
-        scale = user32.GetDpiForWindow(self._handle) / 96
-        area = wintypes.RECT()
-        user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(area), 0)
+        area, scale = _screen_in_use()
         font = Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf")
         image = draw_popup(view, str(font), scale)
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
                                 area.bottom - image.height - round(_MARGIN * scale))
         _paint(self._handle, image, corner)
+
+
+def _screen_in_use() -> tuple[wintypes.RECT, float]:
+    """The part of the screen that the taskbar leaves free, where the focused window is, and its scaling."""
+    monitor = user32.MonitorFromWindow(user32.GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY)
+    info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    dpi = wintypes.UINT(96)
+    shcore.GetDpiForMonitor(monitor, 0, ctypes.byref(dpi), ctypes.byref(wintypes.UINT()))
+    return info.rcWork, dpi.value / 96
 
 
 def _paint(window: int, image: Image.Image, corner: wintypes.POINT) -> None:
