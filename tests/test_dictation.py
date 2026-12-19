@@ -121,7 +121,7 @@ class EditTest(unittest.TestCase):
         typed = self.rec.typed_at
         self.assertTrue(self.session.holds_enter())
         self.assertFalse(self.session.confirm())
-        self.assertGreaterEqual(time.monotonic() - typed, 0.18)  # 0.2, but Windows moves its clock in steps of 16 ms
+        self.assertGreaterEqual(time.monotonic() - typed, 0.17, "0.2 s, less a tick of the Windows clock")
         self.assertFalse(self.session.holds_enter())
 
     def test_cancel_takes_back_confirm(self):

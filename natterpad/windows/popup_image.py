@@ -1,22 +1,22 @@
 """Draws the pop-up as a picture, in the colours of the README's artwork."""
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 from ..battery import Battery
 from ..palette import POND, QUIET, STRIPE, THROAT, TOAD
-from ..popup import Card, View
-from .throat import PUFFED, RESTING, draw_throat
+from ..popup import Card, Piece, View
+from .throat import ACROSS, draw_throat
 
-_WIDTH, _PADDING, _TEXT_LEFT, _FONT, _LINE, _RADIUS = 680, 18, 110, 19, 27, 26  # at 100% scaling
+_WIDTH, _PADDING, _TEXT_LEFT, _FONT, _LINE, _RADIUS = 656, 18, 82, 19, 27, 26  # at 100% scaling
 _BULGE, _INSET = 8, 4  # how far the throat stands out, to the left and above and below
 _BORDER, _BETWEEN = 2, 4
+_SEE_THROUGH = "cc"  # 80% solid
 
 
 def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float) -> Image.Image:
     """Every phrase on its own panel, the newest at the top and the battery on the oldest."""
     font = ImageFont.truetype(font_path, round(_FONT * scale))
     newest = len(view.cards) - 1
-    panels = [_draw_card(card, None if index else battery, index == newest, index == newest and view.listening,
-                         font, scale)
+    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale)
               for index, card in reversed(list(enumerate(view.cards)))]
     gap = round(_BETWEEN * scale)
     image = Image.new("RGBA", (panels[0].width, sum(panel.height + gap for panel in panels) - gap))
@@ -27,47 +27,54 @@ def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float
     return image
 
 
-def _draw_card(card: Card, battery: Battery | None, newest: bool, heard: bool, font: ImageFont.FreeTypeFont,
+def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: bool, font: ImageFont.FreeTypeFont,
                scale: float) -> Image.Image:
     def px(size: float) -> int:
         return round(size * scale)
 
-    fill, edge = (POND, TOAD) if newest else (TOAD, POND)
+    fill, edge = (TOAD, POND) if listening and not newest else (POND, TOAD)
     lines = _wrap(card, font, px(_WIDTH - _TEXT_LEFT - _PADDING))
     text_height = len(lines) * _LINE
-    across = PUFFED if heard else RESTING
-    height = max(across, text_height + 2 * _PADDING)
+    height = max(ACROSS, text_height + 2 * _PADDING)
     image = Image.new("RGBA", (px(_WIDTH), px(height)))
-    throat_left = (PUFFED - across) // 2
-    _draw_panel(image, (px(throat_left + _BULGE), px(_INSET)), px(_RADIUS), px(_BORDER), fill, edge)
-    throat = draw_throat(heard, battery, edge, scale)
-    image.alpha_composite(throat, (px(throat_left), (image.height - throat.height) // 2))
+    _draw_panel(image, (px(_BULGE), px(_INSET)), px(_RADIUS), px(_BORDER),
+                fill if listening else fill + _SEE_THROUGH, edge)
+    ring = STRIPE if listening and newest else edge  # yellow while it listens
+    image.alpha_composite(draw_throat(battery, ring, image.height, scale))
     draw = ImageDraw.Draw(image)
     top = (height - text_height) / 2
     for number, line in enumerate(lines):
         x, middle = float(px(_TEXT_LEFT)), px(top + (number + 0.5) * _LINE)
-        for text, corrected in line:
+        for text, corrected, shown in line:
             end = x + font.getlength(text)
-            if corrected:
-                draw.rectangle((x, middle - px(_LINE / 2 - 1), end, middle + px(_LINE / 2 - 2)), fill=STRIPE)
+            if corrected and shown:
+                draw.rectangle((x, middle - px(_LINE / 2 - 1), end, middle + px(_LINE / 2 - 2)),
+                               fill=_mix(STRIPE, fill, shown))
             colour = POND if corrected else THROAT if card else QUIET
-            draw.text((x, middle), text, font=font, fill=colour, anchor="lm")
+            if shown:
+                draw.text((x, middle), text, font=font, fill=_mix(colour, fill, shown), anchor="lm")
             x = end
     return image
 
 
-def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[tuple[str, bool]]]:
+def _mix(colour: str, behind: str, amount: float) -> tuple[int, ...]:
+    """This much of the first colour over the second."""
+    return tuple(round(a * amount + b * (1 - amount))
+                 for a, b in zip(ImageColor.getrgb(colour), ImageColor.getrgb(behind)))
+
+
+def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[Piece]]:
     """Break the text into lines at spaces. Each line is a list of pieces."""
-    lines: list[list[tuple[str, bool]]] = [[]]
+    lines: list[list[Piece]] = [[]]
     used = 0.0
-    for text, corrected in card or (("Listening…", False),):
+    for text, corrected, shown in card or (Piece("Listening…"),):
         for piece in text.replace(" ", "\0 \0").split("\0"):
             size = font.getlength(piece)
             if used + size > width and lines[-1]:
                 lines.append([])
                 used = 0.0
             if piece and (piece != " " or lines[-1]):
-                lines[-1].append((piece, corrected))
+                lines[-1].append(Piece(piece, corrected, shown))
                 used += size
     return lines
 

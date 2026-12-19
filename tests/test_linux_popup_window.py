@@ -1,0 +1,101 @@
+"""The real pop-up window on a hidden screen. Needs Xvfb, and GTK for the system Python."""
+import ctypes
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+_PYTHON = "/usr/bin/python3"
+_WINDOW = Path(__file__).parents[1] / "natterpad/linux/popup_window.py"
+_HEIGHT = 600
+_WORDS = ("so here are some words that keep coming until they need several lines " * 3).split()
+
+if sys.platform != "linux" or not shutil.which("Xvfb"):
+    raise unittest.SkipTest("needs Linux and Xvfb")
+if subprocess.run([_PYTHON, "-Ic", "import gi; gi.require_version('Gtk', '3.0')"],
+                  stderr=subprocess.DEVNULL).returncode:
+    raise unittest.SkipTest("needs GTK for the system Python")
+
+
+class Screen:
+    """Finds the pop-up among the windows of an X display."""
+
+    def __init__(self, display):
+        self._x11 = ctypes.CDLL("libX11.so.6")
+        self._x11.XOpenDisplay.restype = ctypes.c_void_p
+        self._x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        self._display = ctypes.c_void_p(self._x11.XOpenDisplay(display.encode()))
+        self._root = ctypes.c_ulong(self._x11.XDefaultRootWindow(self._display))
+
+    def popup(self):
+        """(x, y, width, height), or None if it is not there yet."""
+        root, parent, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
+        windows = ctypes.POINTER(ctypes.c_ulong)()
+        self._x11.XQueryTree(self._display, self._root, ctypes.byref(root), ctypes.byref(parent),
+                             ctypes.byref(windows), ctypes.byref(count))
+        for index in range(count.value):
+            attributes = (ctypes.c_int * 64)()  # XWindowAttributes starts with these four numbers
+            if self._x11.XGetWindowAttributes(self._display, ctypes.c_ulong(windows[index]), attributes) \
+                    and attributes[2] > 300:
+                return tuple(attributes[:4])
+        return None
+
+    def close(self):
+        self._x11.XCloseDisplay(self._display)
+
+
+class PopupWindowTest(unittest.TestCase):
+    def setUp(self):
+        answer, number = os.pipe()
+        server = subprocess.Popen(["Xvfb", "-displayfd", str(number), "-screen", "0", f"1000x{_HEIGHT}x24"],
+                                  pass_fds=[number], stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.terminate)
+        os.close(number)
+        with os.fdopen(answer) as file:
+            display = f":{file.readline().strip()}"
+        self.window = subprocess.Popen([_PYTHON, "-I", str(_WINDOW)], text=True, bufsize=1, stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       env={"PATH": "/usr/bin:/bin", "DISPLAY": display, "GDK_BACKEND": "x11",
+                                            "NO_AT_BRIDGE": "1"})
+        self.addCleanup(self.window.communicate)  # which closes its input, so it ends
+        self.assertEqual(self.window.stdout.readline(), "ready\n")
+        self.screen = Screen(display)
+        self.addCleanup(self.screen.close)
+
+    def show(self, *phrases):
+        cards = [[[phrase, False, 1.0]] if phrase else [] for phrase in phrases]
+        request = {"cards": cards, "listening": True, "seconds": 0, "battery": [60, False]}
+        self.window.stdin.write(json.dumps(request) + "\n")
+        time.sleep(0.06)
+
+    def test_it_grows_upwards_while_a_phrase_is_spoken(self):
+        places = []
+        for count in range(len(_WORDS) + 1):
+            self.show(" ".join(_WORDS[:count]))
+            places.append(self.screen.popup())
+        time.sleep(0.3)
+        places = [place for place in (*places, self.screen.popup()) if place]
+        self.assertEqual(len({(x, width) for x, _, width, _ in places}), 1)
+        self.assertEqual(len({y + height for _, y, _, height in places[1:]}), 1, "its lower edge never moves")
+        self.assertGreater(places[-1][3], places[1][3], "several lines need more room")
+        self.assertLess(places[-1][3], 200)
+
+    def test_it_shrinks_again(self):
+        self.show("one")
+        time.sleep(0.3)
+        alone = self.screen.popup()
+        self.show("one", "two", " ".join(_WORDS))
+        time.sleep(0.3)
+        self.assertGreater(self.screen.popup()[3], 2 * alone[3])
+        self.show("one")
+        time.sleep(0.3)
+        self.assertEqual(self.screen.popup(), alone)
+
+
+if __name__ == "__main__":
+    unittest.main()

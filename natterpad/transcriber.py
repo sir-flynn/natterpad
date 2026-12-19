@@ -15,6 +15,9 @@ from .prosody import laugh_span
 # it was turning ordinary sentences into questions.
 _COMMA_PAUSE = 0.32
 _SENTENCE_PAUSE = 0.5
+# Sensitive enough for whispers. Below a threshold of 0.2, it also lets hums and breaths through, which
+# Whisper turns into "Thank you." Once speech has begun, only near certainty that it has ended stops it.
+_SPEECH_FILTER = {"threshold": 0.2, "neg_threshold": 0.01, "speech_pad_ms": 400, "min_speech_duration_ms": 80}
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
 _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
@@ -148,7 +151,7 @@ class Transcriber:
         segments, _ = self._model.transcribe(
             audio[offset:], language=WHISPER_LANGUAGE, vad_filter=True, beam_size=1,
             word_timestamps=True, without_timestamps=False, condition_on_previous_text=False,
-            temperature=0.0,
+            temperature=0.0, vad_parameters=_SPEECH_FILTER,
         )
         for segment in segments:
             for word in segment.words or []:
@@ -164,7 +167,7 @@ class Transcriber:
             word_timestamps=True, without_timestamps=False, condition_on_previous_text=True,
             temperature=0.0, hallucination_silence_threshold=2.0,
             initial_prompt="Hahaha.",
-            vad_parameters={"threshold": 0.3, "speech_pad_ms": 400, "min_speech_duration_ms": 80},
+            vad_parameters=_SPEECH_FILTER,
         )
         words: list[tuple[float, float, str]] = []
         for segment in segments:

@@ -187,7 +187,7 @@ def allow_microphone() -> None:
     """Click Allow in macOS's own question, which can take a while to appear."""
     click = ('tell application "System Events" to tell process "UserNotificationCenter" '
              'to click button "Allow" of window 1')
-    check(wait_until(lambda: "error" not in run("osascript", "-e", click)), "the microphone is allowed")
+    check(wait_until(lambda: run("osascript", "-e", click).startswith("button")), "the microphone is allowed")
 
 
 def grant_permissions() -> None:

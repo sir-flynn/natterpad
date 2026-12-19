@@ -1,6 +1,6 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
-Each line of input is a JSON object: {"cards": [[[text, corrected], ...], ...], "seconds": 1.5,
+Each line of input is a JSON object: {"cards": [[[text, corrected, shown], ...], ...], "seconds": 1.5,
 "listening": true, "battery": [percent, charging]} shows the window, and {} hides it.
 The words are only ever in memory.
 
@@ -23,13 +23,12 @@ from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX
 _CSS = b"""
 window { background: transparent; }
 .panel { background: #222a12; border: 2px solid #5b6f24; border-radius: 26px; margin: 4px 0 4px 8px; }
-.resting .panel { margin-left: 22px; }
-.resting .words { padding-left: 86px; }
+.see-through .panel { background: rgba(34, 42, 18, 0.8); }
 .waiting .panel { background: #5b6f24; border-color: #222a12; }
-.words { color: #f7efd0; font-size: 14pt; padding: 14px 22px 14px 100px; }
+.words { color: #f7efd0; font-size: 14pt; padding: 14px 22px 14px 72px; }
 .throat { background: #f7efd0; color: #222a12; border: 5px solid #5b6f24; border-radius: 32px; }
 .waiting .throat { border-color: #222a12; }
-.throat.puffed { border-radius: 46px; }
+.hearing .throat { border-color: #f2dc3c; }
 .battery { border: 1px solid #222a12; border-radius: 4px; padding: 2px; }
 .battery.low { border-color: #c62828; }
 .tip { background: #222a12; border-radius: 0 1px 1px 0; }
@@ -37,21 +36,25 @@ window { background: transparent; }
 .level.low { background: #c62828; }
 .level.charging { background: #2c7a34; }
 """
-_CORRECTED = '<span background="#f2dc3c" foreground="#222a12">{}</span>'
+_PLAIN = '<span alpha="{alpha}">{text}</span>'
+_CORRECTED = '<span background="#f2dc3c" foreground="#222a12" alpha="{alpha}" background_alpha="{alpha}">{text}</span>'
+_OPAQUE = 65535
 _LISTENING = '<span foreground="#b4bd85">Listening…</span>'
 _LOW_PERCENT = 10
 _BATTERY_WIDTH, _LEAST_FILL = 19, 4
-_WIDTH, _BETWEEN, _MARGIN = 680, 4, 56
-_PUFFED, _RESTING = 92, 64  # across the throat
-_MICROPHONE, _SMALL_MICROPHONE = 32, 20
+_WIDTH, _BETWEEN, _MARGIN = 656, 4, 56
+_THROAT, _MICROPHONE = 64, 20
 _EXTENSION = "io.github.sir_flynn.Natterpad"
 _ANSWER_MS = 200
 _INPUT_SHAPE = 2
 
 
 def markup(runs: list) -> str:
-    pieces = ((GLib.markup_escape_text(text), corrected) for text, corrected in runs)
-    return "".join(_CORRECTED.format(text) if corrected else text for text, corrected in pieces) or _LISTENING
+    """Each run is its text, whether it was corrected, and how much of it shows, from 0 to 1."""
+    return "".join(
+        (_CORRECTED if corrected else _PLAIN).format(text=GLib.markup_escape_text(text),
+                                                     alpha=max(1, round(shown * _OPAQUE)))  # 0 would mean opaque
+        for text, corrected, shown in runs) or _LISTENING
 
 
 def let_clicks_through(xid: int) -> None:
@@ -71,10 +74,11 @@ def add_class(widget: Gtk.Widget, name: str, wanted: bool = True) -> None:
 
 
 class Card(Gtk.Overlay):
-    """One phrase, beside the toad's throat."""
+    """One phrase, beside the toad's throat, which has a yellow edge while it listens."""
 
     def __init__(self) -> None:
         super().__init__()
+        self.set_size_request(_WIDTH, _THROAT)  # without a width, the window grows with every change
         panel = Gtk.Box()
         self._words = Gtk.Label(xalign=0, wrap=True, hexpand=True)
         panel.add(self._words)
@@ -85,34 +89,28 @@ class Card(Gtk.Overlay):
         add_class(self._words, "words")
         self.show_all()
 
-    def show_phrase(self, runs: list, battery: list | None, newest: bool, heard: bool) -> None:
+    def show_phrase(self, runs: list, battery: list | None, newest: bool, listening: bool) -> None:
         self._words.set_markup(markup(runs))
-        self.set_size_request(_WIDTH, _PUFFED if heard else _RESTING)
-        add_class(self, "waiting", not newest)
-        add_class(self, "resting", not heard)
-        self._throat.show_state(battery, heard)
+        add_class(self, "see-through", not listening)
+        add_class(self, "waiting", listening and not newest)
+        add_class(self, "hearing", listening and newest)
+        self._throat.battery.set_level(battery)
 
 
 class Throat(Gtk.Box):
-    """Holds the microphone and the battery, and is puffed up while a phrase is heard."""
+    """Holds the microphone and the battery. Round beside one line, and stretched beside more."""
 
     def __init__(self) -> None:
-        super().__init__(halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
-        self._microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
-        self._battery = BatteryIcon()
+        super().__init__(halign=Gtk.Align.START)
+        self.set_size_request(_THROAT, _THROAT)
+        microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
+        microphone.set_pixel_size(_MICROPHONE)
+        self.battery = BatteryIcon()
         contents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
-        contents.add(self._microphone)
-        contents.add(self._battery)
+        contents.add(microphone)
+        contents.add(self.battery)
         self.add(contents)
         add_class(self, "throat")
-
-    def show_state(self, battery: list | None, heard: bool) -> None:
-        size = _PUFFED if heard else _RESTING
-        self.set_size_request(size, size)
-        self.set_margin_start((_PUFFED - size) // 2)
-        self._microphone.set_pixel_size(_MICROPHONE if heard else _SMALL_MICROPHONE)
-        add_class(self, "puffed", heard)
-        self._battery.set_level(battery)
 
 
 class BatteryIcon(Gtk.Box):
@@ -164,7 +162,7 @@ class Stack:
             card.hide()
         for index, (card, runs) in enumerate(zip(self._cards, phrases)):
             newest = index == len(phrases) - 1
-            card.show_phrase(runs, None if index else battery, newest, newest and listening)
+            card.show_phrase(runs, None if index else battery, newest, listening)
             card.show()
         height = self._box.get_preferred_height_for_width(_WIDTH).natural_height
         self._window.resize(_WIDTH, height)

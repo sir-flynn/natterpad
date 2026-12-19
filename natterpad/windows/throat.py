@@ -3,22 +3,26 @@ from PIL import Image, ImageDraw
 
 from ..battery import Battery
 from ..battery_monitor import WARN_AT
-from ..desktop.artwork import MICROPHONE, Ellipse
+from ..desktop.artwork import MICROPHONE
 from ..desktop.icon import draw_shapes
 from ..palette import ALARM, CHARGING, POND, THROAT
 
-PUFFED, RESTING = 92, 64  # across, at 100% scaling
+ACROSS = 64  # at 100% scaling
 _EDGE = 5
+_MICROPHONE = 21
 _BATTERY = (28, 14)
 _GAP = 3
 
 
-def draw_throat(heard: bool, battery: Battery | None, edge: str, scale: float) -> Image.Image:
-    """Puffed up while a phrase is heard."""
-    across = PUFFED if heard else RESTING
-    inner = 32 - _EDGE * 64 / across
-    image = draw_shapes((Ellipse(32, 32, 32, 32, edge), Ellipse(32, 32, inner, inner, THROAT)), round(across * scale))
-    parts = [draw_shapes(MICROPHONE, round((32 if heard else 21) * scale))]
+def draw_throat(battery: Battery | None, edge: str, height: int, scale: float) -> Image.Image:
+    """Round if it is as high as it is wide, and stretched if it is higher. The height is in pixels."""
+    smooth = 4
+    width = round(ACROSS * scale)
+    image = Image.new("RGBA", (width * smooth, height * smooth))
+    ImageDraw.Draw(image).rounded_rectangle((0, 0, image.width - 1, image.height - 1), image.width / 2, fill=THROAT,
+                                            outline=edge, width=round(_EDGE * scale * smooth))
+    image = image.resize((width, height), Image.Resampling.LANCZOS)
+    parts = [draw_shapes(MICROPHONE, round(_MICROPHONE * scale))]
     if battery:
         parts.append(_draw_battery(battery, scale))
     gap = round(_GAP * scale)
