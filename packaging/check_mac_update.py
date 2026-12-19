@@ -12,8 +12,9 @@ from pathlib import Path
 
 import check_mac_app as mac
 from check_mac_app import (
-    APP, COMMAND, DATA, LOG, check, choose, logged, permission, pump, run, running, screenshot, wait_until,
+    APP, COMMAND, DATA, LOG, check, choose, logged, permission, run, running, screenshot, wait_until,
 )
+from tests.mac_desktop import pump
 
 STATS = '{"days": {"2026-12-19": {"phrases": 1, "typed": 1234}}, "hours": [1234' + ", 0" * 23 + "]}"
 

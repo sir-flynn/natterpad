@@ -44,6 +44,10 @@ case "$2" in
     [ -e {app}/broken ] || {{ {python} {home}/service.py {app} > /dev/null 2>&1 & echo $! > {home}/pid; }} ;;
 esac
 """
+_UV = """echo uv "$@" >> {home}/calls
+[ ! -e {app}/unsyncable ] || exit 1
+[ ! -e {app}/slow ] || exec sleep 60
+"""
 
 
 def git(folder, *arguments):
@@ -65,7 +69,7 @@ class LinuxUpdateTest(UpdateCase):
         self.script(self.app / ".venv/bin/python", f'exec {sys.executable} "$@"')
         places = {"home": self.home, "app": self.app, "python": sys.executable}
         self.script(self.home / "stubs/systemctl", _SYSTEMCTL.format(**places))
-        self.script(self.home / "stubs/uv", f'echo uv "$@" >> {self.home}/calls; [ ! -e {self.app}/unsyncable ]')
+        self.script(self.home / "stubs/uv", _UV.format(**places))
         self.script(self.home / "stubs/sudo", f'echo sudo "$@" >> {self.home}/calls')
         (self.home / "service.py").write_text(_SERVICE)
         (self.home / "state").write_text("active\n")
@@ -239,6 +243,17 @@ class LinuxUpdateTest(UpdateCase):
         self.refuse("The update was undone")
         self.assertEqual(self.calls()[:2], ["uv sync --locked", "uv sync --locked"])
         self.assertEqual(self.running(), VERSION)
+
+    def test_closing_the_terminal_undoes_it(self):
+        self.release(slow="")
+        command = subprocess.Popen([self.app / "run.sh", "update"], env=self.environment, text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        while "uv" not in (self.home / "calls").read_text() and command.poll() is None:
+            time.sleep(0.05)
+        command.send_signal(signal.SIGHUP)
+        output, _ = command.communicate(timeout=30)
+        self.assertIn("it was interrupted", output)
+        self.assertEqual(self.head(), self.old)
 
     def test_install_steps_run_again_when_they_change(self):
         self.start_service()
