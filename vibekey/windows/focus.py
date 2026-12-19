@@ -1,4 +1,4 @@
-"""The focused window."""
+"""The focused window, and the one under the mouse pointer."""
 import ctypes
 from ctypes import wintypes
 
@@ -12,9 +12,15 @@ _TERMINAL_CLASSES = {
 }
 
 
-def focused_window() -> str:
-    """An identity that stays the same when the title changes. Empty while nothing is focused."""
-    return _identity(user32.GetForegroundWindow())
+class WindowsFocus:
+    """What Windows reports about the focused window."""
+
+    def window(self) -> str:
+        """An identity which stays the same when the window's title changes."""
+        return _identity(user32.GetForegroundWindow())
+
+    def last_activity(self) -> None:
+        """Not needed: the keyboard hook and PhraseWatch report every key and click themselves."""
 
 
 def window_under_pointer() -> str:
@@ -23,11 +29,11 @@ def window_under_pointer() -> str:
     return _identity(user32.GetAncestor(user32.WindowFromPoint(point), GA_ROOT))
 
 
-def _identity(handle: int | None) -> str:
-    return str(handle or "")
-
-
 def is_terminal(window: str) -> bool:
     name = ctypes.create_unicode_buffer(256)
     user32.GetClassNameW(int(window or 0), name, len(name))
     return name.value in _TERMINAL_CLASSES
+
+
+def _identity(handle: int | None) -> str:
+    return str(handle or "")

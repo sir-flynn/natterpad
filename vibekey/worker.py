@@ -20,8 +20,8 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
-    if text and not session.type_owned(rec, text):
-        return committed_until
+    if text:
+        session.add_words(rec, text)
     return committed_until_next
 
 

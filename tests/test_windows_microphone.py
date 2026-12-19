@@ -18,7 +18,7 @@ class MicrophoneTest(unittest.TestCase):
     def play_tone(self):
         api = next(index for index, api in enumerate(sd.query_hostapis()) if api["name"] == "Windows WASAPI")
         device = next(item for item in sd.query_devices()
-                      if item["hostapi"] == api and item["name"].startswith("CABLE Input"))
+                      if item["hostapi"] == api and item["name"].startswith("Speakers"))
         rate = int(device["default_samplerate"])
         tone = 0.5 * np.sin(2 * np.pi * 440 * np.arange(rate * 4) / rate)
         sd.play(np.column_stack([tone, tone]).astype(np.float32), rate, device=device["index"])

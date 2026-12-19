@@ -51,12 +51,13 @@ jobs:
       - run: uv sync
       # Installs the VB-CABLE virtual sound card. This job builds nothing.
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
-      - name: TEMP diagnose
+      - name: Let desktop apps use the microphone
         run: |
-          Get-PnpDevice -Class AudioEndpoint,MEDIA | Format-Table Status,FriendlyName,InstanceId -AutoSize
-          Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone' -Recurse -ErrorAction SilentlyContinue
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone' -ErrorAction SilentlyContinue | Format-List
-          uv run python tmp_diag.py
+          $consent = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+          foreach ($key in $consent, "$consent\NonPackaged") {
+            New-Item $key -Force | Out-Null
+            Set-ItemProperty $key Value Allow
+          }
       - run: uv run python -m unittest tests/test_windows_microphone.py -v
         env:
           VIBEKEY_TEST_CABLE: "1"

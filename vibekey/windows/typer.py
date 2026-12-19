@@ -4,9 +4,9 @@ import logging
 import threading
 
 from ..cleanup import drop_last_word
+from .focus import WindowsFocus, is_terminal
 from .text import typeable
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
-from .window import focused_window, is_terminal
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ class Typer:
         self._lock = threading.Lock()
         self._typed = ""
         self._window = ""
+        self._focus = WindowsFocus()
 
     def type(self, text: str) -> None:
         text = typeable(text)
@@ -56,7 +57,7 @@ class Typer:
             self._typed = ""
 
     def _follow_window(self) -> None:
-        window = focused_window()
+        window = self._focus.window()
         if window != self._window:
             self._window = window
             self._typed = ""

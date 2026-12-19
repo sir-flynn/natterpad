@@ -12,7 +12,7 @@ from ..config import RESCAN_SECONDS, STALE_SECONDS
 from ..dictation import Dictation
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
-from .focus import focused_window
+from .focus import DesktopFocus
 from .keypad import Keypad, find_keyboard
 from .model import load_model
 from .recorder import start_recording
@@ -31,7 +31,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     jobs: queue.Queue = queue.Queue()
     model = load_model()
-    session = Dictation(jobs, Typer(), start_recording, focused_window,
+    session = Dictation(jobs, Typer(), DesktopFocus(), start_recording,
                         STALE_SECONDS[model.model.device])
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, Transcriber(model), session, partial(os._exit, 1)))

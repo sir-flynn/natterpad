@@ -1,8 +1,25 @@
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
+  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Linux Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+</picture>
+</p>
+
 # VibeKey Linux Dictation
 
 **Offline push-to-talk voice typing for Linux, using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
 Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation on Linux. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+</picture>
+</p>
+
+*An illustration, not a screen recording. Timing is simplified.*
 
 ## Features
 
@@ -27,6 +44,13 @@ Dictation is in English only.
 ## Set up the Ulanzi Vibe Key
 
 Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. Program each control as a single key with no modifiers, then sync it to the keypad.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/keypad-dark.svg">
+  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter. Cancel: deletes the previous word.">
+</picture>
+</p>
 
 | Control | Program as | What it does |
 | --- | --- | --- |
@@ -118,7 +142,10 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
-- Stay in the same window until the phrase has settled. The final correction is skipped if you press another key on the keypad or it can see that the window has changed. It can't see your other keyboards or mouse, so moving the cursor with those could make it edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase in another window drops the rest of the old one.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. For the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- It can't tell if you press Enter, move the cursor or change browser tabs while you are still talking, so a later correction could then edit the wrong text.
+- Window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).

@@ -9,6 +9,7 @@ from ..dictation import Dictation
 from ..recording import Recording
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
+from .focus import WindowsFocus
 from .key_filter import Action, KeyFilter
 from .keyboard_hook import KeyboardHook
 from .microphone import Microphone
@@ -16,7 +17,6 @@ from .model import load_model
 from .phrase_watch import PhraseWatch
 from .tray import Colour, Tray
 from .typer import Typer
-from .window import focused_window
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class Engine:
     def __init__(self, tray: Tray, on_fatal: Callable[[], None]) -> None:
         self._tray = tray
         self._on_fatal = on_fatal
-        self._actions: queue.Queue[tuple[Action, str]] = queue.Queue()
+        self._actions: queue.Queue[Action] = queue.Queue()
         self._microphone = Microphone()
         self._downloading = False
         self._typer = Typer()
@@ -39,9 +39,9 @@ class Engine:
             self._tray.show(Colour.PROBLEM, "Could not start. See the log, then restart.", notify=True)
             return
         while True:
-            action, window = self._actions.get()
+            action = self._actions.get()
             try:
-                self._act(action, window)
+                self._act(action)
             except Exception:
                 log.exception("key action failed")
 
@@ -49,21 +49,17 @@ class Engine:
         self._tray.show(Colour.BUSY, "Loading the speech model")
         model = load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
-        self._session = Dictation(jobs, self._typer, self._record, focused_window,
+        self._session = Dictation(jobs, self._typer, WindowsFocus(), self._record,
                                   STALE_SECONDS[model.model.device])
         self._watch = PhraseWatch(lambda: self._session.busy, self._disturb, self._stop_if_silent)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
-        KeyboardHook(KeyFilter(self._note_key)).start()
+        KeyboardHook(KeyFilter(self._actions.put)).start()
         self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
         log.info("dictation ready")
         self._tray.show(Colour.READY, self._ready_text, notify=True)
 
-    def _note_key(self, action: Action) -> None:
-        """Runs inside the keyboard hook, so it must be quick."""
-        self._actions.put((action, focused_window()))
-
-    def _act(self, action: Action, window: str) -> None:
+    def _act(self, action: Action) -> None:
         match action:
             case Action.PRESS:
                 self._session.press()
@@ -73,7 +69,7 @@ class Engine:
             case Action.CANCEL:
                 self._session.cancel()
             case Action.OTHER:
-                self._disturb(window)
+                self._disturb()
 
     def _record(self) -> Recording | None:
         recording = self._microphone.start_recording()
@@ -87,8 +83,8 @@ class Engine:
         self._session.release()
         self._tray.finish_listening(self._ready_text)
 
-    def _disturb(self, window: str) -> None:
-        self._session.disturb(window)
+    def _disturb(self) -> None:
+        self._session.disturb()
         self._typer.forget()
 
     def _stop_if_silent(self) -> None:

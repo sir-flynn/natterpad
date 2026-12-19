@@ -1,32 +1,46 @@
 """Run with: uv run python -m unittest discover tests"""
 import queue
+import threading
 import time
 import unittest
 from types import SimpleNamespace
 
-from vibekey.cleanup import append_words, spell_names
+from vibekey.cleanup import append_words, drop_last_word, spell_names
 from vibekey.dictation import Dictation
 from vibekey.transcriber import phrase_from_words, select_new_words
 
 
-class FakeTyper:
+class FakeDesktop:
+    """Stands in for the typer and the focus lookup. Each window keeps its own text."""
+
     def __init__(self):
-        self.window = ""
+        self.focused = "first"
+        self.windows = {"first": "", "second": ""}
         self.deleted = 0
+        self.activity = None
+        self.switch_after = None  # characters typed before the user changes window
 
     def typeable(self, text):
         return text
 
     def type(self, text):
-        self.window += text
+        for char in text:
+            self.windows[self.focused] += char
+        if self.switch_after is not None and len(self.windows["first"]) >= self.switch_after:
+            self.focused, self.switch_after = "second", None
 
     def backspace(self, count):
         self.deleted += count
-        self.window = self.window[:len(self.window) - count]
+        self.windows[self.focused] = self.windows[self.focused][:-count]
 
     def delete_word(self):
-        self.window = self.window.rstrip().rpartition(" ")[0]
-        self.window += " " if self.window else ""
+        self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
+
+    def window(self):
+        return self.focused
+
+    def last_activity(self):
+        return self.activity
 
 
 def timed(text, gap=0.05):
@@ -43,85 +57,162 @@ def timed(text, gap=0.05):
 
 class EditTest(unittest.TestCase):
     def setUp(self):
-        self.typer = FakeTyper()
-        self.focused = "first"
-        self.session = Dictation(queue.Queue(), self.typer, start_recording=lambda: None,
-                                 focused_window=lambda: self.focused, stale_seconds=10.0)
+        self.desktop = FakeDesktop()
+        self.session = Dictation(queue.Queue(), self.desktop, self.desktop, lambda: None, 10.0)
         self.rec = self.utterance()
 
-    def utterance(self):
-        rec = SimpleNamespace(screen="", cuts=[], window=None, disturbed=False, released_at=0.0)
+    def utterance(self, window="first"):
+        rec = SimpleNamespace(text="", screen="", cuts=[], window=window, disturbed=False,
+                              away_at=0.0, typed_at=0.0, released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
 
+    def say(self, text, rec=None):
+        self.session.add_words(rec or self.rec, text)
+
+    def settle(self, reviewed, rec=None):
+        rec = rec or self.rec
+        done = self.session.settle(rec, reviewed)
+        self.session.finish_job(rec)
+        return done
+
+    def come_back_soon(self):
+        timer = threading.Timer(0.2, setattr, (self.desktop, "focused", "first"))
+        timer.start()
+        self.addCleanup(timer.join)
+
+    def check(self, first, second="", deleted=None):
+        self.assertEqual(self.desktop.windows, {"first": first, "second": second})
+        if deleted is not None:
+            self.assertEqual(self.desktop.deleted, deleted)
+
     def test_only_the_changed_tail_is_retyped(self):
-        self.session.type_owned(self.rec, "I went home then slept")
-        self.session.settle(self.rec, "I went home then, slept.")
-        self.assertEqual(self.typer.window, "I went home then, slept. ")
-        self.assertEqual(self.typer.deleted, len(" slept"))
+        self.say("I went home then slept")
+        self.settle("I went home then, slept.")
+        self.check("I went home then, slept. ", deleted=len(" slept"))
 
     def test_unchanged_or_empty_review_deletes_nothing(self):
         for reviewed in ("Hello there.", ""):
             rec = self.utterance()
-            self.session.type_owned(rec, "Hello there.")
-            self.session.settle(rec, reviewed)
-            self.session.finish_job(rec)
-        self.assertEqual(self.typer.window, "Hello there. Hello there. ")
-        self.assertEqual(self.typer.deleted, 0)
+            self.say("Hello there.", rec)
+            self.settle(reviewed, rec)
+        self.check("Hello there. Hello there. ", deleted=0)
 
     def test_cancelled_word_stays_deleted(self):
-        self.session.type_owned(self.rec, "Send it now")
+        self.say("Send it now")
         self.session.cancel()
-        self.session.settle(self.rec, "Send it, now.")
-        self.assertEqual(self.typer.window, "Send it, ")
+        self.settle("Send it, now.")
+        self.check("Send it, ")
 
     def test_cancelled_word_is_found_mid_phrase(self):
-        self.session.type_owned(self.rec, "Send it to old John")
+        self.say("Send it to old John")
         self.session.cancel()
         self.session.cancel()
-        self.session.type_owned(self.rec, "Jane today")
-        self.session.settle(self.rec, "Send it to old John, Jane today.")
-        self.assertEqual(self.typer.window, "Send it to Jane today. ")
+        self.say("Jane today")
+        self.settle("Send it to old John, Jane today.")
+        self.check("Send it to Jane today. ")
 
     def test_revert_leaves_earlier_text(self):
-        self.session.type_owned(self.rec, "One")
-        self.session.settle(self.rec, "One.")
-        self.session.finish_job(self.rec)
+        self.say("One")
+        self.settle("One.")
         rec = self.utterance()
-        self.session.type_owned(rec, "oops")
+        self.say("oops", rec)
         self.session.revert(rec)
-        self.assertEqual(self.typer.window, "One. ")
+        self.check("One. ")
 
-    def test_other_key_stops_the_review_edit(self):
-        self.session.type_owned(self.rec, "Run the tests")
+    def test_keypad_key_stops_the_review_edit(self):
+        self.say("Run the tests")
         self.session.disturb()
-        self.session.settle(self.rec, "Run the test.")
-        self.session.type_owned(self.rec, "now")
-        self.assertEqual(self.typer.window, "Run the tests now")
-        self.assertEqual(self.typer.deleted, 0)
+        self.settle("Run the test.")
+        self.check("Run the tests", deleted=0)
 
-    def test_changed_window_stops_the_review_edit(self):
-        self.rec.window = "first"
-        self.session.type_owned(self.rec, "Run the tests")
-        self.focused = "second"
-        self.session.settle(self.rec, "Run the test.")
-        self.session.revert(self.rec)
-        self.assertEqual(self.typer.deleted, 0)
+    def test_keyboard_or_mouse_stops_the_review_edit(self):
+        self.say("Run the tests")
+        self.desktop.activity = time.monotonic() + 1
+        self.settle("Run the test.")
+        self.check("Run the tests ", deleted=0)
+
+    def test_own_typing_is_not_mistaken_for_the_user(self):
+        self.say("Run the tests")
+        self.desktop.activity = self.rec.typed_at + 0.05
+        self.settle("Run the test.")
+        self.check("Run the test. ")
+
+    def test_phrase_waits_for_its_window(self):
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        self.say("now please")
+        self.session.disturb()
+        self.session.cancel()
+        self.check("Run the tests")
+        self.come_back_soon()
+        self.assertTrue(self.settle("Run the test now, please."))
+        self.check("Run the test now, please. ")
+
+    def test_window_change_while_typing(self):
+        self.desktop.switch_after = 10
+        self.say("the whole backlog typed after a pause")
+        self.assertEqual(self.desktop.windows["second"], "")
+        self.come_back_soon()
+        self.settle("The whole backlog, typed after a pause.")
+        self.check("The whole backlog, typed after a pause. ")
+
+    def test_held_words_survive_a_keypad_key(self):
+        self.say("First half")
+        self.session.disturb()
+        self.desktop.focused = "second"
+        self.say("second half")
+        self.come_back_soon()
+        self.settle("First half, second half.")
+        self.check("First half second half", deleted=0)
+
+    def test_failed_lookup_does_not_count_as_back(self):
+        self.say("Run the tests")
+        self.desktop.focused = None
+        self.desktop.windows[None] = ""
+        self.come_back_soon()
+        self.settle("Run the test.")
+        self.assertEqual(self.desktop.windows[None], "")
+        self.check_only_first("Run the test. ")
+
+    def check_only_first(self, text):
+        self.assertEqual(self.desktop.windows["first"], text)
+
+    def test_new_phrase_elsewhere_drops_the_old_one(self):
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        new = self.utterance("second")
+        self.assertFalse(self.settle("Run the test."))
+        self.say("Hello", new)
+        self.session.cancel()
+        self.say("goodbye for now", new)
+        self.settle("Hello, goodbye for now.", new)
+        self.check("Run the tests", "goodbye for now. ")
+
+    def test_new_phrase_in_the_same_window_keeps_the_old_one(self):
+        self.say("First bit")
+        self.desktop.focused = "second"
+        self.say("more")
+        self.desktop.focused = "first"
+        new = self.utterance()
+        self.assertTrue(self.settle("First bit more."))
+        self.say("second", new)
+        self.check("First bit more. Second")
 
     def test_late_review_only_adds_the_space(self):
-        self.session.type_owned(self.rec, "Run the tests")
-        self.rec.released_at = time.monotonic() - 60
-        self.session.settle(self.rec, "Run the test.")
-        self.assertEqual(self.typer.window, "Run the tests ")
+        self.say("Run the tests")
+        self.rec.released_at -= 60
+        self.settle("Run the test.")
+        self.check("Run the tests ")
         late = self.utterance()
-        late.released_at = self.rec.released_at
-        self.session.settle(late, "Nothing was typed live.")
-        self.assertEqual(self.typer.window, "Run the tests ")
+        late.released_at -= 60
+        self.settle("Nothing was typed live.", late)
+        self.check("Run the tests ")
 
     def test_name_split_between_updates(self):
-        self.session.type_owned(self.rec, "Open What's")
-        self.session.type_owned(self.rec, "app now")
-        self.assertEqual(self.typer.window, "Open WhatsApp now")
+        self.say("Open What's")
+        self.say("app now")
+        self.check("Open WhatsApp now")
 
 
 class CleanupTest(unittest.TestCase):

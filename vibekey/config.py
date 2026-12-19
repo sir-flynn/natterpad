@@ -14,6 +14,12 @@ TAIL_SECONDS = 0.25
 STALE_SECONDS = {"cuda": 10.0, "cpu": 60.0}  # later than this, text is not typed
 MAX_FAILURES = 3
 
+# A phrase waits this long for its window to be focused again. The short delay
+# after that lets the keys used to switch windows be let go.
+RESUME_SECONDS = 60.0
+RESUME_DELAY = 0.5
+RESUME_POLL = 0.1
+
 # While the mic key is held, transcribe often and type words whose end is this
 # far behind the latest audio. The tail is typed on release.
 PARTIAL_INTERVAL = 0.3
