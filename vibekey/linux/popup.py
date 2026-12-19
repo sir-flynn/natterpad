@@ -1,4 +1,5 @@
 """Keeps the pop-up's window running in a helper process, and sends it what to show."""
+import contextlib
 import json
 import logging
 import os
@@ -17,6 +18,7 @@ _SYSTEM_PYTHON = "/usr/bin/python3"
 _WINDOW = Path(__file__).with_name("popup_window.py")
 _START_SECONDS = 5.0
 _RETRY_SECONDS = 60.0
+_STUCK_SECONDS = 3.0
 
 
 class HelperPopup:
@@ -37,6 +39,7 @@ class HelperPopup:
                 return True
             if self._failed_at is not None and time.monotonic() - self._failed_at < _RETRY_SECONDS:
                 return False
+            self._clear_up()
             try:
                 self._proc = self._launch()
                 self._failed_at = None
@@ -51,6 +54,14 @@ class HelperPopup:
 
     def hide(self) -> None:
         self._messages.put({})
+
+    def _clear_up(self) -> None:
+        """Let go of a helper that has ended."""
+        if self._proc:
+            self._proc.wait()
+            self._proc.stdout.close()
+            with contextlib.suppress(OSError):  # what it never read
+                self._proc.stdin.close()
 
     def _launch(self) -> subprocess.Popen:
         # The accessibility bridge is off so that this window is never mistaken for the one in use.
@@ -73,6 +84,9 @@ class HelperPopup:
             if not self.start():
                 continue
             try:
+                if not select.select([], [self._proc.stdin], [], _STUCK_SECONDS)[1]:
+                    self._proc.kill()  # its last words would stay on the screen
+                    raise TimeoutError
                 self._proc.stdin.write(json.dumps(message) + "\n")
             except (OSError, ValueError) as err:
                 log.warning("the pop-up stopped: %s", type(err).__name__)

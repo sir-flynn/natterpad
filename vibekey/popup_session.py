@@ -1,11 +1,13 @@
 """Dictation that shows its words in the pop-up, and types them once they are final."""
 import logging
 import queue
+import threading
 import time
 from collections.abc import Callable
 
 from .changes import count_changed, mark_changes
 from .cleanup import append_words, drop_last_word
+from .config import RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
 from .popup import FINAL_SECONDS, Popup, plain, view
@@ -29,6 +31,7 @@ class PopupDictation(Dictation):
         super().__init__(jobs, typer, focus, start_recording, stale_seconds)
         self._popup = popup
         self._settled_at = 0.0
+        self._parked: list[Recording] = []  # waiting for their window while newer ones go on, oldest first
 
     def press(self) -> None:
         waiting = self.busy  # an earlier phrase is still on show
@@ -39,10 +42,11 @@ class PopupDictation(Dictation):
     def cancel(self) -> None:
         """Delete the previous word: in the pop-up if there are any, otherwise in the window."""
         with self._typing:
-            held = [rec for rec in self._phrases() if rec.text.strip() and not rec.screen]
+            held = [rec for rec in self._phrases() if rec.text[len(rec.screen):].strip()]
             if held:
                 rec = held[-1]
-                rec.text, removed = drop_last_word(rec.text)
+                kept, removed = drop_last_word(rec.text[len(rec.screen):])
+                rec.text = rec.screen + kept
                 rec.fallback = rec.text
                 rec.cuts = add_cut(rec.cuts, len(rec.text.split()), removed.strip())
                 self._popup.show(plain(rec.text))
@@ -74,9 +78,37 @@ class PopupDictation(Dictation):
             self._popup.show(view(mark_changes(live, rec.screen.strip()), FINAL_SECONDS))
         return done
 
+    def _finish(self, rec: Recording) -> bool:
+        """Nothing of this phrase may be in its window yet, so a newer phrase elsewhere must not drop it."""
+        if super()._finish(rec):
+            return True
+        if self._superseded(rec):
+            with self._lock:
+                self._parked.append(rec)
+            threading.Thread(target=self._deliver, args=(rec,), name="parked-phrase", daemon=True).start()
+        return False
+
+    def _deliver(self, rec: Recording) -> None:
+        deadline = time.monotonic() + RESUME_SECONDS
+        while not (done := self._sync(rec)) and time.monotonic() < deadline:
+            time.sleep(RESUME_POLL)
+        with self._lock:
+            self._parked.remove(rec)
+        if not done:
+            log.warning("gave up on a phrase whose window was not focused again")
+        elif not self.busy:
+            self._popup.show(plain(rec.screen.strip(), FINAL_SECONDS))
+
     def _away(self, rec: Recording) -> bool:
         """Also true while the user is at the keyboard, as a held Ctrl would turn letters into shortcuts."""
-        return super()._away(rec) or self._in_use(rec)
+        return super()._away(rec) or self._behind_another(rec) or self._in_use(rec)
+
+    def _behind_another(self, rec: Recording) -> bool:
+        """True while an earlier phrase is still to be typed into the window in use."""
+        with self._lock:
+            parked = list(self._parked)
+        earlier = parked[:parked.index(rec)] if rec in parked else parked
+        return bool(earlier) and self._focus.window() in {other.window for other in earlier}
 
     def _in_use(self, rec: Recording) -> bool:
         now = time.monotonic()

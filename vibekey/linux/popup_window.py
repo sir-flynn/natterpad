@@ -109,7 +109,13 @@ class Requests:
                           GLib.IOCondition.IN | GLib.IOCondition.HUP, self._read)
 
     def _read(self, _channel: GLib.IOChannel, _condition: GLib.IOCondition) -> bool:
-        data = os.read(sys.stdin.fileno(), 65536)
+        try:
+            return self._obey(os.read(sys.stdin.fileno(), 65536))
+        except Exception:  # end, so that nothing stays on the screen and a fresh one is started
+            Gtk.main_quit()
+            return GLib.SOURCE_REMOVE
+
+    def _obey(self, data: bytes) -> bool:
         if not data:  # VibeKey has ended
             Gtk.main_quit()
             return GLib.SOURCE_REMOVE

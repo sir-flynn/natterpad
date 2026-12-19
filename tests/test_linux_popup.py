@@ -4,6 +4,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from vibekey.popup import plain
 
@@ -60,10 +61,18 @@ class HelperPopupTest(unittest.TestCase):
         deadline = time.monotonic() + 5
         while (popup._proc is None or popup._proc.poll() is None) and time.monotonic() < deadline:
             time.sleep(0.02)
-        dead = popup._proc
-        self.addCleanup(dead.communicate)
         popup.show(plain("again"))
         self.assertEqual(self.seen(1)[0]["runs"], [["again", False]])
+
+    def test_a_stuck_helper_is_replaced(self):
+        popup = self.popup("import time; print('ready', flush=True); time.sleep(60)")
+        self.assertTrue(popup.start())
+        stuck = popup._proc
+        with mock.patch("vibekey.linux.popup._STUCK_SECONDS", 0.2), self.assertLogs("vibekey.linux.popup", "WARNING"):
+            for _ in range(300):
+                popup.show(plain("word " * 60))
+            self.assertNotEqual(stuck.wait(5), 0)
+            time.sleep(0.1)
 
     def test_a_desktop_that_cannot_show_it(self):
         popup = self.popup("import sys; sys.exit('no display')")

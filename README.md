@@ -156,7 +156,7 @@ After `vibekey settings set display popup`, your words appear in a small window 
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
 - If you press Enter early, the phrase is typed after it. Nothing is lost.
-- If you switch windows, the phrase waits in the pop-up for a minute for you to come back.
+- If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the app to report focus through the accessibility service. With one that doesn't, the phrase is typed into whichever window you are using, so stay in it until the words appear.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 

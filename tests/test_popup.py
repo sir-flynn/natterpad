@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from vibekey import dictation, popup_session
+from vibekey import dictation, popup_session, worker
 from vibekey.changes import count_changed, mark_changes
 from vibekey.cleanup import drop_last_word
 from vibekey.popup import plain, view
@@ -126,14 +126,51 @@ class PopupSessionTest(unittest.TestCase):
     def test_cancel_while_waiting_for_the_window(self):
         self.session.add_words(self.rec, "one two")
         self.screen.focused = "second"
-        worker = threading.Thread(target=self.settle, args=("One, two.",))
-        worker.start()
+        typing = threading.Thread(target=self.settle, args=("One, two.",))
+        typing.start()
         time.sleep(0.2)
         self.assertEqual(self.screen.words, "One, two.")
         self.session.cancel()
         self.screen.focused = "first"
-        worker.join(3)
+        typing.join(3)
         self.assertEqual(self.screen.windows, {"first": "One, ", "second": ""})
+
+    def test_a_phrase_elsewhere_does_not_drop_the_waiting_one(self):
+        self.session.add_words(self.rec, "for the first")
+        self.screen.focused = "second"
+        other = self.start()
+        with mock.patch.object(dictation, "RESUME_DELAY", 0.01):
+            self.assertFalse(self.settle("For the first.", self.rec))
+            self.session.add_words(other, "for the second")
+            self.assertTrue(self.settle("For the second.", other))
+            third = self.start()
+            third.window = self.screen.focused = "first"
+            self.session.add_words(third, "and more")
+            self.assertTrue(self.settle("And more.", third))
+        self.assertEqual(self.screen.windows, {"first": "For the first. And more. ", "second": "For the second. "})
+        self.assertEqual(self.session._parked, [])
+
+    def test_cancel_while_the_phrase_is_being_typed(self):
+        self.session.add_words(self.rec, "move lunch to Friday")
+        self.rec.screen, self.screen.windows["first"] = "Move lunch", "Move lunch"
+        self.session.cancel()
+        self.assertTrue(self.session._sync(self.rec))
+        self.assertEqual(self.screen.windows["first"], "Move lunch to ")
+
+    def test_words_survive_a_failed_transcription(self):
+        def fail(*_args):
+            raise RuntimeError("out of memory")
+
+        self.session.add_words(self.rec, "keep these words")
+        jobs = queue.Queue()
+        jobs.put(self.rec)
+        self.rec.stop = lambda: None
+        done = threading.Event()
+        with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("vibekey.worker", "ERROR"):
+            threading.Thread(target=worker.dictation_worker, daemon=True,
+                             args=(jobs, None, self.session, self.fail, done.set)).start()
+            self.assertTrue(done.wait(5))
+        self.assertEqual(self.screen.windows["first"], "Keep these words ")
 
     def test_given_up_or_too_short(self):
         self.session.add_words(self.rec, "oops")
