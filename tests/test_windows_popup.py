@@ -1,9 +1,11 @@
 """A real window. Needs a Windows desktop."""
 import ctypes
+import os
 import sys
 import time
 import unittest
 from ctypes import wintypes
+from pathlib import Path
 
 if sys.platform != "win32":
     raise unittest.SkipTest("Windows only")
@@ -15,9 +17,10 @@ from PIL import ImageColor, ImageGrab
 from natterpad.changes import mark_changes
 from natterpad.battery import Battery
 from natterpad.palette import POND, STRIPE, THROAT, TOAD
-from natterpad.popup import View, card, plain
+from natterpad.popup import View, card, fade, plain
 from natterpad.windows.battery import ask
 from natterpad.windows.popup import LayeredPopup
+from natterpad.windows.popup_image import draw_popup
 from natterpad.windows.winapi import user32
 
 
@@ -47,7 +50,7 @@ class LayeredPopupTest(unittest.TestCase):
     def test_never_takes_the_focus_or_clicks(self):
         before = user32.GetForegroundWindow()
         self.popup.battery = Battery(60, False)
-        self.popup.show(View((card(mark_changes("tell Sam", "Tell Sam.")), ())))
+        self.popup.show(View((card(mark_changes("tell Sam", "Tell Sam.")), ()), listening=True))
         self.pump(0.5)
         self.assertTrue(self.visible())
         self.assertEqual(user32.GetForegroundWindow(), before)
@@ -58,6 +61,16 @@ class LayeredPopupTest(unittest.TestCase):
         picture = ImageGrab.grab((area.left, area.top, area.right, area.bottom), include_layered_windows=True)
         colours = {colour for _, colour in picture.convert("RGB").getcolors(1 << 20)}
         self.assertTrue({ImageColor.getrgb(colour) for colour in (POND, TOAD, THROAT, STRIPE)} <= colours)
+
+    def test_see_through_unless_the_user_is_speaking(self):
+        font = str(Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf"))
+        for listening, solid in ((True, 255), (False, 204)):
+            picture = draw_popup(View((plain("Hello"),), listening), None, font, 1)
+            self.assertEqual(picture.getpixel((picture.width - 60, picture.height // 2)),
+                             (*ImageColor.getrgb(POND), solid))
+        gone = draw_popup(View((fade(plain("a b Hello"), 0),)), None, font, 1)
+        self.assertNotIn(ImageColor.getrgb(THROAT), {colour[:3] for _, colour in
+                                                     gone.crop((90, 0, *gone.size)).getcolors(1 << 20)})
 
     def test_hides_by_itself_or_when_told(self):
         self.popup.show(View((plain("Hello"),), seconds=0.3))

@@ -215,7 +215,7 @@ If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
 Linux and Windows only. It is not on the Mac yet.
 
-After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
+After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used.
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
 - If you press Confirm early, the phrase is marked with `[Enter]` and sent once it is typed. On Linux, Enter on another keyboard is not held back, so the phrase is typed after it.
@@ -223,7 +223,7 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 - With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME 49 or later, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
-- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it hears you, and the phrases waiting are lighter green.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it hears you, and meanwhile the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This has not been tried with a real keypad on Windows yet.

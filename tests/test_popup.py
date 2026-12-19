@@ -9,7 +9,7 @@ from unittest import mock
 from natterpad import dictation, popup_session, worker
 from natterpad.changes import count_changed, mark_changes
 from natterpad.cleanup import drop_last_word
-from natterpad.popup import card, plain, stack
+from natterpad.popup import card, fade, plain, stack
 from natterpad.popup_session import PopupDictation
 
 
@@ -58,10 +58,10 @@ class FakeScreen:
         return True
 
     def show(self, shown):
-        self.queue = ["".join(text for text, _ in phrase) for phrase in shown.cards]
+        self.queue = ["".join(piece.text for piece in phrase) for phrase in shown.cards]
         self.words = self.queue[-1]
         self.listening = shown.listening
-        self.marked = [text for phrase in shown.cards for text, corrected in phrase if corrected]
+        self.marked = [piece.text for phrase in shown.cards for piece in phrase if piece.corrected]
 
     def hide(self):
         self.words = None
@@ -212,6 +212,24 @@ class PopupSessionTest(unittest.TestCase):
         self.session.cancel()
         self.assertEqual(self.screen.windows["first"], "before Send it to ")
 
+    def test_words_go_as_they_are_typed_and_the_popup_closes_at_once(self):
+        self.session.add_words(self.rec, "one two three four")
+        seen, still_showing = [], []
+        show = self.screen.show
+
+        def watch(view):
+            show(view)
+            seen.append([piece.shown for piece in view.cards[0] if piece.text.strip()])
+
+        with mock.patch.object(self.screen, "show", watch):
+            self.session.settle(self.rec, "One two three four.", lambda: still_showing.append(self.screen.words))
+            self.session.finish_job(self.rec)
+            self.session.wait_until_typed(3)
+            time.sleep(0.1)
+        for expected in ([1, 1, 1, 1], [0.6, 1, 1, 1], [0.3, 0.6, 1, 1], [0, 0.3, 0.6, 1], [0, 0, 0.3, 0.6]):
+            self.assertIn(expected, seen)
+        self.assertEqual(still_showing, [None], "it is gone by the time the phrase is done")
+
     def test_cancelling_every_word(self):
         self.session.add_words(self.rec, "hello")
         self.session.cancel()
@@ -265,7 +283,7 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.queue, ["First one.", "Second "])
         self.assertTrue(self.settle("Second.", second))
         self.assertEqual(self.screen.windows["first"], "First one. Second. ")
-        self.assertEqual(self.screen.queue, ["Second."])
+        self.assertEqual(self.screen.queue, [], "it closes as soon as the last one is typed")
 
     def queue_for_two_windows(self, second_window):
         """One phrase waits for the first window while the user is in the second."""
@@ -468,12 +486,18 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(count_changed("a bb ccc", "a ccc"), 2)
 
     def test_long_text_keeps_its_end(self):
-        shown = "".join(text for text, _ in plain("word " * 200 + "end"))
+        shown = "".join(piece.text for piece in plain("word " * 200 + "end"))
         self.assertTrue(shown.startswith("… word ") and shown.endswith("end"))
         self.assertLess(len(shown), 330)
         marked = card(mark_changes("", "word " * 200 + "end"))
-        self.assertEqual(marked[-1], ("end", True))
+        self.assertEqual(marked[-1], ("end", True, 1.0))
         self.assertEqual(plain(""), ())
+
+    def test_fading_a_long_phrase_goes_by_what_is_left(self):
+        faded = fade(plain("word " * 200 + "end"), len(" word end"))
+        self.assertEqual([piece.shown for piece in faded if piece.text.strip()][-5:], [0, 0.3, 0.6, 1, 1])
+        self.assertEqual("".join(piece.text for piece in faded),
+                         "".join(piece.text for piece in plain("word " * 200 + "end")))
 
     def test_a_long_queue_keeps_the_oldest_and_the_newest(self):
         cards = [plain(str(number)) for number in range(6)]

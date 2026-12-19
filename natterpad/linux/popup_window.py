@@ -1,6 +1,6 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
-Each line of input is a JSON object: {"cards": [[[text, corrected], ...], ...], "seconds": 1.5,
+Each line of input is a JSON object: {"cards": [[[text, corrected, shown], ...], ...], "seconds": 1.5,
 "listening": true, "battery": [percent, charging]} shows the window, and {} hides it.
 The words are only ever in memory.
 
@@ -23,11 +23,12 @@ from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX
 _CSS = b"""
 window { background: transparent; }
 .panel { background: #222a12; border: 2px solid #5b6f24; border-radius: 26px; margin: 4px 0 4px 8px; }
+.see-through .panel { background: rgba(34, 42, 18, 0.8); }
 .waiting .panel { background: #5b6f24; border-color: #222a12; }
 .words { color: #f7efd0; font-size: 14pt; padding: 14px 22px 14px 72px; }
 .throat { background: #f7efd0; color: #222a12; border: 5px solid #5b6f24; border-radius: 32px; }
 .waiting .throat { border-color: #222a12; }
-.listening .throat { border-color: #f2dc3c; }
+.hearing .throat { border-color: #f2dc3c; }
 .battery { border: 1px solid #222a12; border-radius: 4px; padding: 2px; }
 .battery.low { border-color: #c62828; }
 .tip { background: #222a12; border-radius: 0 1px 1px 0; }
@@ -35,7 +36,9 @@ window { background: transparent; }
 .level.low { background: #c62828; }
 .level.charging { background: #2c7a34; }
 """
-_CORRECTED = '<span background="#f2dc3c" foreground="#222a12">{}</span>'
+_PLAIN = '<span alpha="{alpha}">{text}</span>'
+_CORRECTED = '<span background="#f2dc3c" foreground="#222a12" alpha="{alpha}" background_alpha="{alpha}">{text}</span>'
+_OPAQUE = 65535
 _LISTENING = '<span foreground="#b4bd85">Listening…</span>'
 _LOW_PERCENT = 10
 _BATTERY_WIDTH, _LEAST_FILL = 19, 4
@@ -47,8 +50,11 @@ _INPUT_SHAPE = 2
 
 
 def markup(runs: list) -> str:
-    pieces = ((GLib.markup_escape_text(text), corrected) for text, corrected in runs)
-    return "".join(_CORRECTED.format(text) if corrected else text for text, corrected in pieces) or _LISTENING
+    """Each run is its text, whether it was corrected, and how much of it shows, from 0 to 1."""
+    return "".join(
+        (_CORRECTED if corrected else _PLAIN).format(text=GLib.markup_escape_text(text),
+                                                     alpha=max(1, round(shown * _OPAQUE)))  # 0 would mean opaque
+        for text, corrected, shown in runs) or _LISTENING
 
 
 def let_clicks_through(xid: int) -> None:
@@ -85,8 +91,9 @@ class Card(Gtk.Overlay):
 
     def show_phrase(self, runs: list, battery: list | None, newest: bool, listening: bool) -> None:
         self._words.set_markup(markup(runs))
-        add_class(self, "waiting", not newest)
-        add_class(self, "listening", listening)
+        add_class(self, "see-through", not listening)
+        add_class(self, "waiting", listening and not newest)
+        add_class(self, "hearing", listening and newest)
         self._throat.battery.set_level(battery)
 
 
@@ -155,7 +162,7 @@ class Stack:
             card.hide()
         for index, (card, runs) in enumerate(zip(self._cards, phrases)):
             newest = index == len(phrases) - 1
-            card.show_phrase(runs, None if index else battery, newest, newest and listening)
+            card.show_phrase(runs, None if index else battery, newest, listening)
             card.show()
         height = self._box.get_preferred_height_for_width(_WIDTH).natural_height
         self._window.resize(_WIDTH, height)

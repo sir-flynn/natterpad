@@ -68,7 +68,7 @@ class PopupWindowTest(unittest.TestCase):
         self.addCleanup(self.screen.close)
 
     def show(self, *phrases):
-        cards = [[[phrase, False]] if phrase else [] for phrase in phrases]
+        cards = [[[phrase, False, 1.0]] if phrase else [] for phrase in phrases]
         request = {"cards": cards, "listening": True, "seconds": 0, "battery": [60, False]}
         self.window.stdin.write(json.dumps(request) + "\n")
         time.sleep(0.06)

@@ -55,7 +55,7 @@ class HelperPopupTest(unittest.TestCase):
         popup.battery = Battery(60, False)
         popup.show(View((plain("it's\nhere"), ()), seconds=1.5))
         popup.hide()
-        shown = {"cards": [[["it's\nhere", False]], []], "listening": False, "seconds": 1.5,
+        shown = {"cards": [[["it's\nhere", False, 1.0]], []], "listening": False, "seconds": 1.5,
                  "battery": [60, False]}
         self.assertEqual(self.seen(2), [shown, {}])
 
@@ -66,7 +66,7 @@ class HelperPopupTest(unittest.TestCase):
         while (popup._proc is None or popup._proc.poll() is None) and time.monotonic() < deadline:
             time.sleep(0.02)
         popup.show(View((plain("again"),)))
-        self.assertEqual(self.seen(1)[0]["cards"], [[["again", False]]])
+        self.assertEqual(self.seen(1)[0]["cards"], [[["again", False, 1.0]]])
 
     def test_a_stuck_helper_is_replaced(self):
         popup = self.popup("import time; print('ready', flush=True); time.sleep(60)")

@@ -1,4 +1,5 @@
 """What the pop-up shows. Each platform draws it in its own way."""
+import re
 from collections.abc import Iterable, Sequence
 from typing import NamedTuple, Protocol
 
@@ -7,14 +8,24 @@ from .changes import Run
 
 _LONGEST = 320  # characters; the newest words of a longer phrase are shown
 _MOST_CARDS = 4
-FINAL_SECONDS = 1.5
+_TRAIL = (0.6, 0.3)  # how much of the words typed last still shows, the newest first
 NOTICE_SECONDS = 10.0
 
-Card = tuple[Run, ...]  # one phrase in pieces, each marked as corrected or not; empty means listening
+
+class Piece(NamedTuple):
+    text: str
+    corrected: bool = False
+    shown: float = 1.0  # 0 once it has faded away, though it keeps its place
+
+
+Card = tuple[Piece, ...]  # one phrase; empty means listening
 
 
 class View(NamedTuple):
-    """The phrases on show, oldest first. Each newer one is drawn above the last."""
+    """The phrases on show, oldest first. Each newer one is drawn above the last.
+
+    The panels are see-through unless the user is speaking.
+    """
     cards: tuple[Card, ...]
     listening: bool = False  # the newest one is still being spoken
     seconds: float = 0.0  # hidden again after this long, or kept if 0
@@ -32,20 +43,36 @@ class Popup(Protocol):
 
 def card(runs: Iterable[Run]) -> Card:
     """Keep the end of the text, starting at a whole word."""
-    kept: list[Run] = []
+    kept: list[Piece] = []
     room = _LONGEST
     for text, marked in reversed(list(runs)):
         if len(text) > room:
-            kept.append((text[len(text) - room:].partition(" ")[2], marked))
-            kept.append(("… ", False))
+            kept.append(Piece(text[len(text) - room:].partition(" ")[2], marked))
+            kept.append(Piece("… "))
             break
-        kept.append((text, marked))
+        kept.append(Piece(text, marked))
         room -= len(text)
-    return tuple(run for run in reversed(kept) if run[0])
+    return tuple(piece for piece in reversed(kept) if piece.text)
 
 
 def plain(text: str) -> Card:
     return card([(text, False)] if text else [])
+
+
+def fade(phrase: Card, left: int) -> Card:
+    """Let the words go as they are typed. This many characters, at the end, are still to come."""
+    words = [(text, piece.corrected) for piece in phrase for text in re.findall(r"\s+|\S+", piece.text)]
+    trail = [0.0, *reversed(_TRAIL)]
+    faded: list[Piece] = []
+    for text, corrected in reversed(words):
+        if left > 0:
+            faded.append(Piece(text, corrected))
+            left -= len(text)
+        else:
+            faded.append(Piece(text, corrected, trail[-1]))
+            if text.strip() and len(trail) > 1:
+                trail.pop()
+    return tuple(reversed(faded))
 
 
 def stack(cards: Sequence[Card], listening: bool) -> View:

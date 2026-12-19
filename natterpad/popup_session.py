@@ -10,7 +10,7 @@ from .cleanup import append_words, drop_last_word
 from .config import RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
-from .popup import FINAL_SECONDS, Card, Popup, View, card, plain, stack
+from .popup import Card, Piece, Popup, card, fade, plain, stack
 from .recording import Recording
 
 log = logging.getLogger(__name__)
@@ -19,8 +19,8 @@ _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
-_UNPLACED: Card = ((" [Can't tell which window this is for]", False),)
-_ENTER: Card = ((" [Enter]", False),)  # shown after a phrase that Confirm was pressed for
+_UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
+_ENTER: Card = (Piece(" [Enter]"),)  # shown after a phrase that Confirm was pressed for
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what to call once it is typed
@@ -29,7 +29,8 @@ _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what
 def _shown(rec: Recording) -> Card:
     if rec.unplaced:
         return rec.card + _UNPLACED
-    return rec.card + _ENTER if rec.card and rec.confirm else rec.card
+    words = fade(rec.card, len(rec.text[len(rec.screen):].rstrip())) if rec.screen else rec.card
+    return words + _ENTER if words and rec.confirm else words
 
 
 class PopupDictation(Dictation):
@@ -132,13 +133,11 @@ class PopupDictation(Dictation):
         with self._lock:
             return [*(rec for rec, _ in self._finished), *self._live]
 
-    def _show(self, typed: Recording | None = None) -> None:
-        """Draw every phrase in the queue, or for a moment the one that has just been typed."""
+    def _show(self) -> None:
+        """Draw every phrase in the queue."""
         with self._drawing:
             if phrases := self._phrases():
                 self._popup.show(stack([_shown(rec) for rec in phrases], self._rec is phrases[-1]))
-            elif typed:
-                self._popup.show(View((typed.card,), seconds=FINAL_SECONDS))
             else:
                 self._popup.hide()
 
@@ -201,9 +200,13 @@ class PopupDictation(Dictation):
             typed = False
         with self._lock:
             self._finished.remove(phrase)
-        self._show(rec if typed and rec.screen else None)
+        self._show()
         on_typed()
         return True
+
+    def _type_next_word(self, rec: Recording) -> None:
+        super()._type_next_word(rec)
+        self._show()
 
     def _note_typed(self, typed: Recording) -> None:
         """Phrases for this window may wait longer, as it was just in use. Nobody watched for the windows
