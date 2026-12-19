@@ -1,4 +1,5 @@
 """Decisions shared by Windows and macOS, tested on every platform."""
+import sys
 import tempfile
 import threading
 import unittest
@@ -10,6 +11,20 @@ from natterpad.desktop import model
 from natterpad.desktop.devices import MICROPHONE, find_input
 from natterpad.desktop.phrase_watch import ClickFilter, PhraseWatch
 from natterpad.desktop.text import typeable
+
+if sys.platform != "linux":
+    from natterpad.desktop.engine import Engine
+
+
+@unittest.skipIf(sys.platform == "linux", "needs the Windows and Mac libraries")
+class EnterTest(unittest.TestCase):
+    def test_enter_never_follows_the_user_to_another_window(self):
+        for windows, sent in ((["first", "first"], 2), (["first", "second"], 1), (["second"], 0)):
+            enter = mock.Mock(side_effect=[False, True])  # Alt is held at first, as while switching windows
+            engine = SimpleNamespace(_disturb=lambda: None, _typer=SimpleNamespace(enter=enter),
+                                     _focus=SimpleNamespace(window=iter(windows).__next__))
+            Engine._pass_on_enter(engine, "first")
+            self.assertEqual(enter.call_count, sent, windows)
 
 
 class TypeableTest(unittest.TestCase):

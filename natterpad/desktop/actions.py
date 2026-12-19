@@ -7,4 +7,5 @@ class Action(Enum):
     STILL_HELD = auto()  # an auto-repeat of the talk key
     RELEASE = auto()
     CANCEL = auto()
+    CONFIRM = auto()  # Enter, kept from the window
     OTHER = auto()

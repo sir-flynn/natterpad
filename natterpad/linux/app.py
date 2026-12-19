@@ -41,7 +41,9 @@ def wait_for_keyboard():
 
 
 def make_sessions(jobs: queue.Queue, popup: HelperPopup, stale_seconds: float) -> Sessions:
-    parts = jobs, Typer(), DesktopFocus(), start_recording, stale_seconds
+    focus = DesktopFocus()
+    focus.window()  # the first answer is slow
+    parts = jobs, Typer(), focus, start_recording, stale_seconds
     return Sessions(Dictation(*parts), PopupDictation(*parts, popup), popup.start)
 
 
@@ -51,7 +53,8 @@ def change_model(transcriber: Transcriber, sessions: Sessions, popup: HelperPopu
         model = load_model()
     except Exception:
         log.exception("could not load the new speech model; keeping the old one")
-        popup.show(notice("The new speech model could not be loaded, so the old one is still in use."))
+        popup.show(notice("The new speech model could not be loaded, so the old one is still in use. "
+                          "Correct the model setting before you restart."))
         return True
     sessions.wait_until_idle()  # a slow model allows a phrase more time than a fast one
     transcriber.use(model)
@@ -87,7 +90,7 @@ def main() -> None:
         keypad = None
         try:
             keypad = Keypad(dev, passthrough, session.press, session.release, session.cancel,
-                            session.disturb)
+                            session.disturb, session.confirm)
             log.info("attached to %s", dev.path)
             keypad.run()
         except OSError as err:

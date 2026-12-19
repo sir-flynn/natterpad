@@ -27,13 +27,17 @@ class Recording:
         self.screen = ""  # what has been typed of it
         self.card: Card = ()  # what the pop-up shows of it
         self.ready_at = 0.0  # when it was corrected and next to be typed, if it is shown in the pop-up
+        self.expires_at = 0.0  # when to stop waiting for its window, if it is shown in the pop-up
         self.typed_at = 0.0
         self.retyped = 0  # characters deleted by corrections
         self.cuts: list[Cut] = []
         self.window: str | None = None  # focused when the key was pressed
+        self.unplaced = False  # that could not be found out, so it will not be typed
         self.away_at = 0.0  # last time another window was focused
         self.disturbed = False  # another key may have moved the cursor or sent the text
         self.add_space = False  # end it with a space all the same
+        self.confirm = False  # press Enter once it has been typed
+        self.complete = False  # nothing more will be typed for it
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()

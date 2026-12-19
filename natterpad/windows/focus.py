@@ -13,6 +13,7 @@ _TERMINAL_CLASSES = {
     "org.wezfurlong.wezterm",
 }
 _MODIFIERS = (0x11, 0x12, 0x5B, 0x5C)  # Ctrl, Alt and the Windows keys
+_VK_SHIFT = 0x10
 _BUTTONS = (0x01, 0x02, 0x04)  # left, right, middle
 _DOWN = 0x8000
 
@@ -52,6 +53,10 @@ class MousePointer:
 def held_modifiers() -> list[int]:
     """Keys that would turn Backspace into another command."""
     return [key for key in _MODIFIERS if user32.GetAsyncKeyState(key) & _DOWN]
+
+
+def shift_held() -> bool:
+    return bool(user32.GetAsyncKeyState(_VK_SHIFT) & _DOWN)
 
 
 def _identity(handle: int | None) -> str:

@@ -16,6 +16,7 @@ Card = tuple[Run, ...]  # one phrase in pieces, each marked as corrected or not;
 class View(NamedTuple):
     """The phrases on show, oldest first. Each newer one is drawn above the last."""
     cards: tuple[Card, ...]
+    listening: bool = False  # the newest one is still being spoken
     seconds: float = 0.0  # hidden again after this long, or kept if 0
 
 
@@ -47,10 +48,10 @@ def plain(text: str) -> Card:
     return card([(text, False)] if text else [])
 
 
-def stack(cards: Sequence[Card]) -> View:
+def stack(cards: Sequence[Card], listening: bool) -> View:
     """The phrase being typed and the newest ones, so that a long queue still fits on the screen."""
-    return View((*cards[:1], *cards[1:][1 - _MOST_CARDS:]))
+    return View((*cards[:1], *cards[1:][1 - _MOST_CARDS:]), listening)
 
 
 def notice(text: str) -> View:
-    return View((plain(text),), NOTICE_SECONDS)
+    return View((plain(text),), seconds=NOTICE_SECONDS)

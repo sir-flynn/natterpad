@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
 </picture>
 </p>
 
@@ -54,7 +54,7 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/keypad-dark.svg">
-  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter. Cancel: deletes the previous word.">
+  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter, after any words still being typed. Cancel: deletes the previous word.">
 </picture>
 </p>
 
@@ -62,12 +62,14 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 | --- | --- | --- |
 | Mic | F13 | Dictates while held |
 | Cancel | F14 | Deletes the previous word |
-| Confirm | Enter | Enter |
+| Confirm | Enter | Enter, once your words are typed |
 | Knob press | Backspace | Backspace |
 | Knob clockwise | Right | Moves the cursor right |
 | Knob anticlockwise | Left | Moves the cursor left |
 
 Only F13 and F14 are special, and you can [choose other keys](#settings). Any other key you program is passed through unchanged.
+
+You can press Confirm as soon as you let go of the mic key, or even before. On Linux and Windows it waits until your words are in the window, and then sends them. If you start another phrase first, that one is typed after it is sent. Cancel takes it back. On Windows the same goes for Enter on any keyboard, as Natterpad can't tell them apart. On a Mac, Enter is sent at once, so wait for your words to appear.
 
 ## Install on Linux
 
@@ -106,7 +108,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Setup`.
 3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
-4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
+4. Wait for the toad near the clock to turn green and open its eyes. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
 | --- | --- | --- |
@@ -115,7 +117,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon, or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
@@ -123,7 +125,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
-- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop. Recording always ends after 10 minutes.
+- If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
@@ -139,7 +141,7 @@ For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested au
 3. Open the `.dmg` file and drag Natterpad to **Applications**.
 4. Open Natterpad from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
 5. Allow the two permissions below when asked. Natterpad restarts itself after the second one.
-6. Wait for the menu bar icon to turn amber. The first start downloads the speech model (about 150 MB).
+6. Wait for the toad in the menu bar to turn green and open its eyes. The first start downloads the speech model (about 150 MB).
 
 | Permission | Why |
 | --- | --- |
@@ -150,7 +152,7 @@ If macOS also asks for **Input Monitoring**, that is for noticing other keys too
 
 macOS 27 is untested. It calls the second permission **Device Control and Data Access**, or **System & App Protection Override** from 27.3.
 
-**Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
+**Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
 **Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
@@ -217,15 +219,15 @@ Linux and Windows only. It is not on the Mac yet.
 After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
-- If you press Enter early, the phrase is typed after it. Nothing is lost.
-- If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
+- If you press Confirm early, the phrase is marked with `[Enter]` and sent once it is typed. On Linux, Enter on another keyboard is not held back, so the phrase is typed after it.
+- If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear. If your computer was too slow to say where you started, the pop-up says so and the phrase is not typed.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 - With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME 49 or later, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
-- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat is puffed up while it hears you, and the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
-This is new, and has not been tried with a real keypad yet.
+This has not been tried with a real keypad on Windows yet.
 
 ### Battery warning
 
@@ -310,11 +312,11 @@ Not at the moment. It looks for the AU05 specifically.
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
-- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
-- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
+- On Linux it can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through Natterpad so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
 - On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.

@@ -2,7 +2,7 @@
 import unittest
 
 from natterpad.desktop.actions import Action
-from natterpad.windows.key_filter import VK_ESCAPE, VK_TAB, KeyFilter
+from natterpad.windows.key_filter import VK_ESCAPE, VK_RETURN, VK_TAB, KeyFilter
 
 VK_F13, VK_F14, VK_F15 = 0x7C, 0x7D, 0x7E
 
@@ -10,7 +10,8 @@ VK_F13, VK_F14, VK_F15 = 0x7C, 0x7D, 0x7E
 class KeyFilterTest(unittest.TestCase):
     def setUp(self):
         self.seen = []
-        self.keys = KeyFilter(self.seen.append, "F13", "F14")
+        self.typing = False
+        self.keys = KeyFilter(self.seen.append, "F13", "F14", lambda: self.typing)
 
     def test_hold_to_talk_ignores_repeats(self):
         self.assertTrue(self.keys.handle(VK_F13, True, 0))
@@ -20,11 +21,31 @@ class KeyFilterTest(unittest.TestCase):
         self.assertEqual(self.seen, [Action.PRESS, Action.STILL_HELD, Action.STILL_HELD, Action.RELEASE])
 
     def test_other_keys_can_be_chosen(self):
-        keys = KeyFilter(self.seen.append, "F15", "none")
+        keys = KeyFilter(self.seen.append, "F15", "none", lambda: False)
         self.assertTrue(keys.handle(VK_F15, True, 0))
         self.assertFalse(keys.handle(VK_F13, True, 0))
         self.assertFalse(keys.handle(VK_F14, True, 0))
         self.assertEqual(self.seen, [Action.PRESS, Action.OTHER, Action.OTHER])
+
+    def test_enter_is_kept_while_a_phrase_is_on_its_way(self):
+        self.typing = True
+        self.assertTrue(self.keys.handle(VK_RETURN, True, 0))
+        self.typing = False
+        self.assertTrue(self.keys.handle(VK_RETURN, True, 500), "its repeats are kept too")
+        self.assertTrue(self.keys.handle(VK_RETURN, False, 600))
+        self.assertEqual(self.seen, [Action.CONFIRM])
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 700))
+        self.typing = True
+        self.assertFalse(self.keys.handle(VK_RETURN, False, 750), "its press was passed on")
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 800, shift_or_ctrl=True))
+        self.assertEqual(self.seen, [Action.CONFIRM, Action.OTHER, Action.OTHER])
+
+    def test_an_enter_held_since_before_the_phrase_is_passed_on(self):
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 0))
+        self.typing = True
+        self.assertFalse(self.keys.handle(VK_RETURN, True, 500))
+        self.assertFalse(self.keys.handle(VK_RETURN, False, 600))
+        self.assertNotIn(Action.CONFIRM, self.seen)
 
     def test_volume_keys_do_not_touch_the_text(self):
         self.assertFalse(self.keys.handle(0xAF, True, 0))

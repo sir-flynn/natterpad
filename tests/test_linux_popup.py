@@ -53,9 +53,10 @@ class HelperPopupTest(unittest.TestCase):
         popup = self.popup(_FAKE)
         self.assertTrue(popup.start())
         popup.battery = Battery(60, False)
-        popup.show(View((plain("it's\nhere"), ()), 1.5))
+        popup.show(View((plain("it's\nhere"), ()), seconds=1.5))
         popup.hide()
-        shown = {"cards": [[["it's\nhere", False]], []], "seconds": 1.5, "battery": [60, False]}
+        shown = {"cards": [[["it's\nhere", False]], []], "listening": False, "seconds": 1.5,
+                 "battery": [60, False]}
         self.assertEqual(self.seen(2), [shown, {}])
 
     def test_comes_back_after_its_helper_dies(self):

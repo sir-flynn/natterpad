@@ -1,4 +1,4 @@
-"""Watches the keyboard with a low-level hook and swallows the talk and cancel keys.
+"""Watches the keyboard with a low-level hook and swallows the talk and cancel keys, and an early Enter.
 
 Every key press on the computer waits for the callback, so it only classifies the
 event. Windows silently removes a hook that is too slow, so it is renewed regularly.
@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 _SWITCH_SECONDS = 0.0005  # the callback waits up to this long for busy Python threads, not 5 ms
 _RENEW_MS = 30_000
 _WINDOWS_KEYS = (0x5B, 0x5C)
+_SHIFT_AND_CTRL = (0x10, 0x11)
+_DOWN = 0x8000
 
 
 class KeyboardHook:
@@ -71,6 +73,7 @@ class KeyboardHook:
             if not event.flags & self._ignored_flags and self._keys.handle(
                 event.vkCode, message not in (WM_KEYUP, WM_SYSKEYUP), event.time,
                 alt=bool(event.flags & LLKHF_ALTDOWN), win=any(map(user32.GetAsyncKeyState, _WINDOWS_KEYS)),
+                shift_or_ctrl=any(user32.GetAsyncKeyState(key) & _DOWN for key in _SHIFT_AND_CTRL),
             ):
                 return 1
         return user32.CallNextHookEx(None, code, message, address)

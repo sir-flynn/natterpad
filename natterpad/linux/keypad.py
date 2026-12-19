@@ -1,5 +1,5 @@
-"""Grabs the AU05 keyboard node. One key is push-to-talk, one deletes a word,
-and every other key is passed through unchanged."""
+"""Grabs the AU05 keyboard node. One key is push-to-talk and one deletes a word. Enter waits for
+words that are still to be typed, and every other key is passed through unchanged."""
 import logging
 from collections.abc import Callable
 
@@ -13,6 +13,7 @@ log = logging.getLogger(__name__)
 _VENDOR_ID = 0xFFF1
 _PRODUCT_ID = 0x00DD
 _KEYBOARD_NAME = "AU05 AU05 Keyboard"
+_ENTER = (e.KEY_ENTER, e.KEY_KPENTER)
 
 
 _CODES = {"Pause": e.KEY_PAUSE, "ScrollLock": e.KEY_SCROLLLOCK, "Insert": e.KEY_INSERT,
@@ -32,27 +33,32 @@ def find_keyboard() -> InputDevice | None:
     return None
 
 
-def _safe(callback: Callable[[], None]) -> None:
+def _safe(callback: Callable[[], bool | None]) -> bool:
+    """What the callback answers, or False if it fails."""
     try:
-        callback()
+        return bool(callback())
     except Exception:
         log.exception("push-to-talk callback failed")
+        return False
 
 
 class Keypad:
     def __init__(self, dev: InputDevice, passthrough: UInput,
                  on_press: Callable[[], None], on_release: Callable[[], None],
-                 on_cancel: Callable[[], None], on_other: Callable[[], None]) -> None:
+                 on_cancel: Callable[[], None], on_other: Callable[[], None],
+                 on_confirm: Callable[[], bool]) -> None:
         self._dev = dev
         self._out = passthrough
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
         self._on_other = on_other
+        self._on_confirm = on_confirm  # True if Enter will be sent later
         self._talk: int | None = None
         self._cancel: int | None = None
         self._ptt = False
         self._cancelling = False
+        self._confirming: int | None = None  # an Enter key whose press was kept back
         self._held: set[int] = set()
         dev.grab()
 
@@ -84,6 +90,13 @@ class Keypad:
             self._cancelling = bool(value)
             if value == 1:
                 _safe(self._on_cancel)
+            return True
+        if code == self._confirming:
+            if value == 0:
+                self._confirming = None
+            return True
+        if code in _ENTER and value == 1 and not self._held and _safe(self._on_confirm):
+            self._confirming = code
             return True
         return False
 

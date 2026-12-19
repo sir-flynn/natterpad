@@ -24,6 +24,7 @@ from .typer import RememberingTyper
 
 log = logging.getLogger(__name__)
 
+_ENTER_WAIT = 1.0
 KEY_SETTINGS = ("talk-key", "cancel-key")
 
 
@@ -143,7 +144,8 @@ class Engine(ABC):
         except Exception:
             log.exception("could not load the new speech model; keeping the old one")
             self._session.wait_until_idle()
-            self._status.show(Look.PROBLEM, "The new speech model could not be loaded. Still using the old one.",
+            self._status.show(Look.PROBLEM, "The new speech model could not be loaded, so the old one is "
+                              "still in use. Correct the model setting before you restart.",
                               notify=True)
             return True
         self._session.wait_until_idle()  # a slow model allows a phrase more time than a fast one
@@ -169,8 +171,19 @@ class Engine(ABC):
                 self._release()
             case Action.CANCEL:
                 self._session.cancel()
+            case Action.CONFIRM:
+                window = self._focus.window()
+                if not self._session.confirm():  # nothing is on its way to this window
+                    self._pass_on_enter(window)
             case Action.OTHER:
                 self._disturb()
+
+    def _pass_on_enter(self, window: str | None) -> None:
+        """Press it where the user did, once no other key is held that would change what it does."""
+        self._disturb()
+        deadline = time.monotonic() + _ENTER_WAIT
+        while self._focus.window() == window and not self._typer.enter() and time.monotonic() < deadline:
+            time.sleep(0.01)
 
     def _record(self) -> Recording | None:
         recording = self._microphone.start_recording()

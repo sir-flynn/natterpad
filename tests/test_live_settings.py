@@ -88,7 +88,7 @@ class LinuxTest(SettingsCase):
     def test_the_keypad_changes_keys_without_sticking_one(self):
         seen = []
         keypad = Keypad(mock.Mock(), mock.Mock(), lambda: seen.append("press"), lambda: seen.append("release"),
-                        lambda: seen.append("cancel"), lambda: None)
+                        lambda: seen.append("cancel"), lambda: None, self.fail)
         self.assertTrue(keypad._handle_key(e.KEY_F13, 1))
         settings.change("talk-key", "F15")
         self.assertTrue(keypad._handle_key(e.KEY_F13, 0), "the held key still ends its phrase")
@@ -100,12 +100,20 @@ class LinuxTest(SettingsCase):
         self.assertEqual(seen, ["press", "release", "press"])
 
     def test_a_held_cancel_key_stays_the_cancel_key(self):
-        keypad = Keypad(mock.Mock(), mock.Mock(), self.fail, self.fail, lambda: None, self.fail)
+        keypad = Keypad(mock.Mock(), mock.Mock(), self.fail, self.fail, lambda: None, self.fail, self.fail)
         self.assertTrue(keypad._handle_key(e.KEY_F14, 1))
         settings.change("cancel-key", "F16")
         self.assertTrue(keypad._handle_key(e.KEY_F14, 2))
         self.assertTrue(keypad._handle_key(e.KEY_F14, 0))
         self.assertFalse(keypad._handle_key(e.KEY_F14, 1))
+
+    def test_confirm_is_kept_back_only_for_a_phrase(self):
+        for kept in (True, False):
+            keypad = Keypad(mock.Mock(), mock.Mock(), self.fail, self.fail, self.fail, self.fail, lambda: kept)
+            self.assertEqual([keypad._handle_key(e.KEY_ENTER, value) for value in (1, 2, 0)], [kept] * 3)
+        keypad = Keypad(mock.Mock(), mock.Mock(), self.fail, self.fail, self.fail, self.fail, self.fail)
+        keypad._held.add(e.KEY_LEFTSHIFT)
+        self.assertFalse(keypad._handle_key(e.KEY_ENTER, 1), "Shift+Enter starts a new line")
 
     def test_a_bad_model_keeps_the_old_one(self):
         transcriber, sessions, popup = mock.Mock(), mock.Mock(), mock.Mock()

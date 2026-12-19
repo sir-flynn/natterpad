@@ -51,7 +51,7 @@ class HotKeys:
         old.unregister()
         try:
             self.register()
-        except StartError:
+        except (StartError, OSError):
             old.register()
             raise
 

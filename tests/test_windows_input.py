@@ -87,6 +87,17 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(MousePointer().window(), WindowsFocus().window())
 
 
+    def test_enter_waits_for_shift(self):
+        self.typer.type("sent")
+        _send([_key(0x10, 0x2A)])
+        self.pump(0.2)
+        self.assertFalse(self.typer.enter())
+        _send([_key(0x10, 0x2A, KEYEVENTF_KEYUP)])
+        self.pump(0.2)
+        self.assertTrue(self.typer.enter())
+        self.pump(0.3)
+        self.assertEqual(self.box.get("1.0", "end-1c"), "sent\n")
+
     def test_phrase_waits_for_its_window(self):
         self.leave_and_return(WindowsFocus(), "Run the tests now ")
 
@@ -110,7 +121,7 @@ class TypingTest(unittest.TestCase):
         self.pump(0.5)
         self.assertNotEqual(focus.window(), rec.window)
         session.add_words(rec, "now")
-        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now."))
+        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now.", lambda: None))
         worker.start()
         self.pump(1)
         self.assertEqual(self.shown(), "Run the tests")
@@ -124,8 +135,8 @@ class TypingTest(unittest.TestCase):
 class HookTest(unittest.TestCase):
     def test_f13_is_seen_and_injected_keys_are_not(self):
         seen, ignored = queue.Queue(), queue.Queue()
-        KeyboardHook(KeyFilter(ignored.put, "F13", "F14")).start()
-        KeyboardHook(KeyFilter(seen.put, "F13", "F14"), ignore_injected=False).start()
+        KeyboardHook(KeyFilter(ignored.put, "F13", "F14", lambda: False)).start()
+        KeyboardHook(KeyFilter(seen.put, "F13", "F14", lambda: False), ignore_injected=False).start()
         _send(_tap(0x7C, 0x64))
         self.assertEqual([seen.get(timeout=2), seen.get(timeout=2)], [Action.PRESS, Action.RELEASE])
         self.assertTrue(ignored.empty())

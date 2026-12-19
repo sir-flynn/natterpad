@@ -44,7 +44,7 @@ class WindowsEngine(Engine):
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         self._battery.start()
-        self._keys = KeyFilter(emit, *keys())
+        self._keys = KeyFilter(emit, *keys(), lambda: self._session.busy)
         KeyboardHook(self._keys).start()
 
     def _change_keys(self) -> None:

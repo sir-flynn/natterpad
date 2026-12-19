@@ -44,6 +44,10 @@ class FakeScreen:
     def delete_word(self):
         self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
 
+    def enter(self):
+        self.windows[self.focused] += "\n"
+        return True
+
     def window(self):
         return self.focused
 
@@ -56,6 +60,7 @@ class FakeScreen:
     def show(self, shown):
         self.queue = ["".join(text for text, _ in phrase) for phrase in shown.cards]
         self.words = self.queue[-1]
+        self.listening = shown.listening
         self.marked = [text for phrase in shown.cards for text, corrected in phrase if corrected]
 
     def hide(self):
@@ -70,9 +75,10 @@ class PopupSessionTest(unittest.TestCase):
         self.rec = self.start()
 
     def utterance(self):
-        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused,
-                               disturbed=False, add_space=False, away_at=0.0, typed_at=0.0, retyped=0,
-                               ready_at=0.0, card=(), released_at=time.monotonic(), release=lambda: None)
+        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
+                               disturbed=False, add_space=False, confirm=False, complete=False,
+                               away_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0, expires_at=0.0, card=(),
+                               released_at=time.monotonic(), release=lambda: None)
 
     def start(self):
         self.session.press()
@@ -100,12 +106,87 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.marked, ["Friday,", "Sam."])
         self.assertEqual(self.rec.retyped, len("FridaySam"))
 
+    def test_the_throat_rests_once_the_key_is_up(self):
+        self.session.press()
+        self.assertTrue(self.screen.listening)
+        self.session.release()
+        self.assertFalse(self.screen.listening)
+
     def test_enter_pressed_early_loses_nothing(self):
         self.session.add_words(self.rec, "run the tests")
         self.session.disturb()
         self.screen.windows["first"] = "sent\n"
         self.settle("Run the test.")
         self.assertEqual(self.screen.windows["first"], "sent\nRun the test. ")
+
+    def test_confirm_waits_until_the_phrase_is_typed(self):
+        self.session.add_words(self.rec, "run the tests")
+        self.assertTrue(self.session.confirm())
+        self.assertEqual(self.screen.words, "Run the tests [Enter]")
+        self.assertEqual(self.screen.windows["first"], "")
+        second = self.start()
+        self.settle("Run the tests.")
+        self.assertEqual(self.screen.windows["first"], "Run the tests. \n")
+        self.session.add_words(second, "then stop")
+        self.settle("Then stop.", second)
+        self.assertEqual(self.screen.windows["first"], "Run the tests. \nThen stop. ")
+        self.assertFalse(self.session.confirm())
+
+    def test_confirm_while_the_phrase_is_being_typed(self):
+        answers, type_at_once = [], self.screen.type
+
+        def type_and_confirm(text):
+            type_at_once(text)
+            if not answers:
+                answers.append(None)
+                threading.Thread(target=lambda: answers.append(self.session.confirm())).start()
+                time.sleep(0.02)
+
+        self.session.add_words(self.rec, "run all the tests")
+        with mock.patch.object(self.screen, "type", type_and_confirm):
+            self.settle("Run all the tests.")
+        self.assertEqual(answers, [None, True])
+        self.assertEqual(self.screen.windows["first"], "Run all the tests. \n")
+
+    def test_cancel_takes_back_confirm(self):
+        self.session.add_words(self.rec, "run the tests")
+        self.session.confirm()
+        self.session.cancel()
+        self.settle("Run the tests.")
+        self.assertEqual(self.screen.windows["first"], "Run the ")
+
+    def test_cancel_takes_back_confirm_from_a_phrase_without_words(self):
+        self.session.add_words(self.rec, "one two")
+        second = self.start()
+        self.session.confirm()
+        self.assertTrue(second.confirm)
+        self.session.cancel()
+        self.assertFalse(second.confirm)
+        self.assertEqual(self.screen.queue, ["One ", ""])
+
+    def test_confirm_is_held_back_while_the_focus_is_not_known(self):
+        self.session.add_words(self.rec, "run")
+        self.screen.focused = None
+        self.assertTrue(self.session.confirm())
+        self.screen.focused = "first"
+        self.settle("Run.")
+        self.assertEqual(self.screen.windows["first"], "Run. \n")
+
+    def test_confirm_during_a_phrase_without_words(self):
+        self.assertTrue(self.session.confirm())
+        self.session.revert(self.rec)
+        self.session.wait_until_typed(3)
+        self.assertEqual(self.screen.windows["first"], "\n")
+
+    def test_confirm_never_reaches_another_window(self):
+        self.session.add_words(self.rec, "run")
+        self.session.confirm()
+        self.screen.focused = "second"
+        self.assertFalse(self.session.confirm())
+        with mock.patch.object(popup_session, "RESUME_SECONDS", 0.3), \
+                self.assertLogs("natterpad.popup_session", "WARNING"):
+            self.settle("Run.")
+        self.assertEqual(self.screen.windows, {"first": "", "second": ""})
 
     def test_cancel_takes_words_from_the_popup_first(self):
         self.screen.windows["first"] = "before "
@@ -184,11 +265,19 @@ class PopupSessionTest(unittest.TestCase):
         self.session.add_words(other, "beta")
         return other
 
-    def test_a_phrase_of_unknown_place_keeps_its_turn(self):
+    def test_a_phrase_of_unknown_place_is_not_typed_into_a_known_window(self):
         other = self.queue_for_two_windows(None)
-        self.screen.focused = "first"
-        self.assertTrue(self.settle("Beta.", other))
-        self.assertEqual(self.screen.windows, {"first": "Alpha. Beta. ", "second": ""})
+        with mock.patch.object(popup_session, "RESUME_SECONDS", 0.3), \
+                self.assertLogs("natterpad.popup_session", "WARNING"):
+            self.assertFalse(self.settle("Beta.", other))
+        self.assertEqual(self.screen.windows, {"first": "", "second": ""})
+
+    def test_a_desktop_that_never_reports_the_focus_still_works(self):
+        self.screen.focused = self.rec.window = None
+        self.screen.windows[None] = ""
+        self.session.add_words(self.rec, "alpha")
+        self.assertTrue(self.settle("Alpha."))
+        self.assertEqual(self.screen.windows[None], "Alpha. ")
 
     def test_returning_after_another_phrase_was_typed_still_pauses(self):
         other = self.queue_for_two_windows("second")
@@ -237,16 +326,51 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.windows, {"first": "", "second": "", "": "Private note. "})
 
     def test_focus_is_looked_up_again_when_it_is_not_known(self):
-        for answers, expected in (([None, "first"], "first"), (["", "second"], "")):
+        self.screen.activity = time.monotonic() - 1
+        for answers, expected in (([None, "first"], "first"), (["", "second"], ""), (["first"], "first")):
             with self.subTest(answers), mock.patch.object(self.screen, "window", iter(answers).__next__):
                 self.session._note_window(self.rec)
                 self.assertEqual(self.rec.window, expected)
 
+    def test_a_late_answer_is_not_used_if_the_user_may_have_moved(self):
+        for idle, expected in ((None, None), (-1, "second"), (0.05, None)):
+            self.rec.window = None
+            self.screen.activity = idle and time.monotonic() + idle
+            answers = iter([None, "second", "second"])
+            with self.subTest(idle), mock.patch.object(self.screen, "window", answers.__next__):
+                self.session._note_window(self.rec)
+                self.assertEqual(self.rec.window, expected)
+
+    def test_our_own_typing_does_not_make_an_answer_doubtful(self):
+        self.screen.activity = self.session._typed_at = time.monotonic() + 0.05
+        with mock.patch.object(self.screen, "window", iter([None, "first"]).__next__):
+            self.assertEqual(self.session._find_window(), "first")
+
+    def test_the_user_is_told_when_the_window_is_not_known(self):
+        self.session.add_words(self.rec, "run")
+        with mock.patch.object(self.session, "_find_window", return_value=None):
+            self.session._note_window(self.rec)
+        self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
+
+    def test_waiting_phrases_give_up_on_their_own_minute(self):
+        self.session.add_words(self.rec, "alpha")
+        second = self.start()
+        self.session.add_words(second, "beta")
+        self.screen.focused = "second"
+        with mock.patch.object(popup_session, "RESUME_SECONDS", 0.5), \
+                self.assertLogs("natterpad.popup_session", "WARNING") as logs:
+            self.session.settle(self.rec, "Alpha.", lambda: None)
+            self.session.finish_job(self.rec)
+            started = time.monotonic()
+            self.assertFalse(self.settle("Beta.", second))
+        self.assertLess(time.monotonic() - started, 0.95)
+        self.assertEqual(len(logs.output), 2)
+
     def test_an_unknown_focus_is_not_taken_for_the_right_window(self):
-        self.rec.window = ""
-        for focused, elsewhere in (("", False), (None, True), ("second", True)):
-            self.screen.focused = focused
-            self.assertEqual(self.session._elsewhere(self.rec), elsewhere)
+        for window, focused, elsewhere in (("", "", False), ("", None, True), ("", "second", True),
+                                           (None, None, False), (None, "", True), (None, "second", True)):
+            self.rec.window, self.screen.focused = window, focused
+            self.assertEqual(self.session._elsewhere(self.rec), elsewhere, (window, focused))
 
     def test_cancel_while_the_phrase_is_being_typed(self):
         self.session.add_words(self.rec, "move lunch to Friday")
@@ -340,8 +464,8 @@ class ViewTest(unittest.TestCase):
 
     def test_a_long_queue_keeps_the_oldest_and_the_newest(self):
         cards = [plain(str(number)) for number in range(6)]
-        self.assertEqual(stack(cards).cards, (cards[0], *cards[3:]))
-        self.assertEqual(stack(cards[:2]).cards, tuple(cards[:2]))
+        self.assertEqual(stack(cards, True).cards, (cards[0], *cards[3:]))
+        self.assertEqual(stack(cards[:2], True).cards, tuple(cards[:2]))
 
 
 if __name__ == "__main__":

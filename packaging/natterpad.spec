@@ -13,7 +13,9 @@ from natterpad.desktop.icon import draw_app_icon  # noqa: E402
 
 ICON = ROOT / "build" / "natterpad.ico"
 ICON.parent.mkdir(exist_ok=True)
-draw_app_icon().save(ICON, sizes=[(size, size) for size in (16, 24, 32, 48, 64, 256)])
+SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+draw_app_icon().save(ICON, sizes=[(size, size) for size in SIZES],
+                     append_images=[draw_app_icon(size) for size in SIZES[:-1]])
 
 analysis = Analysis(
     [str(ROOT / "natterpad" / "__main__.py")],

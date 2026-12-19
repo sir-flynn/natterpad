@@ -67,5 +67,8 @@ class Sessions:
     def cancel(self) -> None:
         self.current.cancel()
 
+    def confirm(self) -> bool:
+        return self.current.confirm()
+
     def disturb(self, add_space: bool = False) -> None:
         self.current.disturb(add_space)

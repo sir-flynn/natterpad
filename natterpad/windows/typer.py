@@ -4,12 +4,13 @@ import logging
 import time
 
 from ..desktop.typer import RememberingTyper
-from .focus import WindowsFocus, held_modifiers
+from .focus import WindowsFocus, held_modifiers, shift_held
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
 
 log = logging.getLogger(__name__)
 
 _VK_BACK, _SCAN_BACK = 0x08, 0x0E
+_VK_RETURN, _SCAN_RETURN = 0x0D, 0x1C
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
 _MODIFIER_WAIT = 1.0
 
@@ -27,6 +28,13 @@ class Typer(RememberingTyper):
     def _send_delete_word(self) -> None:
         _send([_key(_VK_CONTROL, _SCAN_CONTROL), *_tap(_VK_BACK, _SCAN_BACK),
                _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
+
+    def _send_enter(self) -> bool:
+        """Never waits, because the user may be switching windows with Alt+Tab."""
+        if held_modifiers() or shift_held():
+            return False
+        _send(_tap(_VK_RETURN, _SCAN_RETURN))
+        return True
 
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:

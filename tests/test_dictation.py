@@ -17,6 +17,7 @@ class FakeDesktop:
         self.focused = "first"
         self.windows = {"first": "", "second": ""}
         self.deleted = 0
+        self.shift = False
         self.activity = None
         self.terminal = True
         self.leave_for = None  # seconds the user is away, from the next deletion
@@ -44,6 +45,12 @@ class FakeDesktop:
 
     def delete_word(self):
         self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
+
+    def enter(self):
+        if self.shift:
+            return False
+        self.type("\n")
+        return True
 
     def window(self):
         return self.focused
@@ -73,9 +80,56 @@ class EditTest(unittest.TestCase):
         self.session = Dictation(queue.Queue(), self.desktop, self.desktop, lambda: None, 10.0)
         self.rec = self.utterance()
 
+    def test_confirm_waits_for_the_corrected_phrase(self):
+        self.session.add_words(self.rec, "run the test")
+        self.assertTrue(self.session.confirm())
+        self.assertNotIn("\n", self.desktop.windows["first"])
+        self.session.settle(self.rec, "Run the tests.", lambda: None)
+        self.session.finish_job(self.rec)
+        self.assertEqual(self.desktop.windows["first"], "Run the tests. \n")
+        self.assertFalse(self.session.confirm(), "nothing is on its way, so Enter goes straight to the window")
+
+    def test_confirm_elsewhere_is_not_held_back(self):
+        self.session.add_words(self.rec, "run")
+        self.desktop.focused = "second"
+        self.assertFalse(self.session.confirm())
+
+    def test_confirm_during_a_phrase_without_words(self):
+        self.assertTrue(self.session.confirm())
+        self.session.revert(self.rec)
+        self.assertEqual(self.desktop.windows["first"], "\n")
+
+    def test_confirm_waits_for_shift_and_then_looks_at_the_window_again(self):
+        self.session.add_words(self.rec, "run")
+        self.session.confirm()
+        self.desktop.shift = True
+        threading.Timer(0.5, self.switch_and_release_shift).start()
+        threading.Timer(1.0, setattr, (self.desktop, "focused", "first")).start()
+        self.session.settle(self.rec, "Run.", lambda: None)
+        self.assertEqual(self.desktop.windows, {"first": "Run. \n", "second": ""})
+
+    def switch_and_release_shift(self):
+        self.desktop.focused = "second"
+        self.desktop.shift = False
+
+    def test_an_enter_right_after_the_last_word_is_not_taken_for_a_paste(self):
+        self.session.add_words(self.rec, "run")
+        self.session.settle(self.rec, "Run.", lambda: None)
+        typed = self.rec.typed_at
+        self.assertFalse(self.session.confirm())
+        self.assertGreaterEqual(time.monotonic() - typed, 0.2)
+
+    def test_cancel_takes_back_confirm(self):
+        self.session.add_words(self.rec, "run the tests")
+        self.session.confirm()
+        self.session.cancel()
+        self.session.settle(self.rec, "Run the tests.", lambda: None)
+        self.assertEqual(self.desktop.windows["first"], "Run the ")
+
     def utterance(self, window="first"):
         rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False, add_space=False,
-                              away_at=0.0, typed_at=0.0, retyped=0, released_at=time.monotonic())
+                              confirm=False, complete=False, away_at=0.0, typed_at=0.0, retyped=0,
+                              released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
 

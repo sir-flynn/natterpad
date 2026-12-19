@@ -32,7 +32,7 @@ def render(data: dict, today: date, colour: bool = False) -> str:
 
 
 def _heading(pen: Pen, text: str, width: int = _WIDTH) -> str:
-    return pen.heading(text) + " " + pen.quiet("─" * (width - len(text) - 1))
+    return pen.mark(text) + " " + pen.quiet("─" * (width - len(text) - 1))
 
 
 def _headline(pen: Pen, counts: dict, wpm: int) -> list[str]:
