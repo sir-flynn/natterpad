@@ -34,6 +34,14 @@ _TERMINALS = {
     "xfce4-terminal",
     "mate-terminal",
     "xterm",
+    "konsole",
+    "org.kde.konsole",
+    "kitty",
+    "alacritty",
+    "ghostty",
+    "com.mitchellh.ghostty",
+    "wezterm",
+    "foot",
 }
 
 

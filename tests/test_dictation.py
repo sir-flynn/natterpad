@@ -229,6 +229,27 @@ class EditTest(unittest.TestCase):
         self.settle("Run the test now, please.")
         self.check("Run the tests now please ", deleted=0)
 
+    def test_name_split_across_a_window_change_keeps_the_held_words(self):
+        self.desktop.terminal = False
+        self.say("Open What's")
+        self.desktop.focused = "second"
+        self.say("app now")
+        self.say("and reply to Sam")
+        self.come_back_soon()
+        self.settle("Open WhatsApp now and reply to Sam.")
+        self.check("Open What's app now and reply to Sam ", deleted=0)
+
+    def test_cancel_just_after_returning_removes_one_word(self):
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        self.say("now please")
+        self.desktop.focused = "first"
+        self.rec.text = "Run the test now, please. "  # the review, not typed yet
+        self.session.cancel()
+        self.rec.away_at = 0.0
+        self.session._sync(self.rec)
+        self.check("Run the now please")
+
     def test_window_change_part_way_through_a_correction(self):
         for terminal, expected in ((True, "We went home, then slept well. "), (False, "I went home then slept well ")):
             with self.subTest(terminal=terminal):

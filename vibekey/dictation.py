@@ -52,7 +52,7 @@ class Dictation:
 
     rec.text is what a phrase should show and rec.screen is what has been typed.
     They differ while another window is focused, and _sync brings them together.
-    rec.fallback is the uncorrected text, used when it is not safe to delete.
+    rec.fallback always begins with rec.screen. It replaces rec.text when it is not safe to delete.
     """
 
     def __init__(self, jobs: queue.Queue, typer: Typer, focus: Focus,
@@ -102,7 +102,8 @@ class Dictation:
             rec = next(iter(self._phrases()), None)
             if rec is None or not rec.screen.strip() or self._elsewhere(rec):
                 return
-            pending = rec.text[len(rec.screen):] if rec.text.startswith(rec.screen) else ""
+            whole = rec.text if rec.text.startswith(rec.screen) else rec.fallback
+            pending = whole[len(rec.screen):]
             rec.screen, removed = drop_last_word(rec.screen)
             rec.text = rec.fallback = rec.screen + pending.lstrip()
             rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
@@ -117,9 +118,11 @@ class Dictation:
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""
         with self._typing:
-            uncorrected = self._typer.typeable(f"{rec.text.rstrip()} {text}".lstrip())
             rec.text = self._typer.typeable(append_words(rec.text, text))
-            rec.fallback = rec.text if rec.text.startswith(rec.screen) else uncorrected
+            if rec.text.startswith(rec.screen):
+                rec.fallback = rec.text
+            else:
+                rec.fallback = self._typer.typeable(f"{rec.fallback.rstrip()} {text}")
         self._sync(rec)
 
     def settle(self, rec: Recording, reviewed: str) -> bool:
@@ -139,7 +142,7 @@ class Dictation:
                 shown = self._typer.typeable(reviewed).strip()
                 shown = remove_cuts(shown, rec.text, rec.cuts) if shown else live.strip()
                 rec.text = shown + " " if shown else ""
-            rec.fallback = live
+            rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
         return self._finish(rec)
 
@@ -190,7 +193,7 @@ class Dictation:
                             return False
                     else:
                         log.info("keeping the live text; the cursor may have moved")
-                        rec.text = rec.fallback if rec.fallback.startswith(rec.screen) else rec.screen
+                        rec.text = rec.fallback
                 if rec.screen == rec.text:
                     return True
                 self._type_next_word(rec)
@@ -213,6 +216,7 @@ class Dictation:
             if self._away(rec):
                 return False
             self._type_next_word(rec)
+        rec.fallback = rec.screen
         return True
 
     def _type_next_word(self, rec: Recording) -> None:
