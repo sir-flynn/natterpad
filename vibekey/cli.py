@@ -1,4 +1,4 @@
-"""The `vibekey` command: settings, names, stats and restart."""
+"""The `vibekey` command: settings, names, stats, battery and restart."""
 import argparse
 import logging
 import sys
@@ -7,8 +7,10 @@ from . import names, report, settings
 from .terminal import Pen, use_colour
 
 if sys.platform == "win32":
+    from .windows.battery import ask
     from .windows.control import restart
 else:
+    from .linux.battery import ask
     from .linux.control import restart
 
 _APPLY = "Run `vibekey restart` to use it."
@@ -43,6 +45,8 @@ def _parser() -> argparse.ArgumentParser:
     report.add_arguments(options)
     options.set_defaults(run=report.run)
 
+    commands.add_parser("battery", help="show the keypad's battery level").set_defaults(
+        run=lambda _options: _show_battery())
     commands.add_parser("restart", help="restart VibeKey to use new settings").set_defaults(
         run=lambda _options: restart())
     return parser
@@ -62,6 +66,16 @@ def _show_settings() -> None:
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
         print(f"  {pen.heading(f'{name:<12}')}{shown}{pen.quiet(item.help + source)}")
     print("\n  Change one with: vibekey settings set talk-key F15\n")
+
+
+def _show_battery() -> None:
+    try:
+        battery = ask()
+    except PermissionError:
+        raise OSError("not allowed to ask the keypad. Run ./install.sh again to allow it") from None
+    if battery is None:
+        raise OSError("the keypad did not answer. Press one of its keys to wake it, then try again")
+    print(f"Keypad battery: {battery}")
 
 
 def _set(options: argparse.Namespace) -> None:

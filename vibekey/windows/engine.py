@@ -5,18 +5,22 @@ import threading
 import time
 from collections.abc import Callable
 
+from ..battery_monitor import BatteryMonitor
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
+from ..popup_session import PopupDictation
 from ..recording import Recording
 from ..settings import get, keys
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
+from .battery import ask
 from .focus import WindowsFocus
 from .key_filter import Action, KeyFilter
 from .keyboard_hook import KeyboardHook
 from .microphone import Microphone
 from .model import load_model
 from .phrase_watch import PhraseWatch
+from .popup import LayeredPopup
 from .tray import Look, Tray
 from .typer import Typer
 
@@ -57,17 +61,25 @@ class Engine:
         self._tray.show(Look.BUSY, "Loading the speech model")
         model, gpu_failed = load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
-        self._session = Dictation(jobs, self._typer, self._focus, self._record,
-                                  STALE_SECONDS[model.model.device], in_place=get("correction") == "on")
+        popup = LayeredPopup()
+        self._session = self._make_session(jobs, popup, STALE_SECONDS[model.model.device])
+        battery = BatteryMonitor(ask, lambda: self._session.busy, popup, self._tray.show_battery)
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
-                         args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
+                         args=(jobs, Transcriber(model), self._session, self._on_fatal,
+                               battery.phrase_done)).start()
+        battery.start()
         KeyboardHook(KeyFilter(self._actions.put, *keys())).start()
         self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
         if gpu_failed:
             self._ready_text += ". The GPU didn't work, see the log"
         log.info("dictation ready")
         self._tray.show(Look.READY, self._ready_text, notify=True)
+
+    def _make_session(self, jobs: queue.Queue, popup: LayeredPopup, stale_seconds: float) -> Dictation:
+        if get("display") == "popup":
+            return PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup)
+        return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
 
     def _act(self, action: Action) -> None:
         match action:

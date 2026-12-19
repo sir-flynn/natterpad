@@ -7,16 +7,12 @@ import time
 from ..cleanup import drop_last_word
 from .focus import WindowsFocus, held_modifiers, is_terminal
 from .text import typeable
-from .winapi import (
-    INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32,
-)
+from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
 
 log = logging.getLogger(__name__)
 
 _VK_BACK, _SCAN_BACK = 0x08, 0x0E
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
-_VK_SHIFT = 0x10
-_LEFT, _RIGHT = (0x25, 0x4B), (0x27, 0x4D)  # virtual key and scan code
 _MODIFIER_WAIT = 1.0
 
 
@@ -30,8 +26,7 @@ class Typer:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._typed = ""  # before the cursor
-        self._after = ""  # after it, while a correction is made
+        self._typed = ""
         self._window = ""
         self._focus = WindowsFocus()
 
@@ -47,14 +42,6 @@ class Typer:
             self._follow_window()
             self._backspace(count)
 
-    def move(self, count: int) -> None:
-        with self._lock:
-            self._follow_window()
-            self._track_move(count)
-            key = _RIGHT if count > 0 else _LEFT
-            release = [*_release_modifiers(), _key(_VK_SHIFT, flags=KEYEVENTF_KEYUP)]  # Shift would select
-            _send([*release, *_tap(*key, flags=KEYEVENTF_EXTENDEDKEY) * abs(count)])
-
     def delete_word(self) -> None:
         with self._lock:
             self._follow_window()
@@ -69,20 +56,13 @@ class Typer:
     def forget(self) -> None:
         """The cursor may have moved, so earlier text is no longer known to be before it."""
         with self._lock:
-            self._typed = self._after = ""
-
-    def _track_move(self, count: int) -> None:
-        if count > len(self._after) or -count > len(self._typed):
-            self._typed = self._after = ""  # past the text that is known
-            return
-        whole, cursor = self._typed + self._after, len(self._typed) + count
-        self._typed, self._after = whole[:cursor], whole[cursor:]
+            self._typed = ""
 
     def _follow_window(self) -> None:
         window = self._focus.window()
         if window != self._window:
             self._window = window
-            self._typed = self._after = ""
+            self._typed = ""
 
     def _backspace(self, count: int) -> None:
         self._typed = self._typed[:max(0, len(self._typed) - count)]

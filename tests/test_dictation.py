@@ -16,12 +16,10 @@ class FakeDesktop:
     def __init__(self):
         self.focused = "first"
         self.windows = {"first": "", "second": ""}
-        self.behind = {"first": 0, "second": 0}  # characters after the cursor
         self.deleted = 0
-        self.moved = 0
         self.activity = None
         self.terminal = True
-        self.leave_for = None  # seconds the user is away, from the next deletion or move
+        self.leave_for = None  # seconds the user is away, from the next deletion
         self.on_key = None  # called before each change to the window
         self.switch_after = None  # characters typed before the user changes window
 
@@ -30,7 +28,7 @@ class FakeDesktop:
 
     def type(self, text):
         for char in text:
-            self._change(lambda before, char=char: before + char)
+            self.windows[self.focused] += char
         if self.switch_after is not None and len(self.windows["first"]) >= self.switch_after:
             self.focused, self.switch_after = "second", None
 
@@ -38,28 +36,14 @@ class FakeDesktop:
         self.deleted += count
         if self.on_key:
             self.on_key()
-        self._change(lambda before: before[:-count])
-        self._leave()
-
-    def move(self, count):
-        self.moved += abs(count)
-        self.behind[self.focused] -= count
-        assert 0 <= self.behind[self.focused] <= len(self.windows[self.focused])
-        self._leave()
-
-    def _change(self, edit):
-        text = self.windows[self.focused]
-        cursor = len(text) - self.behind.get(self.focused, 0)
-        self.windows[self.focused] = edit(text[:cursor]) + text[cursor:]
-
-    def _leave(self):
+        self.windows[self.focused] = self.windows[self.focused][:-count]
         if self.leave_for:
             self.focused = "second"
             threading.Timer(self.leave_for, setattr, (self, "focused", "first")).start()
             self.leave_for = None
 
     def delete_word(self):
-        self._change(lambda before: drop_last_word(before)[0])
+        self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
 
     def window(self):
         return self.focused
@@ -91,7 +75,7 @@ class EditTest(unittest.TestCase):
 
     def utterance(self, window="first"):
         rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False, add_space=False,
-                              away_at=0.0, typed_at=0.0, retyped=0, behind=0, released_at=time.monotonic())
+                              away_at=0.0, typed_at=0.0, retyped=0, released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
 
@@ -125,41 +109,6 @@ class EditTest(unittest.TestCase):
             self.say("Hello there.", rec)
             self.settle(reviewed, rec)
         self.check("Hello there. Hello there. ", deleted=0)
-
-    LONG = "I went home than we had some dinner and later on everyone slept"
-
-    def test_only_the_mistakes_are_touched(self):
-        self.say(self.LONG)
-        self.settle(self.LONG.replace("home than", "home, then") + ".")
-        self.check("I went home, then we had some dinner and later on everyone slept. ", deleted=1)
-        self.assertEqual(self.desktop.behind["first"], 0)
-
-    def test_retype_setting_uses_no_arrow_keys(self):
-        self.session = Dictation(queue.Queue(), self.desktop, self.desktop, lambda: None, 10.0, in_place=False)
-        self.session._live.append(self.rec)
-        self.say(self.LONG)
-        self.settle(self.LONG.replace("than", "then"))
-        self.check(self.LONG.replace("than", "then") + " ")
-        self.assertEqual(self.desktop.moved, 0)
-
-    def test_leaving_while_the_cursor_is_back_at_a_mistake(self):
-        fixed = self.LONG.replace("than", "then")
-        for terminal, expected in ((True, fixed + " "), (False, self.LONG + " ")):
-            with self.subTest(terminal=terminal):
-                self.setUp()
-                self.desktop.terminal = terminal
-                self.say(self.LONG)
-                self.desktop.leave_for = 0.1
-                self.settle(fixed)
-                self.check(expected)
-                self.assertEqual(self.rec.behind, 0)
-
-    def test_cancel_after_an_interrupted_correction_returns_to_the_end(self):
-        self.say(self.LONG)
-        self.desktop.move(-20)
-        self.rec.behind = 20
-        self.session.cancel()
-        self.check(self.LONG.removesuffix("slept"))
 
     def test_cancelled_word_stays_deleted(self):
         self.say("Send it now")
@@ -319,7 +268,7 @@ class EditTest(unittest.TestCase):
         self.check("Run the now please")
 
     def test_window_change_part_way_through_a_correction(self):
-        for terminal, expected in ((True, "We went home, then slept well. "), (False, "I went home then slept well. ")):
+        for terminal, expected in ((True, "We went home, then slept well. "), (False, "I went home then slept well ")):
             with self.subTest(terminal=terminal):
                 self.setUp()
                 self.desktop.terminal = terminal

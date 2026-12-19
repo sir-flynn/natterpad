@@ -11,15 +11,14 @@ from typing import Protocol
 from .cleanup import append_words, drop_last_word
 from .config import RESUME_DELAY, RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
-from .edits import Edit, find_edits, worth_moving_for
 from .recording import Recording
 
 log = logging.getLogger(__name__)
 
-_CHUNK = 8  # characters deleted or moved over between checks that the window is still focused
+_CHUNK = 8  # characters deleted between checks that the window is still focused
 _NEXT_WORD = re.compile(r"\s*\S+|\s+")
 _YIELD = 0.002  # lets a waiting keypad key in between words
-_OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
+OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
 
 
 class Typer(Protocol):
@@ -31,9 +30,6 @@ class Typer(Protocol):
     def type(self, text: str) -> None: ...
 
     def backspace(self, count: int) -> None: ...
-
-    def move(self, count: int) -> None:
-        """Move the cursor right by this many characters, or left if negative."""
 
     def delete_word(self) -> None: ...
 
@@ -60,14 +56,12 @@ class Dictation:
     """
 
     def __init__(self, jobs: queue.Queue, typer: Typer, focus: Focus,
-                 start_recording: Callable[[], Recording | None], stale_seconds: float,
-                 in_place: bool = True) -> None:
+                 start_recording: Callable[[], Recording | None], stale_seconds: float) -> None:
         self._jobs = jobs
         self._typer = typer
         self._focus = focus
         self._start_recording = start_recording
         self._stale_seconds = stale_seconds  # a review finished later than this is not used
-        self._in_place = in_place  # move the cursor to each mistake, rather than retype the end
         self._resumed_at = 0.0  # when a phrase last stopped waiting for its window
         self._typing = threading.Lock()  # held while keys are sent
         self._lock = threading.Lock()  # guards the two fields below, and is only held briefly
@@ -104,10 +98,8 @@ class Dictation:
     def cancel(self) -> None:
         """Delete the previous word in the focused window. One press, one word."""
         with self._typing:
-            rec = next(iter(self._phrases()), None)
-            if rec and rec.behind and not self._elsewhere(rec):
-                self._return_to_end(rec)
             self._typer.delete_word()
+            rec = next(iter(self._phrases()), None)
             if rec is None or not rec.screen.strip() or self._elsewhere(rec):
                 return
             whole = rec.text if rec.text.startswith(rec.screen) else rec.fallback
@@ -207,89 +199,42 @@ class Dictation:
             with self._typing:
                 if self._away(rec):
                     return False
-                if rec.behind or not rec.text.startswith(rec.screen):
+                if not rec.text.startswith(rec.screen):
                     if self._can_delete(rec):
                         if not self._correct(rec):
                             return False
                     else:
                         log.info("keeping the live text; the cursor may have moved")
-                        rec.text, rec.behind = rec.fallback, 0
+                        rec.text = rec.fallback
                 if rec.screen == rec.text:
                     return True
-                self._type_next_word(rec, rec.text)
+                self._type_next_word(rec)
             time.sleep(_YIELD)
 
     def _correct(self, rec: Recording) -> bool:
-        """Make the screen match rec.text. False if the window changes part-way.
+        """Retype what differs after the shared start. False if the window changes part-way.
 
         The typing lock is held throughout, so a keypad key cannot land in half-corrected text.
         """
-        edits = find_edits(rec.screen, rec.text)
-        if not self._in_place or not worth_moving_for(edits, rec.screen, rec.text):
-            return self._move(rec, 0) and self._retype_end(rec, rec.text)
-        if edits[0].end == len(rec.screen):
-            last = edits.pop(0)
-            if not self._move(rec, 0) or not self._retype_end(rec, rec.screen[:last.start] + last.new):
-                return False
-        return all(self._edit(rec, edit) for edit in edits) and self._move(rec, 0)
-
-    def _edit(self, rec: Recording, edit: Edit) -> bool:
-        """Change one place inside the text. The old words go last, so leaving can't lose any."""
-        before, after = rec.screen[:edit.end], rec.screen[edit.end:]
-        if not self._move(rec, len(after)) or self._away(rec):
-            return False
-        if edit.new:
-            self._typer.type(edit.new)
-            rec.screen = rec.fallback = before + edit.new + after
-            rec.typed_at = time.monotonic()
-        if edit.end > edit.start:
-            if not self._move(rec, len(edit.new + after)) or self._away(rec):
-                return False
-            self._typer.backspace(edit.end - edit.start)
-            rec.screen = rec.fallback = before[:edit.start] + edit.new + after
-            rec.retyped += edit.end - edit.start
-            rec.typed_at = time.monotonic()
-        return True
-
-    def _move(self, rec: Recording, behind: int) -> bool:
-        """Put the cursor this many characters before the end. False if the window changes."""
-        while rec.behind != behind:
+        while not rec.text.startswith(rec.screen):
             if self._away(rec):
                 return False
-            step = max(-_CHUNK, min(_CHUNK, rec.behind - behind))
-            self._typer.move(step)
-            rec.behind -= step
-            rec.typed_at = time.monotonic()
-        return True
-
-    def _return_to_end(self, rec: Recording) -> None:
-        """After an interrupted correction, unless a click has already moved the cursor."""
-        if not self._focus.clicks_move_cursor():
-            self._typer.move(rec.behind)
-        rec.behind = 0
-
-    def _retype_end(self, rec: Recording, target: str) -> bool:
-        """Retype what differs after the shared start. False if the window changes part-way."""
-        while not target.startswith(rec.screen):
-            if self._away(rec):
-                return False
-            extra = len(rec.screen) - len(os.path.commonprefix([rec.screen, target]))
+            extra = len(rec.screen) - len(os.path.commonprefix([rec.screen, rec.text]))
             count = min(extra, _CHUNK)
             self._typer.backspace(count)
             rec.screen = rec.screen[:-count]
             rec.retyped += count
             rec.typed_at = time.monotonic()
-        rec.fallback = target
-        while rec.screen != target:
+        while rec.screen != rec.text:
             if self._away(rec):
                 return False
-            self._type_next_word(rec, target)
+            self._type_next_word(rec)
         rec.fallback = rec.screen
         return True
 
-    def _type_next_word(self, rec: Recording, target: str) -> None:
+    def _type_next_word(self, rec: Recording) -> None:
         """Whole words, so that Cancel never finds half of one."""
-        added = _NEXT_WORD.match(target, len(rec.screen)).group()
+        added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
         self._typer.type(added)
         rec.screen += added
         rec.typed_at = time.monotonic()
@@ -305,7 +250,7 @@ class Dictation:
         if not rec.typed_at:
             return False
         activity = self._focus.last_activity()
-        since = max(rec.typed_at + _OWN_KEYS, rec.away_at + RESUME_DELAY)
+        since = max(rec.typed_at + OWN_KEYS, rec.away_at + RESUME_DELAY)
         return activity is not None and activity > since
 
     def _elsewhere(self, rec: Recording) -> bool:

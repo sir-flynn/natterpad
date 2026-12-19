@@ -11,7 +11,7 @@
 
 [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
-Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the mistakes corrected. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
 <p>
 <picture>
@@ -132,11 +132,13 @@ vibekey restart                         # use the changes
 | --- | --- | --- |
 | `talk-key` | `F13` | Hold to dictate |
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
-| `correction` | `on` | Fix each phrase when the key is released. `retype` rewrites the end instead of using the arrow keys, for apps where those misbehave. `off` skips it |
+| `correction` | `on` | Check each phrase again when the key is released |
+| `display` | `live` | `live` types words into the window as you talk. `popup` shows them in a [pop-up](#the-pop-up) first |
 | `stats` | `on` | Count words and time |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+| `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
 
@@ -147,6 +149,24 @@ On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device c
 Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
+
+### The pop-up
+
+After `vibekey settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
+
+- The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
+- If you press Enter early, the phrase is typed after it. Nothing is lost.
+- If you switch windows, the phrase waits in the pop-up for a minute for you to come back.
+- It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
+- On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
+
+This is new, and has not been tried with a real keypad yet.
+
+### Battery warning
+
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `vibekey battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes.
+
+If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Your stats
 
@@ -205,7 +225,7 @@ Not at the moment. It looks for the AU05 specifically.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
-- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too. VibeKey only ever asks it for the battery level.
 
 Please report security problems [privately](SECURITY.md).
 

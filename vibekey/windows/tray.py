@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pystray
 
+from ..battery import Battery
 from ..config import STATS_FILE
 from ..names import create_names_file
 from ..dashboard import render
@@ -35,8 +36,11 @@ class Tray:
         self._lock = threading.RLock()
         self._images = {look: draw_icon(*look.value) for look in Look}
         self._shown = (Look.BUSY, "Starting")
+        self._battery: Battery | None = None
         self._icon = pystray.Icon("VibeKey", self._images[Look.BUSY], "VibeKey: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
+            pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
+                             visible=lambda _item: self._battery is not None),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: _show_stats()),
             pystray.MenuItem("Settings", lambda: _open_settings()),
@@ -80,6 +84,11 @@ class Tray:
                     self._icon.notify(text, "VibeKey")
             except Exception:
                 log.exception("could not update the tray icon")
+
+    def show_battery(self, battery: Battery) -> None:
+        with self._lock:
+            self._battery = battery
+            self._icon.update_menu()
 
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""

@@ -59,15 +59,6 @@ def _switch(value: str) -> str:
     raise ValueError("choose on or off")
 
 
-def _correction(value: str) -> str:
-    if value.casefold() == "retype":
-        return "retype"
-    try:
-        return _switch(value)
-    except ValueError:
-        raise ValueError("choose on, retype or off") from None
-
-
 @dataclass(frozen=True)
 class Setting:
     default: str
@@ -83,12 +74,17 @@ AUTOMATIC = "automatic"
 SETTINGS = {
     "talk-key": Setting("F13", _key(), "hold this key to dictate"),
     "cancel-key": Setting("F14", _key(NO_KEY), "press this key to delete the previous word"),
-    "correction": Setting("on", _correction, "fix each phrase on release: on, retype (no arrow keys) or off"),
+    "correction": Setting("on", _switch, "check each phrase again when the key is released"),
+    "display": Setting("live", _one_of("live", "popup"), "live types as you talk, popup shows words first"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
     "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),
     "compute": Setting(AUTOMATIC, _text, "CTranslate2 compute type, such as int8"),
 }
+
+
+if not WINDOWS:  # Windows takes a whole phrase at once
+    SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 
 
 def get(name: str) -> str:

@@ -1,0 +1,80 @@
+import json
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from vibekey.popup import plain
+
+if sys.platform == "linux":
+    from vibekey.linux.popup import HelperPopup
+
+_FAKE = """
+import sys
+print("ready", flush=True)
+for line in sys.stdin:
+    if "die" in line:
+        sys.exit()
+    with open(sys.argv[1], "a") as file:
+        file.write(line)
+"""
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux only")
+class HelperPopupTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name, "seen")
+
+    def popup(self, code):
+        popup = HelperPopup((sys.executable, "-c", code, str(self.path)))
+        self.addCleanup(self.stop, popup)
+        return popup
+
+    def stop(self, popup):
+        if popup._proc:
+            popup._proc.kill()
+            popup._proc.communicate()
+
+    def seen(self, count):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            lines = self.path.read_text().splitlines() if self.path.exists() else []
+            if len(lines) >= count:
+                break
+            time.sleep(0.02)
+        return [json.loads(line) for line in lines]
+
+    def test_shows_and_hides(self):
+        popup = self.popup(_FAKE)
+        self.assertTrue(popup.start())
+        popup.show(plain("it's\nhere", 1.5))
+        popup.hide()
+        self.assertEqual(self.seen(2), [{"runs": [["it's\nhere", False]], "seconds": 1.5}, {}])
+
+    def test_comes_back_after_its_helper_dies(self):
+        popup = self.popup(_FAKE)
+        popup.show(plain("die"))
+        deadline = time.monotonic() + 5
+        while (popup._proc is None or popup._proc.poll() is None) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        dead = popup._proc
+        self.addCleanup(dead.communicate)
+        popup.show(plain("again"))
+        self.assertEqual(self.seen(1)[0]["runs"], [["again", False]])
+
+    def test_a_desktop_that_cannot_show_it(self):
+        popup = self.popup("import sys; sys.exit('no display')")
+        with self.assertLogs("vibekey.linux.popup", "WARNING") as logs:
+            self.assertFalse(popup.start())
+            popup.show(plain("private words"))
+            time.sleep(0.2)
+            self.assertFalse(popup.start())
+        self.assertEqual(len(logs.output), 1, "it is not tried again and again")
+        self.assertNotIn("private", logs.output[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

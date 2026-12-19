@@ -7,7 +7,7 @@ cd "$root"
 [[ $root =~ ^[A-Za-z0-9/._+-]+$ ]] || { echo "Move this folder to a path without spaces or symbols: $root" >&2; exit 1; }
 sudo install -m 644 deploy/70-vibekey.rules /etc/udev/rules.d/70-vibekey.rules
 sudo udevadm control --reload
-sudo udevadm trigger --subsystem-match=input --action=change
+sudo udevadm trigger --subsystem-match=input --subsystem-match=hidraw --action=change
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 sed "s|@VIBEKEY_ROOT@|$root|g" deploy/vibekey.service \
   > "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/vibekey.service"

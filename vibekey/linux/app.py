@@ -12,14 +12,18 @@ from typing import TextIO
 
 from evdev import UInput
 
+from ..battery_monitor import BatteryMonitor
 from ..config import RESCAN_SECONDS, STALE_SECONDS
 from ..dictation import Dictation
+from ..popup_session import PopupDictation
 from ..settings import get
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
+from .battery import ask
 from .focus import DesktopFocus
 from .keypad import Keypad, find_keyboard
 from .model import load_model
+from .popup import HelperPopup
 from .recorder import start_recording
 from .typer import Typer
 
@@ -44,15 +48,24 @@ def claim_instance() -> TextIO:
     return lock
 
 
+def make_session(jobs: queue.Queue, popup: HelperPopup, stale_seconds: float) -> Dictation:
+    typer, focus = Typer(), DesktopFocus()
+    if get("display") == "popup" and popup.start():
+        return PopupDictation(jobs, typer, focus, start_recording, stale_seconds, popup)
+    return Dictation(jobs, typer, focus, start_recording, stale_seconds)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     _lock = claim_instance()  # held until the process ends
     jobs: queue.Queue = queue.Queue()
     model = load_model()
-    session = Dictation(jobs, Typer(), DesktopFocus(), start_recording,
-                        STALE_SECONDS[model.model.device], in_place=get("correction") == "on")
+    popup = HelperPopup()
+    session = make_session(jobs, popup, STALE_SECONDS[model.model.device])
+    battery = BatteryMonitor(ask, lambda: session.busy, popup)
+    battery.start()
     worker = threading.Thread(target=dictation_worker, daemon=True,
-                              args=(jobs, Transcriber(model), session, partial(os._exit, 1)))
+                              args=(jobs, Transcriber(model), session, partial(os._exit, 1), battery.phrase_done))
     worker.start()
     dev = wait_for_keyboard()
     passthrough = UInput.from_device(dev, name="vibekey-passthrough")

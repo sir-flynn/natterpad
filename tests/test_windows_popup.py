@@ -1,0 +1,77 @@
+"""A real window. Needs a Windows desktop."""
+import ctypes
+import sys
+import time
+import unittest
+from ctypes import wintypes
+
+if sys.platform != "win32":
+    raise unittest.SkipTest("Windows only")
+
+import tkinter
+
+from PIL import ImageGrab
+
+from vibekey.changes import mark_changes
+from vibekey.popup import plain, view
+from vibekey.windows.battery import ask
+from vibekey.windows.popup import LayeredPopup
+from vibekey.windows.winapi import user32
+
+
+class LayeredPopupTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tkinter.Tk()
+        self.addCleanup(self.root.destroy)
+        self.root.focus_force()
+        self.popup = LayeredPopup()
+        self.addCleanup(self.popup.hide)
+        self.pump(0.5)
+
+    def pump(self, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.root.update()
+            time.sleep(0.01)
+
+    def visible(self):
+        return bool(user32.IsWindowVisible(wintypes.HWND(self.popup.handle)))
+
+    def area(self):
+        area = wintypes.RECT()
+        user32.GetWindowRect(wintypes.HWND(self.popup.handle), ctypes.byref(area))
+        return area
+
+    def test_never_takes_the_focus_or_clicks(self):
+        before = user32.GetForegroundWindow()
+        self.popup.show(view(mark_changes("tell Sam", "Tell Sam.")))
+        self.pump(0.5)
+        self.assertTrue(self.visible())
+        self.assertEqual(user32.GetForegroundWindow(), before)
+        area = self.area()
+        self.assertGreater(area.right - area.left, 300)
+        middle = wintypes.POINT((area.left + area.right) // 2, (area.top + area.bottom) // 2)
+        self.assertNotEqual(user32.WindowFromPoint(middle), self.popup.handle)
+        picture = ImageGrab.grab((area.left, area.top, area.right, area.bottom), include_layered_windows=True)
+        colours = {colour for _, colour in picture.convert("RGB").getcolors(1 << 20)}
+        self.assertTrue({(0x12, 0x34, 0x3B), (0xFF, 0xC1, 0x45)} <= colours)
+
+    def test_hides_by_itself_or_when_told(self):
+        self.popup.show(plain("Hello", 0.3))
+        self.pump(0.2)
+        self.assertTrue(self.visible())
+        self.pump(0.6)
+        self.assertFalse(self.visible())
+        self.popup.show(plain("Hello"))
+        self.pump(0.5)
+        self.assertTrue(self.visible())
+        self.popup.hide()
+        self.pump(0.3)
+        self.assertFalse(self.visible())
+
+    def test_no_battery_level_without_a_keypad(self):
+        self.assertIsNone(ask())
+
+
+if __name__ == "__main__":
+    unittest.main()

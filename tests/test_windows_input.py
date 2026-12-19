@@ -58,24 +58,6 @@ class TypingTest(unittest.TestCase):
         self.typer.type("work")
         self.assertEqual(self.shown(), "Café costs £5, it's \"ok\" work")
 
-    def test_edit_in_the_middle(self):
-        self.typer.type("one too three")
-        self.typer.move(-6)
-        self.typer.backspace(2)
-        self.typer.type("wo")
-        self.typer.move(6)
-        self.typer.type("!")
-        self.assertEqual(self.shown(), "one two three!")
-        self.assertEqual(self.typer._typed, "one two three!")
-
-    def test_moving_with_shift_held_selects_nothing(self):
-        self.typer.type("abcdef")
-        _send([_key(0x10, 0x2A)])
-        self.addCleanup(_send, [_key(0x10, 0x2A, KEYEVENTF_KEYUP)])
-        self.typer.move(-3)
-        self.typer.type("-")
-        self.assertEqual(self.shown(), "abc-def")
-
     def test_held_ctrl_does_not_delete_words(self):
         self.typer.type("keep these words abc")
         self.assertEqual(self.shown(), "keep these words abc")
