@@ -14,6 +14,8 @@ from ..config import RESUME_DELAY
 class WatchedFocus(Protocol):
     def window(self) -> str: ...
 
+    def clicks_move_cursor(self) -> bool: ...
+
 
 class Pointer(Protocol):
     def clicked(self) -> bool:

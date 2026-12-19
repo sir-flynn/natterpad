@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Linux Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
 </picture>
 </p>
 
@@ -15,7 +15,7 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
-  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation on Linux. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
 </picture>
 </p>
 
@@ -89,7 +89,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Setup`.
 3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
-4. Wait for the tray icon near the clock to turn green. The first start downloads what your computer needs:
+4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
-- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop.
+- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
@@ -136,11 +136,13 @@ vibekey restart                         # use the changes
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
 
+**Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
+
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. Set the keypad to send the same key in Ulanzi Studio.
 
 On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
 
-Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`.
+Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -197,7 +199,7 @@ Not at the moment. It looks for the AU05 specifically.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.

@@ -145,6 +145,16 @@ class EditTest(unittest.TestCase):
         self.say("then commit", self.utterance())
         self.check("Run the tests Then commit", deleted=0)
 
+    def test_no_space_once_the_cursor_may_have_moved(self):
+        for order in ((True, False), (False, True)):
+            with self.subTest(order):
+                self.setUp()
+                self.say("Run the tests")
+                for add_space in order:
+                    self.session.disturb(add_space)
+                self.settle("Run the test.")
+                self.check("Run the tests", deleted=0)
+
     def test_keyboard_or_mouse_stops_the_review_edit(self):
         self.say("Run the tests")
         self.desktop.activity = time.monotonic() + 1

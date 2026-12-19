@@ -116,24 +116,20 @@ def overridden(name: str) -> bool:
     return _environment(name) is not None
 
 
-def saved() -> dict[str, str]:
+def saved() -> dict:
+    """The settings file's contents, or nothing if it is damaged."""
     try:
-        data = json.loads(settings_file().read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        return {}
+        return _read()
     except (OSError, ValueError) as err:
-        log.warning("cannot read %s (%s); using the defaults", settings_file(), type(err).__name__)
+        log.warning("%s; using the defaults", err)
         return {}
-    return data if isinstance(data, dict) else {}
 
 
 def change(name: str, value: str) -> str:
     """Check and save one setting. Raises ValueError with advice when the value is no good."""
     value = SETTINGS[name].parse(value)
-    data = {**saved(), name: value}
-    talk, cancel = (data.get(key, SETTINGS[key].default) for key in ("talk-key", "cancel-key"))
-    if talk == cancel:
-        raise ValueError(f"{talk} is already used by the other key")
+    data = {**_read(), name: value}
+    _check_keys(name, data)
     _save(data)
     return value
 
@@ -143,9 +139,31 @@ def reset(name: str | None = None) -> None:
     if name is None:
         _save({})
         return
-    data = saved()
+    data = _read()
     data.pop(name, None)
+    _check_keys(name, data)
     _save(data)
+
+
+def _read() -> dict:
+    """Raises ValueError if the file is damaged, so that a change can't wipe the other settings."""
+    path = settings_file()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return {}
+    except (ValueError, RecursionError):
+        data = None
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} is damaged. Correct it, or run `vibekey settings reset` to start again")
+    return data
+
+
+def _check_keys(changed: str, data: dict) -> None:
+    names = ("talk-key", "cancel-key")
+    talk, cancel = (_usable(name, data.get(name)) or SETTINGS[name].default for name in names)
+    if changed in names and talk == cancel:
+        raise ValueError(f"{talk} is already used by {names[changed == names[0]]}. Change that one first")
 
 
 def _environment(name: str) -> str | None:

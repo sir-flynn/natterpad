@@ -2,12 +2,11 @@
 import argparse
 import logging
 import os
-import subprocess
 import sys
 
 from ..desktop.logs import start_logging
+from .control import start
 from .engine import WindowsEngine
-from .environment import fresh_environment
 from .instance import Instance, stop_running
 from .paths import LOG_FILE
 from .self_test import run_self_test
@@ -32,8 +31,7 @@ class App:
         self._tray.run(on_ready=WindowsEngine(self._tray, on_fatal=self.restart).run)
 
     def restart(self) -> None:
-        command = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "vibekey"]
-        subprocess.Popen([*command, "--restarted"], env=fresh_environment())
+        start("--restarted")
         self.quit()
 
     def quit(self) -> None:

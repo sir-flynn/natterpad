@@ -12,7 +12,7 @@ if sys.platform == "win32":
     raise unittest.SkipTest("needs file locks")
 
 from vibekey.macos import instance
-from vibekey.macos.key_codes import CODES, TAB, switches_window
+from vibekey.macos.key_codes import CODES, TAB, leaves_text_alone
 from vibekey.macos.privacy_pages import control_page
 
 _HOLD_LOCK = "import sys, time; from pathlib import Path; from vibekey.macos import instance; " \
@@ -25,11 +25,12 @@ class KeyCodeTest(unittest.TestCase):
         self.assertEqual((CODES["F13"], CODES["F14"], CODES["none"]), (105, 107, None))
 
     def test_switching_windows_is_not_an_edit(self):
-        self.assertTrue(switches_window(TAB, command=True, control=False))
-        self.assertTrue(switches_window(0x7B, command=False, control=True))
-        self.assertFalse(switches_window(TAB, command=False, control=False))
-        self.assertFalse(switches_window(0x7B, command=False, control=False))
-        self.assertFalse(switches_window(0x09, command=True, control=False), "Command+V pastes")
+        self.assertTrue(leaves_text_alone(0x48, command=False, control=False), "volume")
+        self.assertTrue(leaves_text_alone(TAB, command=True, control=False))
+        self.assertTrue(leaves_text_alone(0x7B, command=False, control=True))
+        self.assertFalse(leaves_text_alone(TAB, command=False, control=False))
+        self.assertFalse(leaves_text_alone(0x7B, command=False, control=False))
+        self.assertFalse(leaves_text_alone(0x09, command=True, control=False), "Command+V pastes")
 
 
 class PrivacyPageTest(unittest.TestCase):

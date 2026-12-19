@@ -1,5 +1,6 @@
 """Names that are always written one way. A names.txt in the user's settings replaces the defaults."""
 import logging
+import os
 from pathlib import Path
 
 from .settings import config_dir
@@ -65,4 +66,6 @@ def _lines_without(path: Path, name: str) -> list[str]:
 
 
 def _write(path: Path, lines: list[str]) -> None:
-    path.write_text("\n".join([*lines, ""]), encoding="utf-8")
+    temporary = path.with_suffix(".tmp")  # a failed write must not empty the list
+    temporary.write_text("\n".join([*lines, ""]), encoding="utf-8")
+    os.replace(temporary, path)

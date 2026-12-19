@@ -10,6 +10,8 @@ VK_TAB = 0x09
 VK_ESCAPE = 0x1B
 # Shift, Ctrl, Alt and the Windows keys, also as their left and right versions.
 _MODIFIERS = frozenset({0x10, 0x11, 0x12, 0x5B, 0x5C, *range(0xA0, 0xA6)})
+# Mute, volume and media playback, which never change the text.
+_MEDIA = frozenset(range(0xAD, 0xB4))
 # Windows repeats a held key within a second. A later key-down is a new press whose
 # release was missed, for example while an administrator's window had the focus.
 _REPEAT_MS = 1500
@@ -50,7 +52,7 @@ class KeyFilter:
                 self._emit(Action.CANCEL)
             return True
         switches_window = win or (alt and vk in (VK_TAB, VK_ESCAPE))
-        if down and not switches_window and vk not in _MODIFIERS:
+        if down and not switches_window and vk not in _MODIFIERS | _MEDIA:
             self._emit(Action.OTHER)
         return False
 

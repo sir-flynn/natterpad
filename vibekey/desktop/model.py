@@ -13,14 +13,13 @@ from huggingface_hub import snapshot_download
 from huggingface_hub.errors import LocalEntryNotFoundError
 from tqdm import tqdm
 
-from ..config import SAMPLE_RATE, WHISPER_LANGUAGE
+from ..config import PINNED_MODEL, SAMPLE_RATE, WHISPER_LANGUAGE
 from ..settings import chosen
 
 log = logging.getLogger(__name__)
 
 Report = Callable[[str, int, int], None]  # what is downloading, bytes done, bytes in total
 _FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
-_NEEDED = ("config.json", "model.bin", "tokenizer.json")
 
 
 @dataclass(frozen=True)
@@ -59,7 +58,7 @@ def _fetch(setup: Setup, models: Path, report: Report) -> str:
     options = {"revision": setup.revision, "cache_dir": models, "allow_patterns": _FILES}
     try:
         folder = snapshot_download(setup.repo, local_files_only=True, **options)
-        if all(Path(folder, name).exists() for name in _NEEDED):
+        if _complete(Path(folder), setup.repo):
             return folder
         log.info("the last download did not finish")
     except LocalEntryNotFoundError:
@@ -67,6 +66,12 @@ def _fetch(setup: Setup, models: Path, report: Report) -> str:
     log.info("downloading %s", setup.repo)
     bar = _progress_bar(lambda done, total: report("speech model", done, total))
     return snapshot_download(setup.repo, tqdm_class=bar, **options)
+
+
+def _complete(folder: Path, repo: str) -> bool:
+    # Other models may lack these files, but the pinned one is misread without them.
+    optional = () if repo == PINNED_MODEL else ("preprocessor_config.json", "tokenizer.json")
+    return all(any(folder.glob(name)) for name in _FILES if name not in optional)
 
 
 def _progress_bar(report: Callable[[int, int], None]) -> type[tqdm]:

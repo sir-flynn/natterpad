@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import Quartz
 
-from .key_codes import switches_window
+from .key_codes import leaves_text_alone
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class OtherKeys:
             return event
         code = Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode)
         flags = Quartz.CGEventGetFlags(event)
-        if code not in self._own_codes and not switches_window(
+        if code not in self._own_codes and not leaves_text_alone(
                 code, bool(flags & Quartz.kCGEventFlagMaskCommand), bool(flags & Quartz.kCGEventFlagMaskControl)):
             self._on_key()
         return event

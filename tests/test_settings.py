@@ -56,13 +56,29 @@ class SettingsTest(unittest.TestCase):
 
     def test_hand_edits_cannot_break_it(self):
         settings.config_dir().mkdir(parents=True, exist_ok=True)
-        for text in ("{oops", "[]", '{"talk-key": "Q", "cancel-key": 5}', '{"talk-key": null}'):
+        for text in ("{oops", "[]", "[" * 100_000, '{"talk-key": "Q", "cancel-key": 5}', '{"talk-key": null}'):
             with self.subTest(text), contextlib.redirect_stderr(io.StringIO()):
                 settings.settings_file().write_text(text)
                 self.assertEqual(settings.keys(), ("F13", "F14"))
         settings.settings_file().write_text('{"talk-key": "F14"}')
         with self.assertLogs("vibekey.settings", "WARNING"):
             self.assertEqual(settings.keys(), ("F14", "none"))
+
+    def test_reset_cannot_give_both_keys_one_job(self):
+        self.run_command("settings", "set", "talk-key", "F15")
+        self.run_command("settings", "set", "cancel-key", "F13")
+        self.refuse("settings", "reset", "talk-key")
+        self.assertEqual(settings.keys(), ("F15", "F13"))
+        self.run_command("settings", "set", "model", "base.en")
+
+    def test_damaged_file_is_not_overwritten(self):
+        settings.config_dir().mkdir(parents=True, exist_ok=True)
+        settings.settings_file().write_text('{"model": "small.en",}')
+        self.refuse("settings", "set", "stats", "off")
+        self.refuse("settings", "reset", "stats")
+        self.assertIn("small.en", settings.settings_file().read_text())
+        self.run_command("settings", "reset")
+        self.assertEqual(settings.saved(), {})
 
     def test_names(self):
         self.run_command("names", "add", "Mac", "Mini")
@@ -71,6 +87,9 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(names.load_names(), ("scOS", "WhatsApp", "VibeKey", "Mac Mini", "Github"))
         self.refuse("names", "remove", "youtube")
         self.refuse("names", "add", "#")
+        with mock.patch("vibekey.names.os.replace", side_effect=OSError("disk full")):
+            self.refuse("names", "add", "Claude")
+        self.assertIn("Mac Mini", names.load_names())
 
 
 if __name__ == "__main__":

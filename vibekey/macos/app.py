@@ -9,9 +9,9 @@ from AppKit import NSAlert, NSApplication
 from Foundation import NSActivityUserInitiatedAllowingIdleSystemSleep, NSProcessInfo
 
 from ..desktop.logs import start_logging
+from .control import start
 from .engine import MacEngine
 from .instance import Instance
-from .launch import launch
 from .menu import MenuBar
 from .paths import LOG_FILE, app_bundle
 from .self_test import run_self_test
@@ -36,7 +36,7 @@ class App:
         self._menu.run(on_ready=MacEngine(self._menu, on_fatal=self.restart).run)
 
     def restart(self) -> None:
-        launch("--restarted")
+        start("--restarted")
         self.quit()
 
     def quit(self) -> None:

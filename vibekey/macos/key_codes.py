@@ -10,8 +10,9 @@ DELETE = 0x33  # the Backspace key
 TAB = 0x30
 GRAVE = 0x32
 _ARROWS = frozenset(range(0x7B, 0x7F))
+_VOLUME = frozenset({0x48, 0x49, 0x4A})  # as some keyboards send them
 
 
-def switches_window(code: int, command: bool, control: bool) -> bool:
-    """Command+Tab, Command+` and Control+arrow change the window or space, and edit nothing."""
-    return (command and code in (TAB, GRAVE)) or (control and code in _ARROWS)
+def leaves_text_alone(code: int, command: bool, control: bool) -> bool:
+    """Volume keys, and Command+Tab, Command+` and Control+arrow, which change the window or space."""
+    return code in _VOLUME or (command and code in (TAB, GRAVE)) or (control and code in _ARROWS)
