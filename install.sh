@@ -22,3 +22,6 @@ else
 fi
 systemctl --user daemon-reload
 systemctl --user enable --now natterpad.service
+if [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]]; then
+  gnome/install.sh
+fi

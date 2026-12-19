@@ -13,7 +13,8 @@ import tkinter
 from PIL import ImageGrab
 
 from natterpad.changes import mark_changes
-from natterpad.popup import plain, view
+from natterpad.battery import Battery
+from natterpad.popup import View, card, plain
 from natterpad.windows.battery import ask
 from natterpad.windows.popup import LayeredPopup
 from natterpad.windows.winapi import user32
@@ -44,7 +45,8 @@ class LayeredPopupTest(unittest.TestCase):
 
     def test_never_takes_the_focus_or_clicks(self):
         before = user32.GetForegroundWindow()
-        self.popup.show(view(mark_changes("tell Sam", "Tell Sam.")))
+        self.popup.battery = Battery(60, False)
+        self.popup.show(View((card(mark_changes("tell Sam", "Tell Sam.")), ())))
         self.pump(0.5)
         self.assertTrue(self.visible())
         self.assertEqual(user32.GetForegroundWindow(), before)
@@ -57,12 +59,12 @@ class LayeredPopupTest(unittest.TestCase):
         self.assertTrue({(0x12, 0x34, 0x3B), (0xFF, 0xC1, 0x45)} <= colours)
 
     def test_hides_by_itself_or_when_told(self):
-        self.popup.show(plain("Hello", 0.3))
+        self.popup.show(View((plain("Hello"),), 0.3))
         self.pump(0.2)
         self.assertTrue(self.visible())
         self.pump(0.6)
         self.assertFalse(self.visible())
-        self.popup.show(plain("Hello"))
+        self.popup.show(View((plain("Hello"),)))
         self.pump(0.5)
         self.assertTrue(self.visible())
         self.popup.hide()

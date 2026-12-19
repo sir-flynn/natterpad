@@ -27,13 +27,13 @@ from PyObjCTools import AppHelper
 from tests.mac_desktop import TextBoxes, click, press, pump
 from natterpad.desktop.actions import Action
 from natterpad.desktop.engine import StartError
-from natterpad.dictation import Dictation
 from natterpad.macos import focus
 from natterpad.macos.carbon import is_secure_event_input_enabled
 from natterpad.macos.focus import MacFocus, MousePointer
 from natterpad.macos.hotkeys import HotKeys
 from natterpad.macos.key_codes import CODES, TAB
 from natterpad.macos.other_keys import OtherKeys
+from natterpad.macos.session import MacDictation
 from natterpad.macos.typer import Typer
 from natterpad.recording import Recording
 
@@ -103,6 +103,19 @@ class TypingTest(unittest.TestCase):
         window = self.focus.window()
         with mock.patch.object(focus, "AXUIElementCopyAttributeValue", return_value=(kAXErrorCannotComplete, None)):
             self.assertEqual(self.focus.window(), window)
+            unseen = MacFocus()
+            self.assertIsNone(unseen.window())
+            self.assertFalse(unseen.is_terminal(None))
+            Typer(unseen).type("still typed")
+        self.assertEqual(self.shown(), "still typed")
+
+    def test_an_unknown_app_is_protected_while_keys_are_hidden(self):
+        with mock.patch.object(self.focus, "_app", return_value=None):
+            self.assertFalse(self.focus.in_password_field())
+            self.assertIsNone(self.focus.window())
+            with mock.patch.object(focus, "is_secure_event_input_enabled", return_value=True):
+                self.assertTrue(self.focus.in_password_field())
+                self.assertNotEqual(self.focus.window(), self.focus.window())
 
     def test_a_click_somewhere_unknown_counts(self):
         with mock.patch.object(self.focus, "window_at", return_value=""):
@@ -120,7 +133,7 @@ class TypingTest(unittest.TestCase):
 
     def test_a_noted_key_still_arrives(self):
         seen = []
-        self.assertTrue(OtherKeys(lambda: seen.append(True), set()).ensure_running())
+        self.assertTrue(OtherKeys(lambda: seen.append(True)).ensure_running())
         pump(0.5)
         press(_KEY_A, True, 0)  # 0, because the F keys of earlier tests leave Fn held
         press(_KEY_A, False, 0)
@@ -146,7 +159,7 @@ class TypingTest(unittest.TestCase):
         self.leave_and_return(self.focus, "secret", "Run the tests now ")
 
     def leave_and_return(self, focus, elsewhere, expected):
-        session = Dictation(queue.Queue(), self.typer, focus, lambda: None, 60.0)
+        session = MacDictation(queue.Queue(), self.typer, focus, lambda: None, 60.0)
         rec = Recording(lambda _feed: SimpleNamespace(close=lambda: None))
         self.addCleanup(rec.abort)
         rec.window = focus.window()
@@ -154,7 +167,7 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(self.shown(), "Run the tests")
         self.boxes.focus(elsewhere)
         session.add_words(rec, "now")
-        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now."))
+        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now.", lambda: None))
         worker.start()
         pump(1)
         self.assertEqual(self.shown(), "Run the tests")
@@ -206,11 +219,33 @@ class KeysTest(unittest.TestCase):
         self.assertEqual(hidden, [True])
         self.assertEqual(seen, [Action.PRESS, Action.RELEASE], "a release is seen even from a password field")
         with self.assertRaisesRegex(StartError, "F13"):
-            HotKeys(seen.append, "F13", "F14").register()
+            HotKeys(seen.append, "F16", "F13").register()
+        others = HotKeys(seen.append, "F16", "F17")
+        others.register()  # F16 was given back
+        others.unregister()
+        seen.clear()
+        self.run_events(tap(CODES["F16"]), tap(CODES["F14"]))
+        self.assertEqual(seen, [Action.CANCEL], "only the unregistered keys are gone")
+
+    def test_hot_keys_can_be_replaced(self):
+        seen = []
+        old, new, taken = (HotKeys(seen.append, key, "none") for key in ("F18", "F19", "F20"))
+        old.register()
+        new.replace(old)
+        self.addCleanup(new.unregister)
+        blocker = HotKeys(lambda _action: None, "F20", "none")
+        blocker.register()
+        self.addCleanup(blocker.unregister)
+        with self.assertRaisesRegex(StartError, "F20"):
+            taken.replace(new)
+        self.run_events(*(lambda code=CODES[key], down=down: press(code, down)
+                          for key in ("F18", "F19") for down in (True, False)))
+        self.assertEqual(seen, [Action.PRESS, Action.RELEASE], "only the new key, which stays when the next is taken")
 
     def test_other_keys_are_noted_but_not_ours(self):
         seen = []
-        keys = OtherKeys(lambda: seen.append(True), {CODES["F16"], CODES["F17"]})
+        keys = OtherKeys(lambda: seen.append(True))
+        keys.own_codes = {CODES["F16"], CODES["F17"]}
         self.assertTrue(keys.ensure_running())
         pump(0.5)
         press(CODES["F16"], True)

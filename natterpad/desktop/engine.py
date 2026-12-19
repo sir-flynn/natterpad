@@ -6,9 +6,13 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
+from faster_whisper import WhisperModel
+
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
+from ..sessions import Sessions
+from ..settings_watch import watch
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .actions import Action
@@ -23,6 +27,11 @@ log = logging.getLogger(__name__)
 
 class StartError(Exception):
     """A problem the user can put right. Its text is shown to them."""
+
+
+def _ready_text(model: WhisperModel, gpu_failed: bool) -> str:
+    text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
+    return text + ". The GPU didn't work, see the log" if gpu_failed else text
 
 
 class Engine(ABC):
@@ -48,6 +57,10 @@ class Engine(ABC):
     @abstractmethod
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         """Returns once keys are being watched."""
+
+    @abstractmethod
+    def _change_keys(self) -> None:
+        """Use the keys that are now in the settings. Called between phrases."""
 
     @abstractmethod
     def _release_missed(self) -> bool:
@@ -80,21 +93,55 @@ class Engine(ABC):
         self._status.show(Look.BUSY, "Loading the speech model")
         model, gpu_failed = self._load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
-        self._session = self._make_session(jobs, STALE_SECONDS[model.model.device])
+        stale_seconds = STALE_SECONDS[model.model.device]
+        self._session = self._make_sessions(self._make_live(jobs, stale_seconds), jobs, stale_seconds)
+        self._transcriber = Transcriber(model)
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
-                                  self._focus, self._pointer, self._WATCH_SECONDS)
+                                  self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
-                         args=(jobs, Transcriber(model), self._session, self._on_fatal,
+                         args=(jobs, self._transcriber, self._session, self._on_fatal,
                                self._phrase_done)).start()
         self._start_keys(self._actions.put)
-        self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
-        if gpu_failed:
-            self._ready_text += ". The GPU didn't work, see the log"
+        self._ready_text = _ready_text(model, gpu_failed)
+        watch(("display",), self._session.choose)
+        watch(("talk-key", "cancel-key"), self._try_keys)
+        watch(("model", "device", "compute"), self._change_model)
         log.info("dictation ready")
         self._status.show(Look.READY, self._ready_text, notify=True)
 
-    def _make_session(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
+    def _make_live(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
         return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
+
+    def _make_sessions(self, live: Dictation, _jobs: queue.Queue, _stale_seconds: float) -> Sessions:
+        """Adds the pop-up where there is one."""
+        return Sessions(live)
+
+    def _try_keys(self) -> bool:
+        """False during a phrase, so that it is tried again."""
+        if self._session.busy:
+            return False
+        try:
+            self._change_keys()
+        except StartError as err:
+            self._status.show(Look.PROBLEM, str(err), notify=True)
+        return True
+
+    def _change_model(self) -> bool:
+        """The old model is used until the new one is ready, and kept if that fails."""
+        self._downloading = False
+        self._status.show(Look.BUSY, "Loading the new speech model")
+        try:
+            model, gpu_failed = self._load_model(self._show_download)
+        except Exception:
+            log.exception("could not load the new speech model; keeping the old one")
+            self._status.show(Look.PROBLEM, "The new speech model could not be loaded. Still using the old one.",
+                              notify=True)
+            return True
+        self._transcriber.use(model)
+        self._session.use_stale_seconds(STALE_SECONDS[model.model.device])
+        self._ready_text = _ready_text(model, gpu_failed)
+        self._status.show(Look.READY, self._ready_text, notify=True)
+        return True
 
     def _phrase_done(self) -> None:
         """Called after each phrase, when the keypad is awake."""

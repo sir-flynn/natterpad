@@ -7,7 +7,7 @@ from .settings import config_dir
 
 log = logging.getLogger(__name__)
 
-_HELP = "# One name per line, written exactly as it should be typed. Restart Natterpad to apply changes."
+_HELP = "# One name per line, written exactly as it should be typed. Changes are used from the next phrase."
 DEFAULT_NAMES = ("scOS", "WhatsApp", "Natterpad", "GitHub", "YouTube")
 
 

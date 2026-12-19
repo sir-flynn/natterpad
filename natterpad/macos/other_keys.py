@@ -16,9 +16,9 @@ _DISABLED = (Quartz.kCGEventTapDisabledByTimeout, Quartz.kCGEventTapDisabledByUs
 
 
 class OtherKeys:
-    def __init__(self, on_key: Callable[[], None], own_codes: set[int | None]) -> None:
+    def __init__(self, on_key: Callable[[], None]) -> None:
         self._on_key = on_key
-        self._own_codes = own_codes  # these arrive as hot keys
+        self.own_codes: set[int | None] = set()  # these arrive as hot keys
         self._tap = None
 
     def ensure_running(self) -> bool:
@@ -51,7 +51,7 @@ class OtherKeys:
             return event
         code = Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode)
         flags = Quartz.CGEventGetFlags(event)
-        if code not in self._own_codes and not leaves_text_alone(
+        if code not in self.own_codes and not leaves_text_alone(
                 code, bool(flags & Quartz.kCGEventFlagMaskCommand), bool(flags & Quartz.kCGEventFlagMaskControl)):
             self._on_key()
         return event

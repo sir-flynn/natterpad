@@ -10,10 +10,13 @@ from .config import (
 from .dictation import Dictation
 from .recording import Recording
 from .settings import is_on
+from .sessions import Sessions
 from .stats import record_phrase
 from .transcriber import Review, Transcriber
 
 log = logging.getLogger(__name__)
+
+_LAST_WORDS_SECONDS = 10.0  # for typing what was heard, before the process ends
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
@@ -27,8 +30,8 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
     return committed_until_next
 
 
-def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber) -> bool:
-    """Type words as they stabilise. Returns True when the utterance should stay undoable."""
+def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber) -> None:
+    """Type words as they stabilise, then correct them."""
     committed_until = 0.0
     seen = -1
 
@@ -52,28 +55,28 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             continue
         rec.stop()
         if rec.aborted:
-            return False
+            return
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
             session.revert(rec)
-            return False
+            return
         pump(True)
         samples = rec.samples()
         review = transcriber.review(samples) if is_on("correction") else Review("", 0, 0)
-        settled = session.settle(rec, review.text)
-        record_phrase(rec.screen, len(samples) / SAMPLE_RATE, review.spoken, review.fillers, rec.retyped)
-        return settled
-    return False
+        seconds = len(samples) / SAMPLE_RATE
+        session.settle(rec, review.text, lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers,
+                                                               rec.retyped))
+        return
 
 
 def _keep_words(rec: Recording, session: Dictation) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
     try:
-        session.settle(rec, "")
+        session.settle(rec, "", lambda: None)
     except Exception:
         log.exception("the words could not be typed")
 
 
-def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dictation,
+def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sessions,
                      on_fatal: Callable[[], None], on_done: Callable[[], None] = lambda: None) -> None:
     """Runs for ever. on_fatal must end the process, so it restarts with a fresh CUDA context.
 
@@ -82,6 +85,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dicta
     failures = 0
     while True:
         rec: Recording = jobs.get()
+        session = sessions.current  # it can't change before this phrase is finished
         try:
             stream_utterance(rec, session, transcriber)
             failures = 0
@@ -90,6 +94,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, session: Dicta
             log.exception("dictation failed (%d in a row)", failures)
             _keep_words(rec, session)
             if failures >= MAX_FAILURES:
+                session.wait_until_typed(_LAST_WORDS_SECONDS)
                 on_fatal()
         finally:
             rec.stop()

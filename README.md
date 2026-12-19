@@ -13,7 +13,7 @@ Natterpad is an independent project, not affiliated with or endorsed by Ulanzi, 
 
 [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
-Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+Hold the mic key and talk. Words appear in the focused window while you hold it, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
 <p>
 <picture>
@@ -152,9 +152,9 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
-**Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password.
+**Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
-**Updating:** quit Natterpad and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu.
+**Updating:** quit Natterpad and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu. Natterpad asks for each permission once per version, and after that only from its menu.
 
 **Limits:**
 
@@ -162,7 +162,7 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 - macOS can use F14 and F15 for screen brightness. Natterpad's keys come first while it runs, but Cancel may dim the screen when it doesn't.
 - It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `natterpad settings set model small.en`.
 - It doesn't type your words into password fields, and stops listening if you move to one. If it says the keyboard is protected when you are not in one, another app has left that protection on. Terminals are the exception: a password prompt there, such as `sudo`, looks like any other line, so don't dictate into it.
-- With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end.
+- With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end, and Cancel deletes one character instead of a word.
 - In Apple's Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it deletes one character.
 
 **Uninstall:** turn off **Start at Login**, quit Natterpad and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:
@@ -183,8 +183,9 @@ natterpad settings set talk-key F15       # change one
 natterpad settings reset talk-key         # back to the default
 natterpad names add "WhatsApp"            # always spell a name this way
 natterpad names remove "WhatsApp"
-natterpad restart                         # use the changes
 ```
+
+Changes are used straight away, without a restart. A new speech model takes a little longer to load, and the old one is used until it is ready.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -204,7 +205,7 @@ natterpad restart                         # use the changes
 
 On Linux, `automatic` means an NVIDIA GPU, so run `natterpad settings set device cpu` if you don't have one.
 
-Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad`; `natterpad settings` can't see variables set there.
+Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -219,7 +220,9 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
-- With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use.
+- With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order.
+- The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This is new, and has not been tried with a real keypad yet.
 
@@ -308,6 +311,7 @@ rm -r ~/.config/systemd/user/natterpad.service*
 rm ~/.local/bin/natterpad
 rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names and settings
 sudo rm /etc/udev/rules.d/70-natterpad.rules
+gnome-extensions uninstall natterpad@sir-flynn.github.io  # on GNOME
 ```
 
 Then delete this folder and restart the computer, which removes the remaining keypad permission. The speech model is in `~/.cache/huggingface/hub`.

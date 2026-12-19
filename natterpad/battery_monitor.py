@@ -5,11 +5,11 @@ import time
 from collections.abc import Callable
 
 from .battery import Battery
-from .popup import NOTICE_SECONDS, Popup, plain
+from .popup import Popup, notice
 
 log = logging.getLogger(__name__)
 
-_WARN_AT = (5, 10)  # percent, lowest first
+WARN_AT = (5, 10)  # percent, lowest first
 _CHARGED = 20  # it must have been charged, even if we never saw it happen
 _EVERY = 600.0
 _SETTLE = 2.0  # after a phrase, so that a quick second one is left in peace
@@ -25,7 +25,7 @@ class Warnings:
         if battery.charging or battery.percent >= _CHARGED:
             self._warned = 101
             return False
-        level = next((level for level in _WARN_AT if battery.percent <= level), None)
+        level = next((level for level in WARN_AT if battery.percent <= level), None)
         if level is None or level >= self._warned:
             return False
         self._warned = level
@@ -73,6 +73,7 @@ class BatteryMonitor:
         if battery is None:
             return
         self._read_at = now
+        self._popup.battery = battery
         self._on_level(battery)
         if not self._busy() and self._warnings.due(battery):
-            self._popup.show(plain(f"Keypad battery is at {battery.percent}%. Charge it soon.", NOTICE_SECONDS))
+            self._popup.show(notice(f"Keypad battery is at {battery.percent}%. Charge it soon."))

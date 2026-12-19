@@ -1,8 +1,9 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
-Each line of input is a JSON object: {"runs": [[text, corrected], ...], "seconds": 1.5} shows
-the window, and {} hides it. The words are only ever in memory. GTK uses X11 here, because only
-there can a window stay out of the way of the keyboard focus on every desktop.
+Each line of input is a JSON object: {"cards": [[[text, corrected], ...], ...], "seconds": 1.5,
+"battery": [percent, charging]} shows the window, and {} hides it. The words are only ever in memory.
+GTK uses X11 here, because only there can a window stay out of the way of the keyboard focus on
+every desktop.
 """
 import ctypes
 import json
@@ -14,17 +15,26 @@ import gi
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GdkX11, GLib, Gtk  # noqa: E402, F401  (GdkX11 adds get_xid)
+from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX11 adds get_xid)
 
 _CSS = b"""
 window { background: transparent; }
 .panel { background: #12343b; border-radius: 16px; padding: 16px; }
 .key { background: #ffc145; color: #12343b; border-radius: 9px; padding: 8px; }
 .words { color: #edf5f7; font-size: 14pt; }
+.battery { border: 1px solid #8ba3a7; border-radius: 4px; padding: 2px; }
+.tip { background: #8ba3a7; border-radius: 0 1px 1px 0; }
+.level { background: #edf5f7; border-radius: 1px; }
+.level.low { background: #ff6b5e; }
+.level.charging { background: #7bd88f; }
 """
 _CORRECTED = '<span background="#ffc145" foreground="#12343b">{}</span>'
 _LISTENING = '<span foreground="#8ba3a7">Listening…</span>'
-_WIDTH, _GAP, _MARGIN = 680, 16, 56
+_LOW_PERCENT = 10
+_BATTERY_WIDTH = 19
+_WIDTH, _GAP, _BETWEEN, _MARGIN = 680, 16, 8, 56
+_EXTENSION = "io.github.sir_flynn.Natterpad"
+_ANSWER_MS = 200
 _INPUT_SHAPE = 2
 
 
@@ -44,35 +54,80 @@ def let_clicks_through(xid: int) -> None:
     x11.XCloseDisplay(display)
 
 
-class Panel:
-    """The window on one screen."""
+class Card(Gtk.Box):
+    """One phrase, beside the microphone."""
+
+    def __init__(self) -> None:
+        super().__init__(spacing=_GAP)
+        key = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+        self._battery = BatteryIcon()
+        self._words = Gtk.Label(xalign=0, wrap=True, hexpand=True)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.START)
+        side.add(key)
+        side.add(self._battery)
+        self.add(side)
+        self.add(self._words)
+        for widget, name in ((self, "panel"), (key, "key"), (self._words, "words")):
+            widget.get_style_context().add_class(name)
+        self.set_size_request(_WIDTH, -1)
+        self.show_all()
+
+    def show_phrase(self, runs: list, battery: list | None) -> None:
+        self._words.set_markup(markup(runs))
+        self._battery.set_level(battery)
+
+
+class BatteryIcon(Gtk.Box):
+    """An outline filled as far as the battery is. Red when nearly empty, green while charging."""
+
+    def __init__(self) -> None:
+        super().__init__(halign=Gtk.Align.CENTER, spacing=1)
+        self._fill = Gtk.Box(halign=Gtk.Align.START)
+        case = Gtk.Box()
+        case.set_size_request(_BATTERY_WIDTH + 6, 14)  # with the border and a gap inside it
+        case.pack_start(self._fill, False, False, 0)
+        tip = Gtk.Box(valign=Gtk.Align.CENTER)
+        tip.set_size_request(2, 5)
+        self.add(case)
+        self.add(tip)
+        for widget, name in ((case, "battery"), (tip, "tip"), (self._fill, "level")):
+            widget.get_style_context().add_class(name)
+
+    def set_level(self, level: list | None) -> None:
+        self.set_visible(level is not None)
+        if level is None:
+            return
+        percent, charging = level
+        self._fill.set_size_request(max(2, round(_BATTERY_WIDTH * percent / 100)), -1)
+        style = self._fill.get_style_context()
+        for name, wanted in (("charging", charging), ("low", percent <= _LOW_PERCENT and not charging)):
+            (style.add_class if wanted else style.remove_class)(name)
+
+
+class Stack:
+    """The window on one screen. The newest phrase is at the top, and the battery is on the oldest."""
 
     def __init__(self) -> None:
         self._window = Gtk.Window(type=Gtk.WindowType.POPUP)  # the window manager never focuses these
         self._window.set_accept_focus(False)
-        screen = self._window.get_screen()
-        if visual := screen.get_rgba_visual():
+        if visual := self._window.get_screen().get_rgba_visual():
             self._window.set_visual(visual)  # for the rounded corners
-        self._label = Gtk.Label(xalign=0, wrap=True, hexpand=True)
-        self._window.add(self._contents())
+        self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=_BETWEEN, visible=True)
+        self._window.add(self._box)
+        self._cards: list[Card] = []  # from the bottom up
         self._window.realize()
         let_clicks_through(self._window.get_window().get_xid())
 
-    def _contents(self) -> Gtk.Box:
-        panel = Gtk.Box(spacing=_GAP)
-        key = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
-        key.set_valign(Gtk.Align.START)
-        for widget, name in ((panel, "panel"), (key, "key"), (self._label, "words")):
-            widget.get_style_context().add_class(name)
-        panel.pack_start(key, False, False, 0)
-        panel.pack_start(self._label, True, True, 0)
-        panel.set_size_request(_WIDTH, -1)
-        panel.show_all()
-        return panel
-
-    def show(self, words: str, area: Gdk.Rectangle) -> None:
-        self._label.set_markup(words)
-        height = self._window.get_child().get_preferred_height_for_width(_WIDTH).natural_height
+    def show(self, phrases: list, battery: list | None, area: Gdk.Rectangle) -> None:
+        while len(self._cards) < len(phrases):
+            self._cards.append(Card())
+            self._box.pack_end(self._cards[-1], False, False, 0)
+        for card in self._cards[len(phrases):]:
+            card.hide()
+        for index, (card, runs) in enumerate(zip(self._cards, phrases)):
+            card.show_phrase(runs, None if index else battery)
+            card.show()
+        height = self._box.get_preferred_height_for_width(_WIDTH).natural_height
         self._window.resize(_WIDTH, height)
         self._window.move(area.x + (area.width - _WIDTH) // 2, area.y + area.height - height - _MARGIN)
         self._window.show()
@@ -81,34 +136,47 @@ class Panel:
         self._window.hide()
 
 
+def screen_in_use() -> str:
+    """The name of the screen with the focused window, such as DP-1, if our GNOME extension is there to say."""
+    try:
+        reply = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+            _EXTENSION, "/" + _EXTENSION.replace(".", "/"), _EXTENSION, "FocusedMonitor", None,
+            GLib.VariantType("(s)"), Gio.DBusCallFlags.NO_AUTO_START, _ANSWER_MS)
+        return reply.unpack()[0]
+    except GLib.Error:
+        return ""
+
+
 class Screens:
-    """Shows the same on every screen, because Wayland won't say which one is in use."""
+    """Shows the pop-up on the screen in use, or on all of them if that isn't known."""
 
     def __init__(self) -> None:
         self._timer = 0
-        self._panels: list[Panel] = []
+        self._stacks: dict[int, Stack] = {}
         styles = Gtk.CssProvider()
         styles.load_from_data(_CSS)
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), styles,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-    def show(self, runs: list, seconds: float) -> None:
+    def show(self, phrases: list, seconds: float, battery: list | None) -> None:
         self._stop_timer()
         display = Gdk.Display.get_default()
-        areas = [display.get_monitor(index).get_workarea() for index in range(display.get_n_monitors())]
-        self._panels += [Panel() for _ in areas[len(self._panels):]]
-        for panel in self._panels[len(areas):]:  # a screen was unplugged
-            panel.hide()
-        words = markup(runs)
-        for panel, area in zip(self._panels, areas):
-            panel.show(words, area)
+        screens = {index: display.get_monitor(index) for index in range(display.get_n_monitors())}
+        name = screen_in_use() if len(screens) > 1 else ""
+        chosen = {index: screen for index, screen in screens.items() if screen.get_model() == name} or screens
+        for index in self._stacks.keys() - chosen.keys():
+            self._stacks[index].hide()
+        for index, screen in chosen.items():
+            if index not in self._stacks:
+                self._stacks[index] = Stack()
+            self._stacks[index].show(phrases, battery, screen.get_workarea())
         if seconds:
             self._timer = GLib.timeout_add(int(seconds * 1000), self._expire)
 
     def hide(self) -> None:
         self._stop_timer()
-        for panel in self._panels:
-            panel.hide()
+        for stack in self._stacks.values():
+            stack.hide()
 
     def _expire(self) -> bool:
         self._timer = 0
@@ -145,7 +213,7 @@ class Requests:
         if lines:
             request = json.loads(lines[-1])
             if request:
-                self._screens.show(request["runs"], request["seconds"])
+                self._screens.show(request["cards"], request["seconds"], request["battery"])
             else:
                 self._screens.hide()
         return GLib.SOURCE_CONTINUE

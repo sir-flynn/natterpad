@@ -9,7 +9,7 @@ from unittest import mock
 from natterpad import dictation, popup_session, worker
 from natterpad.changes import count_changed, mark_changes
 from natterpad.cleanup import drop_last_word
-from natterpad.popup import plain, view
+from natterpad.popup import card, plain, stack
 from natterpad.popup_session import PopupDictation
 
 
@@ -21,6 +21,7 @@ class FakeScreen:
         self.windows = {"first": "", "second": ""}
         self.activity = None
         self.words = None  # what the pop-up shows
+        self.queue = []
         self.marked = []
         self.switch_after = None  # letters typed before the user changes window
         self.away_for = 0.005
@@ -53,11 +54,13 @@ class FakeScreen:
         return True
 
     def show(self, shown):
-        self.words = "".join(text for text, _ in shown.runs)
-        self.marked = [text for text, corrected in shown.runs if corrected]
+        self.queue = ["".join(text for text, _ in phrase) for phrase in shown.cards]
+        self.words = self.queue[-1]
+        self.marked = [text for phrase in shown.cards for text, corrected in phrase if corrected]
 
     def hide(self):
         self.words = None
+        self.queue = []
 
 
 class PopupSessionTest(unittest.TestCase):
@@ -69,7 +72,7 @@ class PopupSessionTest(unittest.TestCase):
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused,
                                disturbed=False, add_space=False, away_at=0.0, typed_at=0.0, retyped=0,
-                               released_at=time.monotonic(), release=lambda: None)
+                               ready_at=0.0, card=(), released_at=time.monotonic(), release=lambda: None)
 
     def start(self):
         self.session.press()
@@ -78,9 +81,13 @@ class PopupSessionTest(unittest.TestCase):
         return rec
 
     def settle(self, reviewed, rec=None):
-        done = self.session.settle(rec or self.rec, reviewed)
-        self.session.finish_job(rec or self.rec)
-        return done
+        """Correct the phrase and wait for it to be typed. True if it was typed in full."""
+        rec = rec or self.rec
+        typed = threading.Event()
+        self.session.settle(rec, reviewed, typed.set)
+        self.session.finish_job(rec)
+        typed.wait(8 if rec.text else 0)
+        return rec.screen == rec.text
 
     def test_words_reach_the_window_once_and_corrected(self):
         self.assertEqual(self.screen.words, "")
@@ -140,7 +147,7 @@ class PopupSessionTest(unittest.TestCase):
         self.screen.focused = "second"
         other = self.start()
         with mock.patch.object(dictation, "RESUME_DELAY", 0.01):
-            self.assertFalse(self.settle("For the first.", self.rec))
+            self.session.settle(self.rec, "For the first.", lambda: None)
             self.session.add_words(other, "for the second")
             self.assertTrue(self.settle("For the second.", other))
             third = self.start()
@@ -148,7 +155,33 @@ class PopupSessionTest(unittest.TestCase):
             self.session.add_words(third, "and more")
             self.assertTrue(self.settle("And more.", third))
         self.assertEqual(self.screen.windows, {"first": "For the first. And more. ", "second": "For the second. "})
-        self.assertEqual(self.session._parked, [])
+        self.assertFalse(self.session.busy)
+
+    def test_the_next_phrase_queues_above_the_one_being_typed(self):
+        self.session.add_words(self.rec, "first one")
+        self.screen.focused = "second"
+        self.session.settle(self.rec, "First one.", lambda: None)
+        self.session.finish_job(self.rec)
+        self.screen.focused = "first"
+        second = self.start()
+        self.assertEqual(self.screen.queue, ["First one.", ""])
+        self.session.add_words(second, "second one")
+        self.assertEqual(self.screen.queue, ["First one.", "Second one"])
+        self.session.cancel()
+        self.assertEqual(self.screen.queue, ["First one.", "Second "])
+        self.assertTrue(self.settle("Second.", second))
+        self.assertEqual(self.screen.windows["first"], "First one. Second. ")
+        self.assertEqual(self.screen.queue, ["Second."])
+
+    def test_a_typing_failure_does_not_stop_later_phrases(self):
+        self.session.add_words(self.rec, "lost")
+        with mock.patch.object(self.screen, "type", side_effect=OSError("no keyboard")), \
+                self.assertLogs("natterpad.popup_session", "ERROR"):
+            self.assertFalse(self.settle("Lost."))
+        second = self.start()
+        self.session.add_words(second, "kept")
+        self.assertTrue(self.settle("Kept.", second))
+        self.assertEqual(self.screen.windows["first"], "Kept. ")
 
     def test_leaving_an_app_that_reports_no_focus(self):
         self.screen.focused = self.rec.window = ""
@@ -189,8 +222,9 @@ class PopupSessionTest(unittest.TestCase):
         done = threading.Event()
         with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("natterpad.worker", "ERROR"):
             threading.Thread(target=worker.dictation_worker, daemon=True,
-                             args=(jobs, None, self.session, self.fail, done.set)).start()
+                             args=(jobs, None, SimpleNamespace(current=self.session), self.fail, done.set)).start()
             self.assertTrue(done.wait(5))
+            self.session.wait_until_typed(5)
         self.assertEqual(self.screen.windows["first"], "Keep these words ")
 
     def test_given_up_or_too_short(self):
@@ -201,7 +235,7 @@ class PopupSessionTest(unittest.TestCase):
         rec = self.start()
         self.session.add_words(rec, "hello")
         self.screen.focused = "second"
-        with mock.patch.object(dictation, "RESUME_SECONDS", 0.1):
+        with mock.patch.object(popup_session, "RESUME_SECONDS", 0.1):
             self.assertFalse(self.settle("Hello.", rec))
         self.assertIsNone(self.screen.words)
         self.assertEqual(self.screen.windows, {"first": "", "second": ""})
@@ -224,7 +258,8 @@ class PopupSessionTest(unittest.TestCase):
         """Only the rest of the word being typed can follow the user, and no words are lost."""
         rng = random.Random(5)
         words = "the cat, sat. on WhatsApp it's 7 then than extraordinary".split()
-        with mock.patch.multiple(dictation, RESUME_DELAY=0.002, RESUME_POLL=0.0005, _YIELD=0):
+        with mock.patch.multiple(dictation, RESUME_DELAY=0.002, _YIELD=0), \
+                mock.patch.object(popup_session, "RESUME_POLL", 0.0005):
             for _ in range(400):
                 self.setUp()
                 phrases = [" ".join(rng.choices(words, k=rng.randint(1, 12))) for _ in range(2)]
@@ -252,12 +287,17 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(count_changed("a bb ccc", "a ccc"), 2)
 
     def test_long_text_keeps_its_end(self):
-        shown = "".join(text for text, _ in plain("word " * 200 + "end").runs)
+        shown = "".join(text for text, _ in plain("word " * 200 + "end"))
         self.assertTrue(shown.startswith("… word ") and shown.endswith("end"))
         self.assertLess(len(shown), 330)
-        marked = view(mark_changes("", "word " * 200 + "end")).runs
+        marked = card(mark_changes("", "word " * 200 + "end"))
         self.assertEqual(marked[-1], ("end", True))
-        self.assertEqual(plain("").runs, ())
+        self.assertEqual(plain(""), ())
+
+    def test_a_long_queue_keeps_the_oldest_and_the_newest(self):
+        cards = [plain(str(number)) for number in range(6)]
+        self.assertEqual(stack(cards).cards, (cards[0], *cards[3:]))
+        self.assertEqual(stack(cards[:2]).cards, tuple(cards[:2]))
 
 
 if __name__ == "__main__":

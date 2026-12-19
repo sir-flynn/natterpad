@@ -35,13 +35,19 @@ class KeyFilter:
 
     def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str) -> None:
         self._emit = emit
-        self._talk_code = _CODES[talk_key]
-        self._cancel_code = _CODES[cancel_key]
+        self.use(talk_key, cancel_key)
+        self._talk_code, self._cancel_code = self._wanted
         self._talk = _HeldKey()
         self._cancel = _HeldKey()
 
+    def use(self, talk_key: str, cancel_key: str) -> None:
+        """Change the keys, as soon as neither of the old ones is held."""
+        self._wanted = _CODES[talk_key], _CODES[cancel_key]
+
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False) -> bool:
         """Returns True when the event must not reach the focused window."""
+        if not self._talk.held and not self._cancel.held:
+            self._talk_code, self._cancel_code = self._wanted
         if vk == self._talk_code:
             self._handle_talk(down, time_ms)
             return True

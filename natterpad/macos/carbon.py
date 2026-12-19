@@ -35,8 +35,10 @@ get_event_parameter = _declare(
     ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)
 install_event_handler = _declare(
     "InstallEventHandler", ctypes.c_int32, ctypes.c_void_p, EventHandler, ctypes.c_ulong,
-    ctypes.POINTER(EventTypeSpec), ctypes.c_void_p, ctypes.c_void_p)
+    ctypes.POINTER(EventTypeSpec), ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))
+remove_event_handler = _declare("RemoveEventHandler", ctypes.c_int32, ctypes.c_void_p)
 register_event_hot_key = _declare(
     "RegisterEventHotKey", ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32, HotKeyID, ctypes.c_void_p,
     ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p))
+unregister_event_hot_key = _declare("UnregisterEventHotKey", ctypes.c_int32, ctypes.c_void_p)
 is_secure_event_input_enabled = _declare("IsSecureEventInputEnabled", ctypes.c_bool)

@@ -1,21 +1,27 @@
 """Mac decisions that need no Mac, so they are tested on every platform with the files they use."""
+import queue
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 if sys.platform == "win32":
     raise unittest.SkipTest("needs file locks")
 
 from natterpad import settings
-from natterpad.macos import instance
+from natterpad.macos import asked, instance
 from natterpad.macos.battery import ask
 from natterpad.macos.key_codes import CODES, TAB, leaves_text_alone
 from natterpad.macos.privacy_pages import control_page
+from natterpad.macos.python_helper import tracker_pipe
+from natterpad.macos.session import MacDictation
+from natterpad.recording import Recording
 
 _HOLD_LOCK = "import sys, time; from pathlib import Path; from natterpad.macos import instance; " \
     "instance.LOCK_FILE = Path(sys.argv[1]); held = instance.Instance(); print(held.claim(False), flush=True); time.sleep(60)"
@@ -50,6 +56,74 @@ class NotYetTest(unittest.TestCase):
         self.assertEqual(settings.SETTINGS["display"].parse("live"), "live")
         with self.assertRaisesRegex(OSError, "not on the Mac yet"):
             ask()
+
+
+class PythonHelperTest(unittest.TestCase):
+    def test_only_pythons_own_helper_is_run(self):
+        flags = ["-B", "-S", "-I"]
+        helper = "from multiprocessing.resource_tracker import main;main(7)"
+        with mock.patch("subprocess._args_from_interpreter_flags", return_value=flags):
+            self.assertEqual(tracker_pipe([*flags, "-c", helper]), 7)
+            for arguments in ([], ["-c"], ["--restarted"], [*flags, "-c", "print()"], [*flags, "-c", helper + ";print()"],
+                              [*flags, "-c", helper + "\n"], [*flags, "-c", "evil()", "-c", helper],
+                              ["--multiprocessing-fork", "-c", helper], ["-c", helper], [*flags, "-c", helper, "x"]):
+                with self.subTest(arguments=arguments):
+                    self.assertIsNone(tracker_pipe(arguments))
+
+
+class AskedTest(unittest.TestCase):
+    def test_once_for_each_build(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        with mock.patch.object(asked, "ASKED_FILE", Path(folder.name, "asked.json")):
+            self.assertFalse(asked.already_asked("Microphone"))
+            asked.remember("Microphone")
+            self.assertTrue(asked.already_asked("Microphone"))
+            self.assertFalse(asked.already_asked("Accessibility"))
+            with mock.patch.object(asked, "this_build", return_value="a newer one"):
+                self.assertFalse(asked.already_asked("Microphone"))
+
+
+class BusyAppTest(unittest.TestCase):
+    """An app that has hung when the key is pressed."""
+
+    def setUp(self):
+        self.front = SimpleNamespace(pid=77, window=None)
+        self.typed = []
+        looked = threading.Event()
+        focus = SimpleNamespace(app=lambda: self.front.pid, window=lambda: looked.set() or self.front.window,
+                                last_activity=lambda: None, clicks_move_cursor=lambda: True)
+        typer = SimpleNamespace(typeable=str, type=self.typed.append, backspace=lambda _count: self.fail("deleted"))
+        self.session = MacDictation(queue.Queue(), typer, focus,
+                                    lambda: Recording(lambda _feed: SimpleNamespace(close=lambda: None)), 60.0)
+        self.session.press()
+        self.assertTrue(looked.wait(5))
+        self.rec = self.session._phrases()[0]
+        self.addCleanup(self.session.finish_job, self.rec)
+        self.addCleanup(self.rec.abort)
+
+    def wait_for_window(self):
+        deadline = time.monotonic() + 3
+        while self.rec.window is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return self.rec.window
+
+    def test_words_wait_until_the_app_answers(self):
+        self.session.add_words(self.rec, "hello")
+        self.assertEqual(self.typed, [])
+        self.front.window = "77:5"
+        self.assertEqual(self.wait_for_window(), "77:5")
+        self.session.settle(self.rec, "Hello.", lambda: None)
+        self.assertEqual("".join(self.typed), "Hello. ")
+
+    def test_words_wait_for_the_app_where_the_key_was_pressed(self):
+        self.front.pid, self.front.window = 88, "88:1"
+        self.assertEqual(self.wait_for_window(), "77:", "the app never said which window")
+        self.session.add_words(self.rec, "hello")
+        self.assertEqual(self.typed, [])
+        self.front.pid, self.front.window = 77, "77:5"
+        self.session.settle(self.rec, "Hello.", lambda: None)
+        self.assertEqual("".join(self.typed), "Hello. ")
 
 
 class InstanceTest(unittest.TestCase):

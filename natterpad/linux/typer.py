@@ -47,7 +47,7 @@ class Typer:
         keys |= set(_SHIFTED.values()) | {
             e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE,
         }
-        self._delay = _KEY_DELAYS[get("typing-speed")]
+        self._delay = _KEY_DELAYS["normal"]
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="natterpad-dictation")
         self._lock = threading.Lock()
 
@@ -57,6 +57,7 @@ class Typer:
 
     def type(self, text: str) -> None:
         with self._lock:
+            self._delay = _KEY_DELAYS[get("typing-speed")]
             for char in text.translate(NORMALISE):
                 stroke = _keystroke(char)
                 if stroke:

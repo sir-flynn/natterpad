@@ -1,6 +1,7 @@
 """The focused window, and the one under the mouse pointer."""
 from functools import lru_cache
 from itertools import count
+from threading import Lock
 
 import Quartz
 from AppKit import NSRunningApplication, NSWorkspace
@@ -28,26 +29,30 @@ class MacFocus:
         AXUIElementSetMessagingTimeout(self._system, _ANSWER_SECONDS)  # this one sets it for every app
         self._known: dict[int, str] = {}  # the last window each app reported
 
-    def window(self) -> str:
-        """An identity which stays the same when the window's title changes."""
+    def window(self) -> str | None:
+        """An identity which stays the same when the window's title changes. None if the app doesn't say."""
         app = self._app()
-        if app is None:
-            return _identity(0, None)
-        pid = _pid(app)
+        pid = None if app is None else _pid(app)
         if self._hides_keys(pid):
             return f"password field {next(_numbers)}"  # a new name each time, so no phrase can belong to one
+        if app is None:
+            return None
         for _ in range(_TRIES):
             error, window = AXUIElementCopyAttributeValue(app, "AXFocusedWindow", None)
             if error != kAXErrorCannotComplete:
                 self._known[pid] = _identity(pid, None if error else window)
                 return self._known[pid]
-        return self._known.get(pid, _identity(pid, None))  # a busy app has not changed its window
+        return self._known.get(pid)  # a busy app has not changed its window
 
     def in_password_field(self) -> bool:
         if not is_secure_event_input_enabled():
             return False
+        return self._hides_keys(self.app())
+
+    def app(self) -> int | None:
+        """The process number of the app in use."""
         app = self._app()
-        return app is not None and self._hides_keys(_pid(app))
+        return None if app is None else _pid(app)
 
     def _app(self):
         app = _attribute(self._system, "AXFocusedApplication")
@@ -56,9 +61,9 @@ class MacFocus:
             app = front and AXUIElementCreateApplication(front.processIdentifier())
         return app
 
-    def _hides_keys(self, pid: int) -> bool:
+    def _hides_keys(self, pid: int | None) -> bool:
         """As password fields do. Terminals can be set to do it all the time, so they don't count."""
-        return is_secure_event_input_enabled() and not self.is_terminal(_identity(pid, None))
+        return is_secure_event_input_enabled() and (pid is None or not _is_terminal(pid))
 
     def window_at(self, x: float, y: float) -> str:
         """Empty if unknown."""
@@ -76,10 +81,10 @@ class MacFocus:
         """False in a terminal, where clicking to return leaves the cursor where it was."""
         return not self.is_terminal(self.window())
 
-    def is_terminal(self, window: str) -> bool:
-        pid = window.partition(":")[0]
-        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(int(pid)) if pid.isdigit() else None
-        return app is not None and app.bundleIdentifier() in _TERMINALS
+    def is_terminal(self, window: str | None) -> bool:
+        """About the app in use if its window is unknown."""
+        pid = str(self.app()) if window is None else window.partition(":")[0]
+        return pid.isdigit() and _is_terminal(int(pid))
 
 
 class MousePointer:
@@ -98,13 +103,14 @@ class MousePointer:
         before, self._clicks = self._clicks, self._count()
         return self._clicks != before
 
-    def window(self) -> str:
+    def window(self) -> str | None:
         """The focused one when it is unknown, so that a click counts as one that moved the cursor."""
         place = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
         return self._focus.window_at(place.x, place.y) or self._focus.window()
 
 
 _numbers = count(1)
+_naming = Lock()  # or two threads could give one new window two numbers
 
 
 @lru_cache(maxsize=256)
@@ -115,7 +121,13 @@ def _number(_window) -> int:
 
 def _identity(pid: int, window) -> str:
     """Never empty, so a phrase is always tied to what was focused."""
-    return f"{pid}:{_number(window) if window is not None else 0}"
+    with _naming:
+        return f"{pid}:{_number(window) if window is not None else 0}"
+
+
+def _is_terminal(pid: int) -> bool:
+    app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+    return app is not None and app.bundleIdentifier() in _TERMINALS
 
 
 def _pid(element) -> int:

@@ -8,9 +8,9 @@ from .text import typeable
 
 
 class TerminalFocus(Protocol):
-    def window(self) -> str: ...
+    def window(self) -> str | None: ...
 
-    def is_terminal(self, window: str) -> bool: ...
+    def is_terminal(self, window: str | None) -> bool: ...
 
 
 class RememberingTyper(ABC):
@@ -24,7 +24,7 @@ class RememberingTyper(ABC):
     def __init__(self, focus: TerminalFocus) -> None:
         self._lock = threading.Lock()
         self._typed = ""
-        self._window = ""
+        self._window: str | None = ""
         self._focus = focus
 
     @abstractmethod
@@ -65,7 +65,7 @@ class RememberingTyper(ABC):
 
     def _follow_window(self) -> None:
         window = self._focus.window()
-        if window != self._window:
+        if window is None or window != self._window:
             self._window = window
             self._typed = ""
 

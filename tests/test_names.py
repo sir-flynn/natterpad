@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from natterpad.cleanup import _spelling_pattern, spell_names
+from natterpad.cleanup import spell_names
 from natterpad.names import DEFAULT_NAMES, load_names, names_file
 
 
@@ -32,5 +32,5 @@ class NamesTest(unittest.TestCase):
             self.assertEqual(load_names(), DEFAULT_NAMES)
 
     def test_backslash_in_a_name(self):
-        with mock.patch("natterpad.cleanup._SPELLINGS", [(_spelling_pattern(r"AC\DC"), r"AC\DC")]):
+        with mock.patch("natterpad.cleanup.load_names", return_value=(r"AC\DC",)):
             self.assertEqual(spell_names(r"play ac\dc"), r"play AC\DC")

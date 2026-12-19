@@ -1,5 +1,6 @@
 """Text fixes shared by the live words and the review: names, fillers, and repeated words."""
 import re
+from functools import lru_cache
 
 from .names import load_names
 
@@ -18,11 +19,13 @@ def _spelling_pattern(name: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z])(?<![A-Za-z]['’]){letters}(?![A-Za-z])", re.IGNORECASE)
 
 
-_SPELLINGS = [(_spelling_pattern(name), name) for name in load_names()]
+@lru_cache(maxsize=1)
+def _spellings(names: tuple[str, ...]) -> list[tuple[re.Pattern[str], str]]:
+    return [(_spelling_pattern(name), name) for name in names]
 
 
 def spell_names(text: str) -> str:
-    for pattern, name in _SPELLINGS:
+    for pattern, name in _spellings(load_names()):
         text = pattern.sub(lambda _match, name=name: name, text)
     return text
 

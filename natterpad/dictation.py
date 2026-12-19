@@ -61,7 +61,7 @@ class Dictation:
         self._typer = typer
         self._focus = focus
         self._start_recording = start_recording
-        self._stale_seconds = stale_seconds  # a review finished later than this is not used
+        self.stale_seconds = stale_seconds  # a review finished later than this is not used
         self._resumed_at = 0.0  # when a phrase last stopped waiting for its window
         self._typing = threading.Lock()  # held while keys are sent
         self._lock = threading.Lock()  # guards the two fields below, and is only held briefly
@@ -136,8 +136,8 @@ class Dictation:
                 rec.fallback = self._typer.typeable(f"{rec.fallback.rstrip()} {text}")
         self._sync(rec)
 
-    def settle(self, rec: Recording, reviewed: str) -> bool:
-        """Turn this phrase into its review, then leave one trailing space."""
+    def settle(self, rec: Recording, reviewed: str, on_typed: Callable[[], None]) -> None:
+        """Turn this phrase into its review, then leave one trailing space. on_typed is called at the end."""
         with self._typing:
             live = rec.text.rstrip() + " " if rec.text.strip() else ""
             self._away(rec)  # notes keys used in another window as not being for this phrase
@@ -156,7 +156,8 @@ class Dictation:
                 rec.text = shown + " " if shown else ""
             rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
-        return self._finish(rec)
+        self._finish(rec)
+        on_typed()
 
     def revert(self, rec: Recording) -> None:
         """Take back a phrase that was too short to be speech."""
@@ -169,25 +170,27 @@ class Dictation:
             if rec in self._live:
                 self._live.remove(rec)
 
+    def wait_until_typed(self, seconds: float) -> None:
+        """Wait for phrases that are typed after settle returns. Here there are none."""
+
     def stale(self, rec: Recording) -> bool:
         """True when too long has passed since the key release, not counting time spent away."""
         since = max(rec.released_at, self._resumed_at)
-        return bool(rec.released_at) and time.monotonic() - since > self._stale_seconds
+        return bool(rec.released_at) and time.monotonic() - since > self.stale_seconds
 
     def _phrases(self) -> list[Recording]:
         with self._lock:
             return list(self._live)
 
-    def _finish(self, rec: Recording) -> bool:
-        """Show the whole phrase, waiting for its window if need be. False to give up on it."""
+    def _finish(self, rec: Recording) -> None:
+        """Show the whole phrase, waiting for its window if need be."""
         deadline = time.monotonic() + RESUME_SECONDS
         while not self._sync(rec):
             self._resumed_at = time.monotonic()
             if self._superseded(rec) or time.monotonic() > deadline:
                 log.warning("gave up on a phrase whose window was not focused again")
-                return False
+                return
             time.sleep(RESUME_POLL)
-        return True
 
     def _superseded(self, rec: Recording) -> bool:
         """True once a newer phrase has been started in another window."""

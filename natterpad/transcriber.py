@@ -131,6 +131,10 @@ class Review(NamedTuple):
 
 class Transcriber:
     def __init__(self, model: WhisperModel) -> None:
+        self.use(model)
+
+    def use(self, model: WhisperModel) -> None:
+        """Change to another model. A transcription that has started keeps its own."""
         self._model = model
 
     def extend(self, audio: np.ndarray, committed_until: float, final: bool) -> tuple[str, float]:

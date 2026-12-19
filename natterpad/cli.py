@@ -16,7 +16,7 @@ else:
     from .linux.battery import ask
     from .linux.control import restart
 
-_APPLY = "Run `natterpad restart` to use it."
+_MODEL_SETTINGS = {"model", "device", "compute"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -50,7 +50,7 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("battery", help="show the keypad's battery level").set_defaults(
         run=lambda _options: _show_battery())
-    commands.add_parser("restart", help="restart Natterpad to use new settings").set_defaults(
+    commands.add_parser("restart", help="restart Natterpad").set_defaults(
         run=lambda _options: restart())
     return parser
 
@@ -83,7 +83,7 @@ def _show_battery() -> None:
 
 def _set(options: argparse.Namespace) -> None:
     value = settings.change(options.name, options.value)
-    print(f"{options.name} is now {value}. {_APPLY}")
+    print(f"{options.name} is now {value}.{_loading(options.name)}")
     if settings.overridden(options.name):
         variable = settings.Setting.variable(options.name)
         print(f"It has no effect while the environment variable {variable} is set.")
@@ -91,17 +91,22 @@ def _set(options: argparse.Namespace) -> None:
 
 def _reset(options: argparse.Namespace) -> None:
     settings.reset(options.name)
-    print(f"{options.name or 'Every setting'} is back to the default. {_APPLY}")
+    print(f"{options.name or 'Every setting'} is back to the default.{_loading(options.name)}")
+
+
+def _loading(name: str | None) -> str:
+    """Everything else is in use within a second."""
+    return " Natterpad is loading it, and uses the old one until then." if name in _MODEL_SETTINGS else ""
 
 
 def _add_name(options: argparse.Namespace) -> None:
     name = names.add(" ".join(options.name))
-    print(f"Added {name}. {_APPLY}")
+    print(f"Added {name}.")
 
 
 def _remove_name(options: argparse.Namespace) -> None:
     name = names.remove(" ".join(options.name))
-    print(f"Removed {name}. {_APPLY}")
+    print(f"Removed {name}.")
 
 
 def main() -> None:

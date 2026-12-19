@@ -8,6 +8,7 @@ import numpy as np
 
 from .config import MAX_RECORDING_SECONDS, TAIL_SECONDS
 from .cuts import Cut
+from .popup import Card
 
 
 class AudioSource(Protocol):
@@ -24,6 +25,8 @@ class Recording:
         self.text = ""  # what the phrase should show
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
+        self.card: Card = ()  # what the pop-up shows of it
+        self.ready_at = 0.0  # when it was corrected and next to be typed, if it is shown in the pop-up
         self.typed_at = 0.0
         self.retyped = 0  # characters deleted by corrections
         self.cuts: list[Cut] = []
