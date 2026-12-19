@@ -27,6 +27,7 @@ class Engine:
         self._on_fatal = on_fatal
         self._actions: queue.Queue[tuple[Action, str]] = queue.Queue()
         self._microphone = Microphone()
+        self._downloading = False
         self._typer = Typer()
 
     def run(self) -> None:
@@ -96,4 +97,5 @@ class Engine:
 
     def _show_download(self, what: str, done: int, total: int) -> None:
         self._tray.show(Colour.BUSY, f"Downloading {what}: {100 * done // total}% of {total / 1e9:.1f} GB",
-                        notify=done == 0)
+                        notify=not self._downloading)
+        self._downloading = True

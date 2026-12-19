@@ -5,6 +5,7 @@ event. Windows silently removes a hook that is too slow, so it is renewed regula
 """
 import ctypes
 import logging
+import sys
 import threading
 from ctypes import wintypes
 
@@ -16,6 +17,7 @@ from .winapi import (
 
 log = logging.getLogger(__name__)
 
+_SWITCH_SECONDS = 0.0005  # the callback waits up to this long for busy Python threads, not 5 ms
 _RENEW_MS = 30_000
 _WINDOWS_KEYS = (0x5B, 0x5C)
 
@@ -31,6 +33,7 @@ class KeyboardHook:
 
     def start(self) -> None:
         """Returns once keys are being watched. Raises OSError if Windows refuses."""
+        sys.setswitchinterval(_SWITCH_SECONDS)
         threading.Thread(target=self._run, name="keyboard-hook", daemon=True).start()
         self._ready.wait()
         if self._error:

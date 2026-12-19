@@ -1,14 +1,17 @@
 # Builds dist/VibeKey, the folder that the installer ships.
 # Run from the repository root: uv run pyinstaller packaging/vibekey.spec
+import sys
 from importlib.metadata import distributions
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
-from vibekey.windows.icon import draw_icon
-from vibekey.windows.tray import Colour
-
 ROOT = Path(SPECPATH).parent
+sys.path.insert(0, str(ROOT))  # PyInstaller does not look for the app here by itself
+
+from vibekey.windows.icon import draw_icon  # noqa: E402
+from vibekey.windows.tray import Colour  # noqa: E402
+
 ICON = ROOT / "build" / "vibekey.ico"
 ICON.parent.mkdir(exist_ok=True)
 draw_icon(Colour.READY.value).save(ICON, sizes=[(size, size) for size in (16, 24, 32, 48, 64, 256)])
