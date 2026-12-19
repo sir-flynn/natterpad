@@ -1,8 +1,25 @@
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
+  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Linux Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+</picture>
+</p>
+
 # VibeKey Linux Dictation
 
 **Offline push-to-talk voice typing for Linux, using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
 Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation on Linux. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+</picture>
+</p>
+
+*An illustration, not a screen recording. Timing is simplified.*
 
 ## Features
 
@@ -27,6 +44,13 @@ Dictation is in English only.
 ## Set up the Ulanzi Vibe Key
 
 Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. Program each control as a single key with no modifiers, then sync it to the keypad.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/keypad-dark.svg">
+  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter. Cancel: deletes the previous word.">
+</picture>
+</p>
 
 | Control | Program as | What it does |
 | --- | --- | --- |
