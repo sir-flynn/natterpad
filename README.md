@@ -305,7 +305,7 @@ Linux and Windows only. It is not on the Mac yet.
 
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
 
-If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
+If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Your stats
 
