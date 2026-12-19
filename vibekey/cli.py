@@ -53,7 +53,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _settings_help() -> str:
-    return "settings:\n" + "\n".join(f"  {name:<12}{item.help}" for name, item in settings.SETTINGS.items())
+    return "settings:\n" + "\n".join(f"  {name:<14}{item.help}" for name, item in settings.SETTINGS.items())
 
 
 def _show_settings() -> None:
@@ -64,7 +64,7 @@ def _show_settings() -> None:
         value = settings.get(name)
         shown = f"{value:<12}" if value == item.default else pen.bar(f"{value:<12}")
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
-        print(f"  {pen.heading(f'{name:<12}')}{shown}{pen.quiet(item.help + source)}")
+        print(f"  {pen.heading(f'{name:<14}')}{shown}{pen.quiet(item.help + source)}")
     print("\n  Change one with: vibekey settings set talk-key F15\n")
 
 
