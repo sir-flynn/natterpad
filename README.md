@@ -1,6 +1,6 @@
 # vibekey
 
-Push-to-talk dictation for the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) on Linux. Hold the mic key and words appear in the focused window. Release it and the whole phrase is reviewed once. A shorter pause becomes a comma, and a longer one ends the sentence with a full stop. A laugh is written out in full instead of shortened to "Ha". Spoken "SCOS" is written "scOS". Speech is transcribed locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Audio is not sent anywhere.
+Push-to-talk dictation for the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) on Linux. Hold the mic key and words appear in the focused window. Release it and the whole phrase is reviewed once, retyping only from the first change onwards. A shorter pause becomes a comma, and a longer one ends the sentence with a full stop. A laugh is written out in full instead of shortened to "Ha". Fillers such as "um" and stuttered words are dropped. Names such as scOS and WhatsApp get their proper spelling. Speech is transcribed locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Audio is not sent anywhere.
 
 ## Keys
 
@@ -50,6 +50,8 @@ It logs `dictation ready` once the model is loaded.
 | `VIBEKEY_MODEL` | `large-v3-turbo` | faster-whisper model name |
 | `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
 | `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
+
+Add names you say often to `SPELLINGS` in `vibekey/config.py`, then restart the service.
 
 Language is English. On a machine with more than one GPU, set `CUDA_VISIBLE_DEVICES` in the user service. This repo does not pin a device.
 

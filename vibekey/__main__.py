@@ -7,10 +7,12 @@ import time
 
 from evdev import UInput
 
+from .cleanup import append_words
 from .config import (
     MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, RESCAN_SECONDS, SAMPLE_RATE,
     STALE_SECONDS, TAIL_SECONDS,
 )
+from .cuts import add_cut, remove_cuts
 from .keypad import Keypad, find_keyboard
 from .recorder import Recording, secure_runtime_dir, start_recording
 from .transcriber import Transcriber
@@ -76,7 +78,7 @@ class Dictation:
                 for rec in self._live:
                     if rec.screen.endswith(removed):
                         rec.screen = rec.screen[:-len(removed)]
-                        rec.dropped += 1
+                        rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
                         break
 
     def current(self, generation: int) -> bool:
@@ -84,51 +86,33 @@ class Dictation:
             return generation == self._generation
 
     def type_owned(self, rec: Recording, text: str) -> bool:
-        shown = typeable(text)
-        if not shown:
-            return True
+        """Add newly heard words to this utterance."""
         with self._lock:
             if rec.generation != self._generation:
                 return False
-            self._typer.type(shown)
-            rec.screen += shown
-            self._screen += shown
-            return True
+            return self._edit(rec, typeable(append_words(rec.screen, text)))
 
     def settle(self, rec: Recording, reviewed: str) -> bool:
-        """Replace this utterance with the full-phrase review, then leave one trailing space."""
-        shown = typeable(reviewed).strip()
+        """Turn this utterance into the full-phrase review, then leave one trailing space."""
         with self._lock:
             if rec.generation != self._generation:
                 return False
-            if not shown or shown == rec.screen.strip():
-                if rec.screen and not rec.screen.endswith(" "):
-                    self._typer.type(" ")
-                    rec.screen += " "
-                    self._screen += " "
-                rec.dropped = 0
-                return True
-            old = rec.screen
-            if old and self._screen.endswith(old):
-                self._screen = self._screen[:-len(old)]
-            elif old:
-                return False
-            if old:
-                self._typer.backspace(len(old))
-            shown += " "
-            self._typer.type(shown)
-            rec.screen = shown
-            self._screen += shown
-            for _ in range(rec.dropped):
-                remaining, removed = drop_last_word(self._screen)
-                if not removed:
-                    break
-                self._screen = remaining
-                if rec.screen.endswith(removed):
-                    rec.screen = rec.screen[:-len(removed)]
-                self._typer.delete_word()
-            rec.dropped = 0
-            return True
+            shown = typeable(reviewed).strip()
+            shown = remove_cuts(shown, rec.screen, rec.cuts) if shown else rec.screen.strip()
+            rec.cuts = []
+            return self._edit(rec, shown + " " if shown else "")
+
+    def _edit(self, rec: Recording, target: str) -> bool:
+        """Retype only what differs after the shared start. The caller holds the lock."""
+        old = rec.screen
+        if not self._screen.endswith(old):
+            return False
+        keep = len(os.path.commonprefix([old, target]))
+        self._typer.backspace(len(old) - keep)
+        self._typer.type(target[keep:])
+        self._screen = self._screen[:len(self._screen) - len(old)] + target
+        rec.screen = target
+        return True
 
     def finish_job(self, rec: Recording) -> None:
         with self._lock:
@@ -137,12 +121,7 @@ class Dictation:
 
     def revert(self, rec: Recording) -> None:
         with self._lock:
-            old = rec.screen
-            if old and self._screen.endswith(old):
-                self._screen = self._screen[:-len(old)]
-            rec.screen = ""
-        if old:
-            self._typer.backspace(len(old))
+            self._edit(rec, "")
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
@@ -151,7 +130,7 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
-    if not text or not session.type_owned(rec, text):
+    if text and not session.type_owned(rec, text):
         return committed_until
     return committed_until_next
 

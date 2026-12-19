@@ -11,6 +11,7 @@ import time
 import numpy as np
 
 from .config import MIC_NODE_PATTERN, RUNTIME_DIR, SAMPLE_RATE
+from .cuts import Cut
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ class Recording:
         self.released_at = 0.0
         self.generation = 0
         self.screen = ""
-        self.dropped = 0
+        self.cuts: list[Cut] = []
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()

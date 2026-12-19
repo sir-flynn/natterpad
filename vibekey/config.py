@@ -28,3 +28,6 @@ MAX_FAILURES = 3
 PARTIAL_INTERVAL = 0.3
 COMMIT_LAG = 0.5
 PARTIAL_CONTEXT = 1.0
+
+# Names written exactly like this, however Whisper spells or splits them.
+SPELLINGS = ("scOS", "WhatsApp", "VibeKey", "GitHub", "YouTube")

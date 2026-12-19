@@ -5,6 +5,7 @@ import re
 import numpy as np
 from faster_whisper import WhisperModel
 
+from .cleanup import FALSE_STOP, capitalize, drop_disfluencies, spell_names, split_mark
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_COMPUTE, WHISPER_DEVICE,
     WHISPER_LANGUAGE, WHISPER_MODEL,
@@ -13,10 +14,8 @@ from .prosody import laugh_span
 
 log = logging.getLogger(__name__)
 
-# A period with almost no gap is Whisper splitting one word. A short pause is a
-# comma. A longer one ends the sentence with a full stop. Pitch is not used:
+# A short pause is a comma. A longer one ends the sentence with a full stop. Pitch is not used:
 # it was turning ordinary sentences into questions.
-_FALSE_STOP = 0.2
 _COMMA_PAUSE = 0.32
 _SENTENCE_PAUSE = 0.5
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
@@ -26,7 +25,7 @@ _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"
 def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray | None = None,
                       sample_rate: int = SAMPLE_RATE) -> str:
     """Rebuild one phrase from word timings, pauses, and (when given) the recording."""
-    tokens = _prepare(words, audio, sample_rate)
+    tokens = drop_disfluencies(_prepare(words, audio, sample_rate))
     pieces: list[str] = []
     cap_next = True
     lower_next = False
@@ -37,10 +36,10 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             text = text[:1].lower() + text[1:]
         lower_next = False
         text = _fix_pronoun(text)
-        body, mark = _split_mark(text)
+        body, mark = split_mark(text)
         if not body:
             continue
-        if mark == "." and gap < _FALSE_STOP:
+        if mark == "." and gap < FALSE_STOP:
             mark = ""
             lower_next = True
         elif mark == "." and gap < _SENTENCE_PAUSE:
@@ -51,18 +50,13 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
         elif mark == "" and gap >= _COMMA_PAUSE:
             mark = ","
         if cap_next:
-            body = _capitalize(body)
-        body = _fix_brand(body)
-        bare = re.sub(r"[^a-z0-9']", "", body.lower())
-        previous = re.sub(r"[^a-z0-9']", "", pieces[-1].lower()) if pieces else ""
-        if previous == bare and bare:
-            continue
+            body = capitalize(body)
         pieces.append(body + mark)
         if mark in {".", "?", "!", "..."}:
             cap_next = True
         else:
             cap_next = False
-    return " ".join(pieces)
+    return spell_names(" ".join(pieces))
 
 
 def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
@@ -72,7 +66,7 @@ def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
     index = 0
     while index < len(pending):
         start, end, text = pending[index]
-        body, _mark = _split_mark(text)
+        body, _mark = split_mark(text)
         if not _is_laugh(body):
             prepared.append((start, end, text))
             index += 1
@@ -80,7 +74,7 @@ def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
         last = index
         while last + 1 < len(pending):
             nxt = pending[last + 1]
-            if nxt[0] - pending[last][1] > 0.35 or not _is_laugh(_split_mark(nxt[2])[0]):
+            if nxt[0] - pending[last][1] > 0.35 or not _is_laugh(split_mark(nxt[2])[0]):
                 break
             last += 1
         span_end = pending[last][1]
@@ -88,19 +82,11 @@ def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
             limit = pending[last + 1][0] if last + 1 < len(pending) else span_end + 2.0
             span_end = laugh_span(audio, sample_rate, start, span_end, limit)
         heard = max(1, round(max(0.2, span_end - start) / 0.25))
-        written = sum(_ha_count(_split_mark(pending[pos][2])[0]) for pos in range(index, last + 1))
+        written = sum(_ha_count(split_mark(pending[pos][2])[0]) for pos in range(index, last + 1))
         count = min(8, max(written, heard))
         prepared.append((start, span_end, "Ha" + "ha" * (count - 1)))
         index = last + 1
     return prepared
-
-
-def _split_mark(text: str) -> tuple[str, str]:
-    if text.endswith("..."):
-        return text[:-3], "..."
-    if text and text[-1] in ".?!,":
-        return text[:-1], text[-1]
-    return text, ""
 
 
 def _is_laugh(body: str) -> bool:
@@ -112,7 +98,7 @@ def _ha_count(body: str) -> int:
 
 
 def _fix_pronoun(text: str) -> str:
-    body, mark = _split_mark(text)
+    body, mark = split_mark(text)
     replaced = _PRONOUN.get(body.lower())
     if replaced is None:
         return text
@@ -120,28 +106,14 @@ def _fix_pronoun(text: str) -> str:
 
 
 def _sentence_case(text: str) -> bool:
-    return len(text) >= 2 and text[0].isupper() and text[1].islower()
-
-
-def _fix_brand(text: str) -> str:
-    """Spoken 'SCOS' is the scOS brand, whatever case Whisper gives it."""
-    return re.sub(r"(?i)(?<![A-Za-z])s\.?c\.?o\.?s(?![A-Za-z])", "scOS", text)
-
-
-def _capitalize(text: str) -> str:
-    for index, char in enumerate(text):
-        if char.isalpha():
-            if char.isupper():
-                return text
-            return text[:index] + char.upper() + text[index + 1:]
-    return text
+    return text == "A" or (len(text) >= 2 and text[0].isupper() and text[1].islower())
 
 
 def select_new_words(words: list[tuple[float, float, str]], committed_until: float,
                      duration: float, final: bool, lag: float = COMMIT_LAG) -> tuple[str, float]:
     """Words stable enough to type. Times are seconds in the whole utterance."""
     limit = duration if final else duration - lag
-    chosen: list[str] = []
+    chosen: list[tuple[float, float, str]] = []
     last_end = committed_until
     for start, end, text in words:
         stripped = text.strip()
@@ -149,14 +121,9 @@ def select_new_words(words: list[tuple[float, float, str]], committed_until: flo
             continue
         if not final and end > limit:
             continue
-        chosen.append(_fix_brand(stripped))
+        chosen.append((start, end, stripped))
         last_end = max(last_end, end)
-    if not chosen:
-        return "", committed_until
-    typed = " ".join(chosen)
-    if committed_until > 0:
-        typed = " " + typed
-    return typed, last_end
+    return " ".join(text for _, _, text in drop_disfluencies(chosen)), last_end
 
 
 class Transcriber:
