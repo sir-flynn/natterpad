@@ -33,7 +33,7 @@ def _arguments() -> argparse.Namespace:
 
 class App:
     def __init__(self) -> None:
-        self._menu = MenuBar(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.install())
+        self._menu = MenuBar(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.choose())
         self._updates = Updates(self._menu, partial(prepare, self.quit), clean_up)
         # Without this, macOS slows down an app that has no window.
         self._activity = NSProcessInfo.processInfo().beginActivityWithOptions_reason_(

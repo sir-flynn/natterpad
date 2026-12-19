@@ -18,8 +18,13 @@ def find_uv() -> str:
 
 def run(folder: Path, *command: str, own_session: bool = False) -> None:
     """In a session of its own, a program doesn't get the terminal's Ctrl+C, but can't ask for a password either."""
-    if subprocess.run(command, cwd=folder, start_new_session=own_session).returncode:
-        raise UpdateError(f"{Path(command[0]).name} failed")
+    name = Path(command[0]).name
+    try:
+        code = subprocess.run(command, cwd=folder, start_new_session=own_session).returncode
+    except OSError as err:
+        raise UpdateError(f"{name} could not be run: {err.strerror}") from None
+    if code:
+        raise UpdateError(f"{name} failed")
 
 
 def forget_compiled(folder: Path) -> None:

@@ -10,11 +10,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from natterpad import settings
 from natterpad.desktop.updates import Updates
 from natterpad.updates.errors import UpdateError
 from natterpad.updates.releases import find_newer
 from natterpad.version import VERSION, parse
-from tests.update_case import NEWER, UpdateCase
+from tests.update_case import NEWER, UpdateCase, describe, signed
 
 if sys.platform == "win32":
     from natterpad.windows.update import open_locked
@@ -28,12 +29,13 @@ class MenuTest(UpdateCase):
     def setUp(self):
         super().setUp()
         self.publish_installers(b"installer")
+        self.patch(mock.patch.object(sys, "frozen", True, create=True))
         self.menu = mock.Mock()
         self.steps = []
         self.sessions = SimpleNamespace(wait_until_idle=lambda: None, resume=lambda: self.steps.append("resume"),
                                         pause=mock.Mock(side_effect=[False, True]))
 
-    def install(self, replace, ready=True):
+    def install(self, replace, ready=True, offered=True):
         @contextlib.contextmanager
         def prepare(release, _between):
             self.steps.append(str(release.version))
@@ -41,7 +43,10 @@ class MenuTest(UpdateCase):
         updates = Updates(self.menu, prepare, lambda: None)
         if ready:
             updates.use(self.sessions)
-        updates._install()
+        if offered:
+            updates._found(parse(NEWER), False)
+            self.menu.reset_mock()
+        updates._act()
         return updates
 
     def test_it_waits_for_the_phrase_and_then_replaces(self):
@@ -49,7 +54,28 @@ class MenuTest(UpdateCase):
         self.assertEqual(self.steps, [NEWER, "replace", "resume"])
         self.assertEqual(self.sessions.pause.call_count, 2)
         shown = [call.args for call in self.menu.show_update.call_args_list]
-        self.assertEqual([args[1:] for args in shown], [("Downloading 9.0.1…",), ("Installing 9.0.1…",), ()])
+        self.assertEqual([args[1:] for args in shown], [("Checking for updates…",), ("Downloading 9.0.1…",),
+                                                              ("Installing 9.0.1…",), ()])
+
+    def test_checking_by_hand_offers_but_does_not_install(self):
+        settings.change("updates", "off")
+        updates = self.install(lambda: self.steps.append("replace"), ready=False, offered=False)
+        self.assertEqual(self.steps, [])
+        self.assertIn(f"{NEWER} is available", self.menu.tell.call_args.args[0])
+        self.assertEqual(self.menu.show_update.call_args.args, (parse(NEWER),))
+        updates._act()
+        self.assertEqual(self.steps, [NEWER, "replace"])
+
+    def test_checking_by_hand_says_when_there_is_nothing_or_no_answer(self):
+        self.publish(signed(describe(VERSION)))
+        self.install(None, offered=False)
+        self.menu.tell.assert_called_once_with("You already have the newest version.")
+        self.github.close()
+        self.menu.reset_mock()
+        with self.assertLogs("natterpad", "WARNING"):
+            self.install(None, offered=False)
+        self.menu.tell.assert_called_once_with("GitHub could not be reached.")
+        self.assertEqual(self.menu.show_update.call_args.args, (None,))
 
     def test_a_version_where_dictation_never_starts_can_be_replaced(self):
         self.install(lambda: self.steps.append("replace"), ready=False)
@@ -62,7 +88,8 @@ class MenuTest(UpdateCase):
         def prepare(_release, _between):
             yield lambda: updates.use(self.sessions)
         updates = Updates(self.menu, prepare, lambda: None)
-        updates._install()
+        updates._found(parse(NEWER), False)
+        updates._act()
         self.assertEqual(self.steps, ["pause", "resume"])
 
     def test_a_failure_is_told_and_dictation_goes_on(self):

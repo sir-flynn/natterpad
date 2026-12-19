@@ -4,7 +4,7 @@ Installed copies accept only releases signed with Natterpad's key. Until the set
 
 ## Set up once
 
-**1. Make two keys**, on a Linux computer you trust. The second is a spare that never goes to GitHub. This folder is in memory, so the files are gone after you sign out.
+**1. Make two keys**, on a Linux computer you trust. The second is a spare that never goes to GitHub. This folder is in memory, not on the disk, but it can outlast signing out, so don't skip step 6.
 
 ```bash
 mkdir -m 700 "$XDG_RUNTIME_DIR/natterpad-keys"
@@ -13,7 +13,7 @@ for name in release spare; do
 done
 ```
 
-**2. Back them up** before you sign out. Put `release.key` in your password manager. Keep `spare.key` offline, such as on two USB sticks in different places, and **not** in the same password manager, so that one break-in can't take both. Check that you can read them back.
+**2. Back them up** before you sign out. Attach `release.key` to your password manager as a file, so that the key never reaches the clipboard. Keep `spare.key` offline, such as on two USB sticks in different places, and **not** in the same password manager, so that one break-in can't take both. Check that you can read them back.
 
 **3. Put both public keys in the app**, in `natterpad/updates/trust.py`, and merge that to `main`:
 
@@ -56,7 +56,14 @@ PUBLIC_KEYS: tuple[str, ...] = ("<release public key>", "<spare public key>")
 4. Wait for the tests. Before you approve the `sign` job, check that:
    - the run is for the tag that you pushed
    - its commit is the one you tagged: `git rev-parse v0.2.0^{commit}`
-   - the workflows and the scripts next to the key have only changes that you know: `git diff v0.1.9 v0.2.0 -- .github packaging`, with the last release's tag first. For the first release, read `.github/workflows/release.yml`.
+   - you know every change since the last release, whose tag goes first here. The first command lists all of them:
+
+     ```bash
+     git diff --stat v0.1.9 v0.2.0
+     git diff v0.1.9 v0.2.0 -- .github packaging natterpad/version.py natterpad/updates pyproject.toml uv.lock
+     ```
+
+     Read all of the second one, because it runs next to the key or decides what does. Read any new file at the top of the repository as well. For the first release there is nothing to compare with, so read those files whole.
 
    The release then appears with its notes and installers. A release approved after a higher version was tagged is refused.
 

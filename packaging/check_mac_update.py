@@ -41,12 +41,18 @@ def main(image: Path, folder: Path, old: str, new: str) -> None:
     (DATA / "stats.json").write_text(STATS)
     run(COMMAND, "settings", "set", "talk-key", "F15")
     run(COMMAND, "names", "add", "Natterjack")
-    kept = {name: (DATA / name).read_bytes() for name in ("stats.json", "settings.json", "names.txt")}
+    run(COMMAND, "settings", "set", "updates", "off")
     run("open", APP)
     allow(1)
     models = sorted((DATA / "models").rglob("*"))
 
+    names = choose("Check for Updates")
+    check("Check for Updates" in names, "the menu offers to check while that is turned off")
+    check(wait_until(lambda: logged(f"{new} is available"), 60), "it finds the new version when asked")
     told = DATA / "updates.json"
+    check(not told.exists(), "it didn't look by itself")
+    run(COMMAND, "settings", "set", "updates", "on")
+    kept = {name: (DATA / name).read_bytes() for name in ("stats.json", "settings.json", "names.txt")}
     check(wait_until(lambda: told.exists() and json.loads(told.read_text())["told"] == new, 240),
           "it finds the new version by itself")
     screenshot("told-about-update")

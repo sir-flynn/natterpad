@@ -98,8 +98,10 @@ class MenuBar:
         self._add(menu, self._shown[1])
         for permission in missing():
             self._add(menu, f"Allow {permission.page}…", lambda wanted=permission: _allow(wanted))
-        if version := self._update:
-            self._add(menu, self._update_text or f"Update to {version}", None if self._update_text else self._on_update)
+        version = self._update
+        self._add(menu, self._update_text or (f"Update to {version}" if version else "Check for Updates"),
+                  None if self._update_text else self._on_update)
+        if version:
             self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
         menu.addItem_(NSMenuItem.separatorItem())
         self._add(menu, "Stats", _show_stats)

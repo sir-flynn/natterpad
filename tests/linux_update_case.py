@@ -63,7 +63,7 @@ def git(folder, *arguments):
                           text=True).stdout.strip()
 
 
-SUDO = "sudo -v"
+SUDO, FORGET = "sudo -v", "sudo -k"
 SYNC, RESYNC = "uv sync --locked", "uv sync --locked --reinstall"
 RESTART = ["systemctl --user daemon-reload", "systemctl --user restart natterpad"]
 
@@ -80,7 +80,7 @@ class LinuxUpdateCase(UpdateCase):
         places = {"home": self.home, "app": self.app, "python": sys.executable}
         self.script(self.home / "stubs/systemctl", _SYSTEMCTL.format(**places))
         self.script(self.home / "stubs/uv", _UV.format(**places))
-        self.script(self.home / "stubs/sudo", f'echo sudo "$@" >> {self.home}/calls\n[ ! -e {self.home}/refused ]')
+        self.script_sudo(f"[ ! -e {self.home}/refused ]")
         (self.home / "service.py").write_text(_SERVICE)
         (self.home / "state").write_text("active\n")
         (self.home / "calls").touch()
@@ -142,6 +142,11 @@ class LinuxUpdateCase(UpdateCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"#!/bin/bash\n{text}\n")
         path.chmod(0o755)
+
+    def script_sudo(self, outcome):
+        """The question whether there is an approval already isn't noted. The answer is a file."""
+        self.script(self.home / "stubs/sudo", f'[ "$1" != -n ] || exec test -e {self.home}/approved\n'
+                                              f'echo sudo "$@" >> {self.home}/calls\n{outcome}')
 
     def start_service(self):
         subprocess.run([self.home / "stubs/systemctl", "--user", "restart"], env=self.environment, check=True)

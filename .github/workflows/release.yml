@@ -5,6 +5,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [updates]
   workflow_dispatch:
 
 permissions:
@@ -15,12 +16,13 @@ concurrency:
 
 env:
   UV_LOCKED: "1"
-  PYTHONPATH: .
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PYTHONPATH: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +65,12 @@ jobs:
           path: dist
           merge-multiple: true
       - run: uv sync --only-group release  # only what signing needs is installed next to the key
+      - &modules
+        name: Let Python import the app, but nothing else in the repository
+        run: |
+          mkdir "$RUNNER_TEMP/modules"
+          cp -r natterpad "$RUNNER_TEMP/modules"
+          echo "PYTHONPATH=$RUNNER_TEMP/modules" >> "$GITHUB_ENV"
       - &hashes
         name: Check that these are the files that were built
         run: uv run --no-sync python packaging/check_hashes.py dist
@@ -126,6 +134,7 @@ jobs:
       - *uv
       - *installers
       - run: uv sync --only-group release
+      - *modules
       - *hashes
       - name: Without a key, signing has to fail
         run: "! uv run --no-sync python packaging/sign_release.py dist \"$GITHUB_SHA\""
@@ -134,4 +143,6 @@ jobs:
       - name: Sign with a throwaway key
         run: uv run --no-sync python packaging/practice_release.py prepare "$RUNNER_TEMP/practice" &&
           uv run --no-sync python packaging/practice_release.py publish "$RUNNER_TEMP/practice"
+        env:
+          PYTHONPATH: .  # prepare changes the files here
       - run: ls -l dist

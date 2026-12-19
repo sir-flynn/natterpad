@@ -63,7 +63,7 @@ Filename: "{app}\Natterpad.exe"; Parameters: "--stop"; RunOnceId: "StopNatterpad
 [UninstallDelete]
 ; What an interrupted update may have left.
 Type: filesandordirs; Name: "{app}\previous"
-Type: filesandordirs; Name: "{app}\replaced"
+Type: files; Name: "{app}\update-unfinished"
 ; The speech model, NVIDIA libraries and logs. The user's settings, names and stats in {userappdata}\Natterpad are kept.
 Type: filesandordirs; Name: "{localappdata}\Natterpad"
 
@@ -129,16 +129,28 @@ begin
     or RenameFile(Source + '\' + Name, Target + '\' + Name);
 end;
 
-{ The old version waits in the folder "previous" until every new file is there. }
+{ Exists only while the folder "previous" holds the version to put back. }
+function Marker: String;
+begin
+  Result := AppFolder + '\update-unfinished';
+end;
+
+{ The old version waits in the folder "previous" until every new file is there. Anything already in it is old waste. }
 function MoveAside: Boolean;
 var
   Previous: String;
 begin
   Previous := AppFolder + '\previous';
-  Result := not DirExists(AppFolder) or (ForceDirectories(Previous)
+  Result := True;
+  if not DirExists(AppFolder) then
+    Exit;
+  DelTree(Previous, True, True, True);
+  Result := not DirExists(Previous)
+    and CreateDir(Previous)
+    and SaveStringToFile(Marker, '', False)
     and MovePart(AppFolder, Previous, '_internal')
     and MovePart(AppFolder, Previous, 'NatterpadCommand.exe')
-    and MovePart(AppFolder, Previous, 'Natterpad.exe'));
+    and MovePart(AppFolder, Previous, 'Natterpad.exe');
 end;
 
 { Each part that waits there replaces the new one. The others were never moved. }
@@ -156,19 +168,20 @@ end;
 
 procedure PutBack;
 begin
+  if not FileExists(Marker) then
+    Exit;
   PutBackPart('_internal');
   PutBackPart('NatterpadCommand.exe');
   PutBackPart('Natterpad.exe');
-  RemoveDir(AppFolder + '\previous');
+  if RemoveDir(AppFolder + '\previous') then  { only once it is empty }
+    DeleteFile(Marker);
 end;
 
-{ Renamed first, so that old files that can't be deleted yet are never put back. }
+{ The marker goes first, so that old files that can't be deleted yet are never put back. }
 procedure ForgetPrevious;
 begin
-  DelTree(AppFolder + '\replaced', True, True, True);
-  if DirExists(AppFolder + '\previous') and not RenameFile(AppFolder + '\previous', AppFolder + '\replaced') then
-    DelTree(AppFolder + '\previous', True, True, True);
-  DelTree(AppFolder + '\replaced', True, True, True);
+  DeleteFile(Marker);
+  DelTree(AppFolder + '\previous', True, True, True);
 end;
 
 procedure DeinitializeSetup;

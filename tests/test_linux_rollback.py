@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 from natterpad.version import VERSION
-from tests.linux_update_case import RESTART, RESYNC, ROOT, SUDO, SYNC, LinuxUpdateCase, git
+from tests.linux_update_case import FORGET, RESTART, RESYNC, ROOT, SUDO, SYNC, LinuxUpdateCase, git
 from tests.update_case import NEWER
 
 if sys.platform == "linux":
@@ -58,13 +58,12 @@ class RollbackTest(LinuxUpdateCase):
     def test_failed_install_steps_are_undone_and_dictation_comes_back(self):
         self.start_service()
         self.calls()
-        self.script(self.home / "stubs/sudo",
-                    f'echo sudo "$@" >> {self.home}/calls\n[ "$1" = -v ] || [ -e {self.home}/allowed ]')
+        self.script_sudo(f'[ "$1" != install ] || [ -e {self.home}/allowed ]')
         self.release(**{"deploy/70-natterpad.rules": "# new\n"})
         self.refuse("Going back to 0.1.0 isn't finished: install.sh failed")
         calls = self.calls()
         self.assertEqual(calls[:2], [SUDO, SYNC])
-        self.assertEqual(calls[-2:], RESTART, "it runs again although install.sh failed")
+        self.assertEqual(calls[-3:], [*RESTART, FORGET], "it runs again although install.sh failed")
         self.assertEqual(self.running(), VERSION)
 
         (self.home / "allowed").touch()
@@ -89,6 +88,20 @@ class RollbackTest(LinuxUpdateCase):
         self.assertEqual(self.calls(), [RESYNC, *RESTART, SYNC, *RESTART])
         self.assertEqual(self.head(), new)
         self.assertEqual(self.running(), NEWER)
+
+    def test_lost_notes_are_made_up_for(self):
+        self.start_service()
+        new = self.release()
+        for damage in (Path.unlink, lambda path: path.write_text(""), lambda path: path.write_text('{"version": ')):
+            git(self.app, "reset", "--quiet", "--hard", self.old)
+            self.interrupt_after_the_move(new, service=False)
+            damage(self.app / ".git/natterpad-update.json")
+            self.calls()
+            self.succeed()
+            calls = self.calls()
+            self.assertEqual(calls[0], RESYNC)
+            self.assertTrue(calls[1].startswith("sudo install"), "install.sh may have been cut short")
+            self.assertLess(calls.index(RESTART[0]), calls.index(SYNC), "the old version ran again first")
 
     def test_a_move_that_stopped_halfway_is_undone(self):
         """As if git was killed: some files are new, one is half written, one is gone, and HEAD is still old."""

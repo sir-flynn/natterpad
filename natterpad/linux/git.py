@@ -15,11 +15,12 @@ _OPTIONS = (
     "protocol.allow=never", "protocol.https.allow=always",
     f"url.{SOURCE}.insteadOf={SOURCE}",  # beats a shorter rule of the user's, such as one for SSH
     "fetch.fsckObjects=true",
+    "core.fsync=committed",  # branches and other names too, in case the power goes
     "http.lowSpeedLimit=1000", "http.lowSpeedTime=30",
 )
 _ELSEWHERE = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}  # would point git at another folder
 _LARGEST_DOWNLOAD = 200_000_000
-_DOWNLOAD_SECONDS = 1800
+_DOWNLOAD_SECONDS = 600  # the low speed limit starts only once the connection is encrypted
 
 
 class Git:

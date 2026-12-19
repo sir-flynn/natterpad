@@ -38,9 +38,8 @@ class Tray:
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
                              visible=lambda _item: self._battery is not None),
-            pystray.MenuItem(lambda _item: self._update_text or f"Update to {self._update}", lambda: on_update(),
-                             enabled=lambda _item: not self._update_text,
-                             visible=lambda _item: self._update is not None),
+            pystray.MenuItem(lambda _item: self._update_label(), lambda: on_update(),
+                             enabled=lambda _item: not self._update_text),
             pystray.MenuItem(lambda _item: f"What's new in {self._update}",
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
@@ -100,6 +99,9 @@ class Tray:
                 self._icon.update_menu()
             except Exception:
                 log.exception("could not update the tray icon's menu")
+
+    def _update_label(self) -> str:
+        return self._update_text or (f"Update to {self._update}" if self._update else "Check for updates")
 
     def tell(self, text: str) -> None:
         with self._lock:

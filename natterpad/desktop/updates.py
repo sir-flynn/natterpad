@@ -1,4 +1,4 @@
-"""The Update item in the app's menu: shows what is available, and installs it when it is chosen."""
+"""The update item in the app's menu: looks for a new version, then installs it, each when it is chosen."""
 import logging
 import sys
 import threading
@@ -29,7 +29,7 @@ class Menu(Protocol):
     """Where updates are shown. Nothing here may raise."""
 
     def show_update(self, version: Version | None, busy: str = "") -> None:
-        """Show the items for this version, or none. busy replaces the item's text while it can't be chosen."""
+        """Offer this version, or else to check for one. busy replaces the item's text while it can't be chosen."""
 
     def tell(self, text: str) -> None:
         """A notification."""
@@ -77,21 +77,35 @@ class Updates:
         self._available = version
         self._menu.show_update(version)
         if news:
-            self._menu.tell(f"Natterpad {version} is available. "
-                            "To install it, click Natterpad's icon and choose Update.")
+            self._tell_available(version)
 
-    def install(self) -> None:
+    def _tell_available(self, version: Version) -> None:
+        self._menu.tell(f"Natterpad {version} is available. To install it, click Natterpad's icon and choose Update.")
+
+    def choose(self) -> None:
         """Returns at once. The menu shows how it goes."""
-        threading.Thread(target=self._install, name="update", daemon=True).start()
+        threading.Thread(target=self._act, name="update", daemon=True).start()
 
-    def _install(self) -> None:
+    def _act(self) -> None:
+        if not getattr(sys, "frozen", False):
+            self._menu.tell("Natterpad is running from its source, so update that folder instead.")
+            return
         if not self._installing.acquire(blocking=False):
             return
+        offered = self._available
+        failed, unchanged = "The update failed.", " You still have the old version."
+        if not offered:
+            failed, unchanged = "Looking for a new version failed.", ""
         try:
+            self._menu.show_update(offered, "Checking for updates…")
             release = find_newer()
             self._available = release.version if release else None
             if release is None:
                 self._menu.tell("You already have the newest version.")
+                return
+            if not offered:
+                log.info("%s is available", release.version)
+                self._tell_available(release.version)
                 return
             log.info("updating to %s", release.version)
             self._menu.show_update(release.version, f"Downloading {release.version}…")
@@ -100,10 +114,10 @@ class Updates:
                 self._replace(replace)
         except UpdateError as err:
             log.warning("the update failed: %s", err)
-            self._menu.tell(f"{err} You still have the old version.")
+            self._menu.tell(f"{err}{unchanged}")
         except Exception as err:
             log.error("the update failed: %s", type(err).__name__)
-            self._menu.tell("The update failed. You still have the old version.")
+            self._menu.tell(f"{failed}{unchanged}")
         finally:
             self._menu.show_update(self._available)
             self._installing.release()

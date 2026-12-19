@@ -7,11 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..updates.errors import UpdateError
+from ..version import VERSION
 from . import service
-from .checkout import Checkout
+from .checkout import Checkout, Progress
 from .instance import claim_instance
 from .quiet import quiet
-from .signals import ignored, raise_for_endings
+from .signals import Interrupts, ignored
 from .steps import find_uv, forget_compiled, run, say
 
 UPDATING = "natterpad-update", "Another update is running."
@@ -21,7 +22,8 @@ _LONGEST_START = 300.0  # its speech model is already here
 def go_back(checkout: Checkout) -> None:
     """Does every step that it can. If one fails, the next `natterpad update` tries them all again."""
     with ignored():
-        before = checkout.progress()
+        # This is the previous version's code, so VERSION is the one to go back to.
+        before = checkout.progress() or Progress(VERSION, service.is_installed(checkout.folder), install=True)
         say(f"Going back to Natterpad {before.version}. This can't be stopped with Ctrl+C.")
         checkout.restore()
         forget_compiled(checkout.folder)
@@ -56,7 +58,7 @@ def _failure(step: Callable[[], None]) -> list[str]:
 
 
 def main() -> None:
-    raise_for_endings()
+    interrupts = Interrupts()
     checkout = Checkout(Path(sys.argv[1]))
     with claim_instance(*UPDATING):
         if not checkout.unfinished():  # another update was at work a moment ago
@@ -64,6 +66,7 @@ def main() -> None:
         say("The last update was cut short.")
         try:
             with quiet():
+                interrupts.hold()
                 go_back(checkout)
         except (OSError, ValueError, UpdateError) as err:
             sys.exit(f"natterpad: {err}")

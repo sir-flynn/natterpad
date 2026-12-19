@@ -56,15 +56,35 @@ class Checkout:
         self._git("update-ref", _PREVIOUS, "HEAD")
 
     def note(self, progress: Progress) -> None:
-        self._notes().write_text(json.dumps(progress._asdict()) + "\n")
+        """Whole or not at all, even if the power goes."""
+        path = self._notes()
+        new = path.with_suffix(".new")
+        try:
+            with new.open("w") as file:
+                file.write(json.dumps(progress._asdict()) + "\n")
+                file.flush()
+                os.fsync(file.fileno())
+            new.replace(path)
+            folder = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(folder)  # the new name too
+            finally:
+                os.close(folder)
+        except OSError as err:
+            raise UpdateError(f"The update's notes could not be written: {err.strerror}") from None
 
-    def progress(self) -> Progress:
-        return Progress(**json.loads(self._notes().read_text()))
+    def progress(self) -> Progress | None:
+        """None if the notes are missing or damaged."""
+        try:
+            return Progress(**json.loads(self._notes().read_text()))
+        except (OSError, ValueError, TypeError):
+            return None
 
     def unfinished(self) -> bool:
         return self._git.succeeds("rev-parse", "--quiet", "--verify", _PREVIOUS)
 
     def finish(self) -> None:
+        os.sync()  # every file has to be on the disk before what could restore it is forgotten
         self._git("update-ref", "-d", _PREVIOUS)
         self._notes().unlink(missing_ok=True)
 

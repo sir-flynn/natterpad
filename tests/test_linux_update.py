@@ -9,7 +9,8 @@ import time
 import unittest
 
 from natterpad.version import VERSION
-from tests.linux_update_case import RESTART, SUDO, SYNC, LinuxUpdateCase, git
+from tests.fake_github import content
+from tests.linux_update_case import FORGET, RESTART, SUDO, SYNC, LinuxUpdateCase, git
 from tests.update_case import LATEST, NEWER, describe, signed
 
 
@@ -107,6 +108,24 @@ class LinuxUpdateTest(LinuxUpdateCase):
         git(self.app, "checkout", "--quiet", "--detach")
         self.refuse("could not be downloaded", self.head())
 
+    def test_a_download_that_stalls_is_given_up(self):
+        self.release()
+        path = self.app / "natterpad/linux/git.py"
+        path.write_text(path.read_text().replace("lowSpeedTime=30", "lowSpeedTime=2"))
+        git(self.app, "commit", "--quiet", "--all", "--message", "less patience")
+        git(self.app, "tag", "--force", f"v{VERSION}")
+        git(self.app, "checkout", "--quiet", "--detach")
+        pack = next(path for path in self.github.answers if path.endswith(".pack"))
+
+        def stall(request):
+            content(b"PACK", length=1_000_000)(request)
+            time.sleep(20)
+        self.github.answers[pack] = stall
+        before = time.monotonic()
+        self.refuse("could not be downloaded", self.head())
+        self.assertLess(time.monotonic() - before, 15)
+        self.assertEqual(self.calls(), [])
+
     def test_ctrl_c_during_the_download_is_one_line(self):
         self.release()
         asked = threading.Event()
@@ -131,13 +150,19 @@ class LinuxUpdateTest(LinuxUpdateCase):
         self.assertEqual(calls[:2], [SUDO, SYNC], "the password is asked for before anything changes")
         self.assertTrue(any(call.startswith("sudo install") for call in calls), calls)
         self.assertNotIn("systemctl --user enable --now natterpad.service", calls)
-        self.assertEqual(calls[-1], RESTART[-1])
+        self.assertEqual(calls[-3:], [FORGET, *RESTART], "the approval ends before the wait for the new version")
+
+    def test_an_approval_that_the_user_had_is_left_alone(self):
+        (self.home / "approved").touch()
+        self.release(**{"deploy/70-natterpad.rules": "# new\n"})
+        self.succeed()
+        self.assertNotIn(FORGET, self.calls())
 
     def test_a_refused_password_changes_nothing(self):
         (self.home / "refused").touch()
         self.release(**{"deploy/70-natterpad.rules": "# new\n"})
         self.refuse("sudo failed")
-        self.assertEqual(self.calls(), [SUDO])
+        self.assertEqual(self.calls(), [SUDO, FORGET])
 
     def test_a_stopped_service_stays_stopped(self):
         (self.home / "state").write_text("inactive\n")

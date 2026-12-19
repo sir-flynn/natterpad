@@ -17,6 +17,9 @@ from .environment import fresh_environment
 from .paths import UPDATES_DIR
 from .winapi import FILE_SHARE_READ, GENERIC_READ, INVALID_HANDLE_VALUE, OPEN_EXISTING, kernel32
 
+# With suppressed messages, an install that meets a problem stops and is undone, rather than offering to skip a file.
+OPTIONS = ("/SILENT", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/CURRENTUSER", "/RELAUNCH=yes")
+
 
 @contextlib.contextmanager
 def prepare(release: Release, between: Callable[[], None]) -> Iterator[Callable[[], None]]:
@@ -42,8 +45,7 @@ def open_locked(path: Path) -> BinaryIO:
 
 def _run(installer: Path) -> None:
     """The installer stops this process, and starts the new version when it is done, or the old one if it fails."""
-    code = subprocess.run([str(installer), "/SILENT", "/NOCANCEL", "/NORESTART", "/CURRENTUSER", "/RELAUNCH=yes"],
-                          cwd=installer.parent, env=fresh_environment()).returncode
+    code = subprocess.run([str(installer), *OPTIONS], cwd=installer.parent, env=fresh_environment()).returncode
     raise UpdateError(f"The installer stopped with code {code}.")
 
 

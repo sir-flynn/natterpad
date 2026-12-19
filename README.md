@@ -313,7 +313,7 @@ If you installed on Linux before this was added, run `./install.sh` again to all
 **There is no release yet,** so Natterpad can't look for updates or install them. Until the first one, [update by hand](#update-by-hand). After that, Natterpad tells you once about each new version, and installs nothing until you ask for it:
 
 - **Linux:** run `natterpad update`. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If that fails, the old version is put back. If Natterpad runs as a service, that includes a new version that doesn't start. It refuses to touch a folder with your own changes in it, and asks for your password only if the release changes what `install.sh` sets up.
-- **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. On a Mac you then have to [allow the permissions again](#install-on-a-mac).
+- **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. If it isn't there, choose **Check for updates** first. On a Mac you then have to [allow the permissions again](#install-on-a-mac).
 
 Dictation pauses while the new version is put in place. Your settings, names, stats and speech model are kept.
 
@@ -334,6 +334,11 @@ Your settings, names, stats and speech model are kept.
 - **Linux:** in the folder you installed from, run `git pull`, `uv sync --locked`, `./install.sh` and `natterpad restart`.
 - **Windows:** download and run the [new installer](#install-on-windows).
 - **Mac:** quit Natterpad, then [download it](#install-on-a-mac) and replace it in Applications.
+
+If the power goes during an update:
+
+- **Linux:** run `natterpad update`. It puts the old version back first, then updates again.
+- **Windows:** Natterpad may not start. Run the installer again.
 
 ## Your stats
 

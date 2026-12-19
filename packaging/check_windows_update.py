@@ -14,6 +14,8 @@ from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 
+from natterpad.windows.update import OPTIONS
+
 user32 = ctypes.WinDLL("user32")
 for function, arguments in ((user32.PostMessageW, (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)),
                             (user32.SendMessageW, (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)),
@@ -112,6 +114,20 @@ def choose(letter: str) -> list[str]:
     return names
 
 
+def left_over() -> list[Path]:
+    return [path for path in (APP / "previous", APP / "update-unfinished") if path.exists()]
+
+
+def fail_halfway(installer: Path, old: str, starts: int) -> None:
+    """Run the installer as the app does, with one file in use that it replaces after everything else."""
+    with (APP / "bin/natterpad.cmd").open("rb"):
+        code = subprocess.run([installer, *OPTIONS]).returncode
+    check(code, f"an install that fails halfway says so, with code {code}")
+    check(version() == old, "the old version is put back")
+    check(wait_until(lambda: logged("dictation ready", starts), 300), "it starts again")
+    check(not left_over() and running() == 1, "nothing is left over")
+
+
 def main(installer: Path, folder: Path, old: str, new: str) -> None:
     subprocess.run([installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True)
     check(version() == old, f"{old} is installed")
@@ -119,13 +135,19 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     (USER / "stats.json").write_text(STATS)
     command("settings", "set", "talk-key", "F15")
     command("names", "add", "Natterjack")
-    kept = {path.name: path.read_bytes() for path in USER.iterdir()}
+    command("settings", "set", "updates", "off")
     at_startup = startup()
     subprocess.Popen([APP / "Natterpad.exe"])
     check(wait_until(lambda: logged("dictation ready"), 300), "it becomes ready")
     models = sorted((DATA / "models").rglob("*"))
 
+    names = choose("c")
+    check("Check for updates" in names, "the menu offers to check while that is turned off")
+    check(wait_until(lambda: logged(f"{new} is available"), 60), "it finds the new version when asked")
     told = USER / "updates.json"
+    check(not told.exists(), "it didn't look by itself")
+    command("settings", "set", "updates", "on")
+    kept = {path.name: path.read_bytes() for path in USER.iterdir()}
     check(wait_until(lambda: told.exists() and json.loads(told.read_text())["told"] == new, 240),
           "it finds the new version by itself")
     check(f"Natterpad {new} is available" in command("update"), "the command says so too")
@@ -139,19 +161,23 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     check(version() == old and running(), "the old version goes on")
     download.write_bytes(good)
 
-    with (APP / "bin/natterpad.cmd").open("rb"):  # it is replaced after everything else, which fails while it is open
-        failed = subprocess.run([download, "/SILENT", "/NOCANCEL", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER",
-                                 "/RELAUNCH=yes"]).returncode
-    check(failed, f"an install that fails halfway says so, with code {failed}")
-    check(version() == old, "the old version is put back")
-    check(wait_until(lambda: logged("dictation ready", 2), 300), "it starts again")
-    check(not (APP / "previous").exists() and running() == 1, "nothing is left over")
+    waste = APP / "previous"
+    waste.mkdir()
+    (waste / "NatterpadCommand.exe").write_bytes(b"left over from an earlier update")
+    fail_halfway(download, old, 2)
+
+    subprocess.run([APP / "Natterpad.exe", "--stop"], check=True)
+    waste.mkdir()
+    (APP / "update-unfinished").touch()
+    for part in ("_internal", "NatterpadCommand.exe", "Natterpad.exe"):  # as if the power went during an install
+        (APP / part).rename(waste / part)
+    fail_halfway(download, old, 3)
 
     choose("u")
     check(wait_until(lambda: version() == new, 300), f"{new} is installed from the menu")
-    check(wait_until(lambda: logged("dictation ready", 3), 300), "it starts again by itself and becomes ready")
+    check(wait_until(lambda: logged("dictation ready", 4), 300), "it starts again by itself and becomes ready")
     check(running() == 1, "one copy is running")
-    check(not (APP / "previous").exists() and not (APP / "replaced").exists(), "the old version is deleted")
+    check(not left_over(), "the old version is deleted")
     for name, data in kept.items():
         check((USER / name).read_bytes() == data, f"{name} is kept")
     check(sorted((DATA / "models").rglob("*")) == models, "the speech model is kept")

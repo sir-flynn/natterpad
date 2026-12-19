@@ -27,7 +27,7 @@ def _arguments() -> argparse.Namespace:
 
 class App:
     def __init__(self) -> None:
-        self._tray = Tray(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.install())
+        self._tray = Tray(on_restart=self.restart, on_quit=self.quit, on_update=lambda: self._updates.choose())
         self._updates = Updates(self._tray, prepare, clean_up)
 
     def run(self) -> None:
