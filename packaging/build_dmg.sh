@@ -1,5 +1,5 @@
 #!/bin/sh
-# Puts dist/Natterpad.app on a disk image next to a link to Applications. Run from the repository root.
+# Puts dist/Natterpad.app on a disk image next to a link to Applications, and in the archive that updates use. Run from the repository root.
 set -eu
 version=$(uv version --short)
 image="dist/Natterpad-$version-Apple-silicon.dmg"
@@ -19,5 +19,7 @@ until hdiutil create -volname Natterpad -srcfolder "$folder" -fs HFS+ -format UL
     attempt=$((attempt + 1))
     sleep 5
 done
-du -h "$image"
-shasum -a 256 "$image"
+archive="dist/Natterpad-$version-Apple-silicon.tar.xz"
+tar --no-xattrs --no-mac-metadata -cJf "$archive" -C dist Natterpad.app
+du -h "$image" "$archive"
+shasum -a 256 "$image" "$archive"

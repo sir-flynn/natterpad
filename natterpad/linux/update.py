@@ -44,6 +44,7 @@ def _update(checkout: Checkout, uv: str) -> None:
     with quiet():
         try:
             checkout.move_to(release)
+            _forget_compiled()
             _use(checkout, uv, release)
         except (Exception, KeyboardInterrupt) as err:
             _say(f"The update failed: {str(err) or 'it was interrupted'}\nGoing back to {CURRENT}.")
@@ -77,6 +78,7 @@ def _go_back(checkout: Checkout, uv: str) -> None:
     try:
         reinstall = checkout.changed(*_INSTALLED) and service.is_installed(_FOLDER)
         checkout.go_back()
+        _forget_compiled()
         _run(uv, "sync", "--locked")
         if reinstall:
             _run("./install.sh")
@@ -88,6 +90,12 @@ def _go_back(checkout: Checkout, uv: str) -> None:
                           f"Try again with: natterpad update\nOr by hand: cd {_FOLDER} && "
                           "git reset --keep refs/natterpad/previous && uv sync --locked && ./install.sh && "
                           "natterpad restart") from err
+
+
+def _forget_compiled() -> None:
+    """Python goes by a file's size and second, which two versions of a file can share."""
+    for cache in (_FOLDER / "natterpad").rglob("__pycache__"):
+        shutil.rmtree(cache, ignore_errors=True)
 
 
 def _run(*command: str) -> None:

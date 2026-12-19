@@ -11,8 +11,8 @@ from nacl.exceptions import BadSignatureError
 from nacl.signing import SigningKey, VerifyKey
 
 from ..version import Version, parse
+from . import trust
 from .errors import UpdateError
-from .trust import PUBLIC_KEYS, REPOSITORY
 
 FILE_NAME = "natterpad-release.txt"
 LARGEST_MANIFEST = 16_384
@@ -39,19 +39,19 @@ class Release(NamedTuple):
 
 
 def notes_url(version: Version) -> str:
-    return f"{REPOSITORY}/releases/tag/v{version}"
+    return f"{trust.REPOSITORY}/releases/tag/v{version}"
 
 
 def sign(payload: bytes, key: SigningKey) -> bytes:
     return key.sign(_PURPOSE + payload).signature.hex().encode() + b"\n" + payload
 
 
-def read(data: bytes, keys: tuple[str, ...] = PUBLIC_KEYS) -> Release:
-    """Raises UpdateError unless one of the keys signed exactly this."""
-    if not keys:
+def read(data: bytes) -> Release:
+    """Raises UpdateError unless one of the keys in this copy signed exactly this."""
+    if not trust.PUBLIC_KEYS:
         raise UpdateError("This copy of Natterpad has no key to check updates with, so it can't update itself.")
     signature, _, payload = data.partition(b"\n")
-    if not _SIGNATURE.fullmatch(signature) or not any(_signed(payload, signature, key) for key in keys):
+    if not _SIGNATURE.fullmatch(signature) or not any(_signed(payload, signature, key) for key in trust.PUBLIC_KEYS):
         raise UpdateError("The update isn't signed by Natterpad's key, so it was refused.")
     try:
         return _release(json.loads(payload))
@@ -75,7 +75,7 @@ def _release(data: dict) -> Release:
         size = entry["size"]
         if type(size) is not int or not 0 < size <= _LARGEST_INSTALLER:
             raise ValueError("size")
-        url = f"{REPOSITORY}/releases/download/v{version}/{name.format(version)}"
+        url = f"{trust.REPOSITORY}/releases/download/v{version}/{name.format(version)}"
         installers[system] = Installer(url, size, _matching(_SHA256, entry["sha256"]))
     return Release(version, _matching(_SHA1, data["commit"]), installers)
 

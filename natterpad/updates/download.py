@@ -8,9 +8,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import trust
 from .errors import Missing, Unreachable, UpdateError
 from .manifest import Installer
-from .trust import HOSTS
 
 _CHUNK = 1 << 16
 _STALLED_SECONDS = 20.0
@@ -29,7 +29,7 @@ class _KnownHosts(HTTPRedirectHandler):
 def _check(url: str) -> None:
     """The whole host part must match, so a user name or another port is refused as well."""
     parts = urlsplit(url)
-    if parts.scheme != "https" or parts.netloc not in HOSTS:
+    if parts.scheme != "https" or parts.netloc not in trust.HOSTS:
         raise UpdateError("The update was sent on to an address that isn't GitHub's, so it was refused.")
 
 

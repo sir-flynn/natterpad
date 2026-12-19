@@ -3,12 +3,12 @@ import os
 import subprocess
 from pathlib import Path
 
+from ..updates import trust
 from ..updates.errors import UpdateError
 from ..updates.manifest import Release
-from ..updates.trust import REPOSITORY
 from ..version import parse
 
-_SOURCE = f"{REPOSITORY}.git"
+_SOURCE = f"{trust.REPOSITORY}.git"
 _FETCHED = "refs/natterpad/release"
 _PREVIOUS = "refs/natterpad/previous"  # exists only while an update is under way
 _OPTIONS = (

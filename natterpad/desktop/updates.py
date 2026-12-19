@@ -17,6 +17,7 @@ from ..version import Version
 log = logging.getLogger(__name__)
 
 _POLL = 0.1
+_INSTALLER_DONE = 30.0  # it starts this app just before it ends
 
 Between = Callable[[], None]
 # Downloads and checks a release. Gives what replaces the app and starts the new one, which doesn't return
@@ -39,18 +40,25 @@ class Updates:
         self._menu = menu
         self._prepare = prepare
         self._clean_up = clean_up
-        self._installing = threading.Lock()
+        self._available: Version | None = None
+        self._installing = threading.Lock()  # also held while old downloads are deleted
 
     def start(self, sessions: Sessions) -> None:
         """Called once, when dictation is ready. Running from source, there is no app to replace."""
         self._sessions = sessions
         if getattr(sys, "frozen", False):
             UpdateMonitor(sessions.wait_until_idle, self._found).start()
-            threading.Thread(target=self._clean_up, name="clean-up", daemon=True).start()
+            threading.Thread(target=self._delete_old, name="clean-up", daemon=True).start()
+
+    def _delete_old(self) -> None:
+        time.sleep(_INSTALLER_DONE)
+        with self._installing:
+            self._clean_up()
 
     def _found(self, version: Version, news: bool) -> None:
         if self._installing.locked():
             return
+        self._available = version
         self._menu.show_update(version)
         if news:
             self._menu.tell(f"Natterpad {version} is available. To install it, click this icon and choose Update.")
@@ -62,9 +70,9 @@ class Updates:
     def _install(self) -> None:
         if not self._installing.acquire(blocking=False):
             return
-        release = None
         try:
             release = find_newer()
+            self._available = release.version if release else None
             if release is None:
                 self._menu.tell("You already have the newest version.")
                 return
@@ -80,7 +88,7 @@ class Updates:
             log.error("the update failed: %s", type(err).__name__)
             self._menu.tell("The update failed. You still have the old version.")
         finally:
-            self._menu.show_update(release.version if release else None)
+            self._menu.show_update(self._available)
             self._installing.release()
 
     def _replace(self, replace: Callable[[], None]) -> None:
