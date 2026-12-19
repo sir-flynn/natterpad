@@ -189,8 +189,9 @@ def grant_permissions() -> None:
     screenshot("asks-for-microphone")
     names = choose("")
     check("Allow Microphone…" in names and "Allow Accessibility…" in names, f"the menu shows what is missing: {names}")
-    print(run("osascript", "-e", 'tell application "System Events" to tell process "UserNotificationCenter" '
-              'to click button "Allow" of window 1'))
+    allow = ('tell application "System Events" to tell process "UserNotificationCenter" '
+             'to click button "Allow" of window 1')
+    check(wait_until(lambda: run("osascript", "-e", allow).startswith("button")), "macOS shows its question")
     check(wait_until(lambda: logged("waiting for the Accessibility permission")), "it asks to control the Mac")
     pump(3)
     screenshot("asks-for-accessibility")
