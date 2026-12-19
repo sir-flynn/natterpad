@@ -2,7 +2,7 @@
 
 For CI only: it grants permissions by editing macOS's own database, which works only where
 System Integrity Protection is off, and it removes the current user's VibeKey data.
-Run from the repository root: uv run python -m packaging.check_mac_app DMG SCREENSHOTS
+Run from the repository root: PYTHONPATH=. uv run python packaging/check_mac_app.py DMG SCREENSHOTS
 """
 import os
 import plistlib

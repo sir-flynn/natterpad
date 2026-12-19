@@ -17,7 +17,9 @@ if not AXIsProcessTrusted() and not os.environ.get("CI"):
     raise unittest.SkipTest("allow this terminal under Accessibility to run the typing tests")
 
 import Quartz
-from AppKit import NSApplication, NSApplicationActivationPolicyAccessory, NSWorkspace
+from AppKit import (
+    NSApplication, NSApplicationActivationPolicyAccessory, NSEvent, NSEventTypeApplicationDefined, NSWorkspace,
+)
 from PyObjCTools import AppHelper
 
 from tests.mac_desktop import TextBoxes, click, press, pump
@@ -143,13 +145,21 @@ class TypingTest(unittest.TestCase):
 class KeysTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+        cls.app = NSApplication.sharedApplication()
+        cls.app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
 
     def run_events(self, *actions):
         """Run the app's event loop while each action happens in turn."""
-        for delay, action in enumerate([*actions, AppHelper.stopEventLoop], 1):
+        for delay, action in enumerate([*actions, self.stop], 1):
             AppHelper.callLater(delay * 0.3, action)
-        AppHelper.runEventLoop(installInterrupt=False)
+        self.app.run()
+
+    def stop(self):
+        """Not AppHelper.stopEventLoop, which would end the tests as if they had all passed."""
+        self.app.stop_(None)  # takes effect after one more event
+        self.app.postEvent_atStart_(
+            NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
 
     def test_hot_keys_are_taken_and_others_are_not(self):
         boxes = TextBoxes()
