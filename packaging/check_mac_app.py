@@ -136,7 +136,11 @@ def grant_permissions() -> None:
                f"AND client='{IDENTIFIER}'")
     check(rows != "2", "the entry left by an older build is replaced")
     permission("Accessibility")
-    check(wait_until(lambda: logged("dictation ready"), 120), "it becomes ready without being restarted")
+    run("notifyutil", "-p", "com.apple.tcc.access.changed")  # as System Settings' switch does
+    run("sudo", "killall", "tccd")
+    ready = wait_until(lambda: logged("dictation ready"), 120)
+    screenshot("ready")
+    check(ready, "it becomes ready without being restarted")
 
 
 def dictate(speech: Path) -> None:

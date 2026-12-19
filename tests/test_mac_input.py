@@ -162,21 +162,21 @@ class KeysTest(unittest.TestCase):
                 NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
 
     def test_hot_keys_are_taken_and_others_are_not(self):
-        self.run_events()  # an app takes the focus when it first runs
         boxes = TextBoxes()
         self.addCleanup(boxes.close)
-        boxes.focus("first")
         seen = []
         HotKeys(seen.append, "F13", "F14").register()
         tap = lambda code: (lambda: (press(code, True), press(code, False)))
-        self.run_events(tap(CODES["F13"]), tap(CODES["F14"]), tap(CODES["F15"]), tap(_KEY_A))
+        self.run_events(lambda: boxes.focus("first"),  # now, because an app takes the focus when it runs
+                        tap(CODES["F13"]), tap(CODES["F14"]), tap(CODES["F15"]), tap(_KEY_A))
         self.assertEqual(seen, [Action.PRESS, Action.RELEASE, Action.CANCEL])
         self.assertEqual(boxes.read()["first"][-1:], "a")
 
-        boxes.focus("secret")
-        self.assertTrue(is_secure_event_input_enabled())
         seen.clear()
-        self.run_events(lambda: press(CODES["F13"], True), lambda: press(CODES["F13"], False))
+        hidden = []
+        self.run_events(lambda: boxes.focus("secret"), lambda: hidden.append(is_secure_event_input_enabled()),
+                        lambda: press(CODES["F13"], True), lambda: press(CODES["F13"], False))
+        self.assertEqual(hidden, [True])
         self.assertEqual(seen, [Action.PRESS, Action.RELEASE], "a release is seen even from a password field")
         with self.assertRaisesRegex(StartError, "F13"):
             HotKeys(seen.append, "F13", "F14").register()
