@@ -8,7 +8,7 @@ import pystray
 
 from ..config import STATS_FILE
 from ..names import DEFAULT_NAMES, names_file
-from ..report import TYPING_WPM, render
+from ..report import render
 from ..stats import load
 from .icon import draw_icon
 from .paths import LOG_FILE, REPORT_FILE
@@ -67,7 +67,7 @@ class Tray:
 
 def _show_stats() -> None:
     try:
-        report = render(load(), date.today(), TYPING_WPM)
+        report = render(load(), date.today())
     except ValueError:
         report = f"The stats file is damaged: {STATS_FILE}"
     REPORT_FILE.write_text(report, encoding="utf-8")

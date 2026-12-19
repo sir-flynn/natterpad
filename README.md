@@ -116,7 +116,7 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 ```bash
 vibekey stats           # words, time saved, streaks and more
-vibekey stats --wpm 60  # use your own typing speed
+vibekey stats --wpm 60  # set your typing speed, remembered from then on
 vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them
 ```
@@ -229,7 +229,7 @@ uv run python -m unittest discover tests  # run the tests
 
 On Windows, `uv run python -m vibekey` runs it from source. [CI](.github/workflows/ci.yml) builds the installer with PyInstaller and Inno Setup.
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 
 ## License
 
