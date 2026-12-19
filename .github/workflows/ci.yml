@@ -12,6 +12,10 @@ defaults:
 env:
   UV_LOCKED: "1"
 
+concurrency:  # a newer push to a branch replaces its older run, except on main
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
