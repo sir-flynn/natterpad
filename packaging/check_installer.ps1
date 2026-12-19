@@ -21,9 +21,9 @@ function Invoke-App($File, $Arguments, $Minutes = 10) {
     if (-not $process.WaitForExit($Minutes * 60000)) { $process.Kill(); return 'timed out' }
     return $process.ExitCode
 }
-function Wait-Ready {
+function Wait-Ready([int]$Times = 1) {
     foreach ($second in 1..180) {
-        if ((Test-Path $log) -and (Select-String -Quiet -Path $log -Pattern 'dictation ready')) { return $true }
+        if ((Test-Path $log) -and @(Select-String -Path $log -Pattern 'dictation ready').Count -ge $Times) { return $true }
         Start-Sleep 1
     }
     return $false
@@ -56,9 +56,8 @@ Assert (-not (Select-String -Quiet -Path $log -Pattern 'ERROR|Traceback')) 'the 
 Assert ("$(& $vibekey settings)" -match 'talk-key\s+F15') 'a key can be changed'
 & $vibekey settings set talk-key A 2>&1 | Out-Host
 Assert ($LASTEXITCODE -ne 0) 'a typing key is refused'
-Remove-Item $log
 & $vibekey restart | Out-Host
-Assert (($LASTEXITCODE -eq 0) -and (Wait-Ready)) 'the restart command works'
+Assert (($LASTEXITCODE -eq 0) -and (Wait-Ready 2)) 'the restart command works'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'it can be upgraded while running'
 Assert (([regex]::Matches((Get-ItemPropertyValue HKCU:\Environment Path), [regex]::Escape("$app\bin"))).Count -eq 1) 'an upgrade does not repeat the PATH entry'
 Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'the upgrade stopped the old copy'
