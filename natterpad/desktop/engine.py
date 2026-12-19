@@ -141,7 +141,8 @@ class Engine(ABC):
         except Exception:
             log.exception("could not load the new speech model; keeping the old one")
             self._session.wait_until_idle()
-            self._status.show(Look.PROBLEM, "The new speech model could not be loaded. Still using the old one.",
+            self._status.show(Look.PROBLEM, "The new speech model could not be loaded, so the old one is "
+                              "still in use. Correct the model setting before you restart.",
                               notify=True)
             return True
         self._session.wait_until_idle()  # a slow model allows a phrase more time than a fast one
@@ -167,6 +168,10 @@ class Engine(ABC):
                 self._release()
             case Action.CANCEL:
                 self._session.cancel()
+            case Action.CONFIRM:
+                if not self._session.confirm():  # nothing is on its way to this window
+                    self._disturb()
+                    self._typer.enter()
             case Action.OTHER:
                 self._disturb()
 

@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 _CHUNK = 8  # characters deleted between checks that the window is still focused
 _NEXT_WORD = re.compile(r"\s*\S+|\s+")
 _YIELD = 0.002  # lets a waiting keypad key in between words
+_ENTER_DELAY = 0.2  # an app that takes fast typing for a paste would make Enter a new line
 OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
 
 
@@ -32,6 +33,8 @@ class Typer(Protocol):
     def backspace(self, count: int) -> None: ...
 
     def delete_word(self) -> None: ...
+
+    def enter(self) -> None: ...
 
 
 class Focus(Protocol):
@@ -98,6 +101,9 @@ class Dictation:
     def cancel(self) -> None:
         """Delete the previous word in the focused window. One press, one word."""
         with self._typing:
+            for rec in self._phrases():
+                if not self._elsewhere(rec):
+                    rec.confirm = False  # the user isn't ready to send it after all
             self._typer.delete_word()
             rec = next(iter(self._phrases()), None)
             if rec is None or not rec.screen.strip() or self._elsewhere(rec):
@@ -108,6 +114,15 @@ class Dictation:
             rec.text = rec.fallback = rec.screen + pending.lstrip()
             rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
             rec.typed_at = time.monotonic()
+
+    def confirm(self) -> bool:
+        """Enter was pressed. True if it will be sent after the phrases that are still on their way to this window."""
+        with self._typing:
+            for rec in reversed(self._phrases()):
+                if not rec.complete and not self._elsewhere(rec):
+                    rec.confirm = True
+                    return True
+        return False
 
     @property
     def busy(self) -> bool:
@@ -163,7 +178,7 @@ class Dictation:
         """Take back a phrase that was too short to be speech."""
         with self._typing:
             rec.text, rec.fallback = "", rec.screen
-        self._sync(rec)
+        self._sync(rec, last=True)
 
     def finish_job(self, rec: Recording) -> None:
         with self._lock:
@@ -185,7 +200,7 @@ class Dictation:
     def _finish(self, rec: Recording) -> None:
         """Show the whole phrase, waiting for its window if need be."""
         deadline = time.monotonic() + RESUME_SECONDS
-        while not self._sync(rec):
+        while not self._sync(rec, last=True):
             self._resumed_at = time.monotonic()
             if self._superseded(rec) or time.monotonic() > deadline:
                 log.warning("gave up on a phrase whose window was not focused again")
@@ -196,11 +211,16 @@ class Dictation:
         """True once a newer phrase has been started in another window."""
         return any(other.window not in {None, rec.window} for other in self._phrases() if other is not rec)
 
-    def _sync(self, rec: Recording) -> bool:
-        """Bring the screen in line with rec.text. False if another window is focused."""
+    def _sync(self, rec: Recording, last: bool = False) -> bool:
+        """Bring the screen in line with rec.text. False if another window is focused.
+
+        The last time, Enter follows if the user has pressed Confirm.
+        """
         while True:
+            pause = _YIELD
             with self._typing:
-                if rec.screen == rec.text:
+                if rec.screen == rec.text and not (last and rec.confirm):
+                    rec.complete = last
                     return True  # wherever the user is now
                 if self._away(rec):
                     return False
@@ -211,10 +231,15 @@ class Dictation:
                     else:
                         log.info("keeping the live text; the cursor may have moved")
                         rec.text = rec.fallback
-                if rec.screen == rec.text:
-                    return True
-                self._type_next_word(rec)
-            time.sleep(_YIELD)
+                if rec.screen != rec.text:
+                    self._type_next_word(rec)
+                elif last and rec.confirm:
+                    pause = rec.typed_at + _ENTER_DELAY - time.monotonic()
+                    if pause <= 0:
+                        self._typer.enter()
+                        rec.confirm = False
+                        continue
+            time.sleep(pause)
 
     def _correct(self, rec: Recording) -> bool:
         """Retype what differs after the shared start. False if the window changes part-way.

@@ -45,7 +45,7 @@ class Typer:
     def __init__(self) -> None:
         keys = {code for code, _ in filter(None, map(_keystroke, map(chr, range(32, 127))))}
         keys |= set(_SHIFTED.values()) | {
-            e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE,
+            e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE, e.KEY_ENTER,
         }
         self._delay = _KEY_DELAYS["normal"]
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="natterpad-dictation")
@@ -69,6 +69,10 @@ class Typer:
         with self._lock:
             for _ in range(count):
                 self._tap(e.KEY_BACKSPACE, False)
+
+    def enter(self) -> None:
+        with self._lock:
+            self._tap(e.KEY_ENTER, False)
 
     def delete_word(self) -> None:
         """Delete the word before the cursor, as the focused app defines a word."""

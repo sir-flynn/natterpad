@@ -54,7 +54,7 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/keypad-dark.svg">
-  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter. Cancel: deletes the previous word.">
+  <img src="docs/images/keypad-light.svg" width="830" alt="Labelled diagram of the Ulanzi Vibe Key AU05 controls, top to bottom. Knob: turn to move the cursor left or right, press for Backspace. Mic: hold to dictate. Confirm: presses Enter, after any words still being typed. Cancel: deletes the previous word.">
 </picture>
 </p>
 
@@ -62,12 +62,14 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 | --- | --- | --- |
 | Mic | F13 | Dictates while held |
 | Cancel | F14 | Deletes the previous word |
-| Confirm | Enter | Enter |
+| Confirm | Enter | Enter, once your words are typed |
 | Knob press | Backspace | Backspace |
 | Knob clockwise | Right | Moves the cursor right |
 | Knob anticlockwise | Left | Moves the cursor left |
 
 Only F13 and F14 are special, and you can [choose other keys](#settings). Any other key you program is passed through unchanged.
+
+You can press Confirm as soon as you let go of the mic key, or even before. On Linux and Windows it waits until your words are in the window, and then sends them. If you start another phrase first, that one is typed after it is sent. Cancel takes it back. On Windows the same goes for Enter on any keyboard, as Natterpad can't tell them apart. On a Mac, Enter is sent at once, so wait for your words to appear.
 
 ## Install on Linux
 
@@ -216,7 +218,7 @@ Linux and Windows only. It is not on the Mac yet.
 After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
-- If you press Enter early, the phrase is typed after it. Nothing is lost.
+- If you press Confirm early, the phrase is marked with `[Enter]` and sent once it is typed. On Linux, Enter on another keyboard is not held back, so the phrase is typed after it.
 - If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
@@ -224,7 +226,7 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat is puffed up while it hears you, and the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
-This is new, and has not been tried with a real keypad yet.
+This has not been tried with a real keypad on Windows yet.
 
 ### Battery warning
 
@@ -290,11 +292,11 @@ Not at the moment. It looks for the AU05 specifically.
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
-- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
-- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
+- On Linux it can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through Natterpad so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
 - On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.

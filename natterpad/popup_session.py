@@ -10,7 +10,7 @@ from .cleanup import append_words, drop_last_word
 from .config import RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
-from .popup import FINAL_SECONDS, Popup, View, card, plain, stack
+from .popup import FINAL_SECONDS, Card, Popup, View, card, plain, stack
 from .recording import Recording
 
 log = logging.getLogger(__name__)
@@ -18,17 +18,22 @@ log = logging.getLogger(__name__)
 _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
+_ENTER: Card = ((" [Enter]", False),)  # shown after a phrase that Confirm was pressed for
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what to call once it is typed
+
+
+def _shown(rec: Recording) -> Card:
+    return rec.card + _ENTER if rec.card and rec.confirm else rec.card
 
 
 class PopupDictation(Dictation):
     """Nothing reaches the window until the phrase is corrected, so nothing there is ever deleted.
 
     Corrected phrases are typed from their own thread, so the next one can be heard and shown
-    meanwhile. rec.screen stays empty until then. A key pressed meanwhile, such as Enter, only
-    means that the phrase lands after whatever that key did.
+    meanwhile. rec.screen stays empty until then. Another key pressed meanwhile only means
+    that the phrase lands after whatever that key did.
     """
 
     def __init__(self, jobs: queue.Queue, typer: Typer, focus: Focus,
@@ -60,10 +65,17 @@ class PopupDictation(Dictation):
                 rec.text = rec.fallback = rec.screen + kept
                 rec.cuts = add_cut(rec.cuts, len(rec.text.split()), removed.strip())
                 rec.card = plain(rec.text)
+                rec.confirm = False
         if held:
             self._show()
         else:
             super().cancel()
+
+    def confirm(self) -> bool:
+        held = super().confirm()
+        if held:
+            self._show()
+        return held
 
     def add_words(self, rec: Recording, text: str) -> None:
         with self._typing:
@@ -85,12 +97,18 @@ class PopupDictation(Dictation):
             rec.retyped = count_changed(live, final)
             rec.card = card(mark_changes(live, final))
             rec.ready_at = time.monotonic()
+            rec.expires_at = rec.ready_at + RESUME_SECONDS
             with self._lock:
                 self._live.remove(rec)
-                if final:
+                if final or rec.confirm:
                     self._finished.append((rec, on_typed))
         self._show()
         self._more.set()
+
+    def revert(self, rec: Recording) -> None:
+        with self._typing:
+            rec.text = ""
+        self.settle(rec, "", lambda: None)
 
     def finish_job(self, rec: Recording) -> None:
         super().finish_job(rec)
@@ -113,18 +131,28 @@ class PopupDictation(Dictation):
         """Draw every phrase in the queue, or for a moment the one that has just been typed."""
         with self._drawing:
             if phrases := self._phrases():
-                self._popup.show(stack([rec.card for rec in phrases], self._rec is phrases[-1]))
+                self._popup.show(stack([_shown(rec) for rec in phrases], self._rec is phrases[-1]))
             elif typed:
                 self._popup.show(View((typed.card,), seconds=FINAL_SECONDS))
             else:
                 self._popup.hide()
 
     def _note_window(self, rec: Recording) -> None:
-        for _ in range(_LOOKUPS):
-            super()._note_window(rec)
-            if rec.window is not None:  # an empty answer stands, as a later one may be for another window
+        pressed = time.monotonic()
+        for attempt in range(_LOOKUPS):
+            window = self._focus.window()
+            if window is not None:  # an empty answer stands, as a later one may be for another window
+                if not self._may_have_moved(pressed, retried=attempt > 0):
+                    rec.window = window
                 return
             time.sleep(_LOOKUP_GAP)
+
+    def _may_have_moved(self, pressed: float, retried: bool) -> bool:
+        """True if a slow answer may be about a window that the user went to after pressing the key."""
+        if not retried and time.monotonic() - pressed < _LOOKUP_GAP:
+            return False
+        activity = self._focus.last_activity()
+        return retried if activity is None else activity > pressed
 
     def _keep_typing(self) -> None:
         while True:
@@ -144,10 +172,13 @@ class PopupDictation(Dictation):
             return False
         typed_before = rec.typed_at
         try:
-            typed = not rec.text.strip() or self._sync(rec)  # every word may have been cancelled
+            with self._typing:
+                if not rec.text.strip():
+                    rec.text = rec.screen  # every word was cancelled, so leave no space either
+            typed = self._sync(rec, last=True)
             if rec.typed_at != typed_before:
-                self._pause_others(rec)
-            if not typed and time.monotonic() - max(rec.ready_at, rec.typed_at) < RESUME_SECONDS:
+                self._note_typed(rec)
+            if not typed and time.monotonic() < rec.expires_at:
                 return False
             if not typed:
                 log.warning("gave up on a phrase whose window was not focused again")
@@ -160,12 +191,16 @@ class PopupDictation(Dictation):
         on_typed()
         return True
 
-    def _pause_others(self, typed: Recording) -> None:
-        """Nobody watched for their windows meanwhile, so they wait as if theirs had just been focused again."""
+    def _note_typed(self, typed: Recording) -> None:
+        """Phrases for this window may wait longer, as it was just in use. Nobody watched for the windows
+        of the others meanwhile, so they wait as if theirs had just been focused again."""
+        now = time.monotonic()
         with self._lock:
             for rec, _ in self._finished:
-                if rec.window != typed.window:
-                    rec.away_at = time.monotonic()
+                if rec.window == typed.window:
+                    rec.expires_at = now + RESUME_SECONDS
+                else:
+                    rec.away_at = now
 
     def _elsewhere(self, rec: Recording) -> bool:
         """A whole phrase is at stake, so a phrase of unknown place is typed only while the focus is unknown too."""

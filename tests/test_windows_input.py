@@ -110,7 +110,7 @@ class TypingTest(unittest.TestCase):
         self.pump(0.5)
         self.assertNotEqual(focus.window(), rec.window)
         session.add_words(rec, "now")
-        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now."))
+        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now.", lambda: None))
         worker.start()
         self.pump(1)
         self.assertEqual(self.shown(), "Run the tests")
@@ -124,8 +124,8 @@ class TypingTest(unittest.TestCase):
 class HookTest(unittest.TestCase):
     def test_f13_is_seen_and_injected_keys_are_not(self):
         seen, ignored = queue.Queue(), queue.Queue()
-        KeyboardHook(KeyFilter(ignored.put, "F13", "F14")).start()
-        KeyboardHook(KeyFilter(seen.put, "F13", "F14"), ignore_injected=False).start()
+        KeyboardHook(KeyFilter(ignored.put, "F13", "F14", lambda: False)).start()
+        KeyboardHook(KeyFilter(seen.put, "F13", "F14", lambda: False), ignore_injected=False).start()
         _send(_tap(0x7C, 0x64))
         self.assertEqual([seen.get(timeout=2), seen.get(timeout=2)], [Action.PRESS, Action.RELEASE])
         self.assertTrue(ignored.empty())

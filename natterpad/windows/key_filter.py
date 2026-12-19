@@ -7,6 +7,7 @@ from ..settings import NO_KEY
 _CODES = {"Pause": 0x13, "ScrollLock": 0x91, "Insert": 0x2D, NO_KEY: None,
           **{f"F{number}": 0x6F + number for number in range(1, 25)}}
 VK_TAB = 0x09
+VK_RETURN = 0x0D
 VK_ESCAPE = 0x1B
 # Shift, Ctrl, Alt and the Windows keys, also as their left and right versions.
 _MODIFIERS = frozenset({0x10, 0x11, 0x12, 0x5B, 0x5C, *range(0xA0, 0xA6)})
@@ -35,10 +36,14 @@ class _HeldKey:
 
 
 class KeyFilter:
-    """One key is push-to-talk and one deletes a word. Other keys are only noted, never kept."""
+    """One key is push-to-talk and one deletes a word. Enter is kept while holds_enter() says so, because
+    a phrase may still be on its way. Other keys are only noted."""
 
-    def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str) -> None:
+    def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str,
+                 holds_enter: Callable[[], bool]) -> None:
         self._emit = emit
+        self._holds_enter = holds_enter
+        self._enter = _HeldKey()
         self.use(talk_key, cancel_key)
         self._talk_code, self._cancel_code = self._wanted
         self._talk = _HeldKey()
@@ -48,7 +53,8 @@ class KeyFilter:
         """Change the keys, as soon as neither of the old ones is held."""
         self._wanted = _CODES[talk_key], _CODES[cancel_key]
 
-    def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False) -> bool:
+    def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False,
+               shift_or_ctrl: bool = False) -> bool:
         """Returns True when the event must not reach the focused window."""
         if self._wanted != (self._talk_code, self._cancel_code) \
                 and self._talk.surely_up(time_ms) and self._cancel.surely_up(time_ms):
@@ -63,10 +69,23 @@ class KeyFilter:
             elif self._cancel.down(time_ms):
                 self._emit(Action.CANCEL)
             return True
+        if vk == VK_RETURN and self._keeps_enter(down, time_ms, alt or win or shift_or_ctrl):
+            return True
         switches_window = win or (alt and vk in (VK_TAB, VK_ESCAPE))
         if down and not switches_window and vk not in _MODIFIERS | _MEDIA:
             self._emit(Action.OTHER)
         return False
+
+    def _keeps_enter(self, down: bool, time_ms: int, with_modifier: bool) -> bool:
+        if not down:
+            kept, self._enter.held = self._enter.held, False
+            return kept
+        if self._enter.surely_up(time_ms) and (with_modifier or not self._holds_enter()):
+            self._enter.held = False
+            return False
+        if self._enter.down(time_ms):
+            self._emit(Action.CONFIRM)
+        return True
 
     def _handle_talk(self, down: bool, time_ms: int) -> None:
         was_held = self._talk.held

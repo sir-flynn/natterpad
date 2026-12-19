@@ -71,7 +71,7 @@ def move_install() -> None:
     if _OLD_LINK.is_symlink() and os.readlink(_OLD_LINK) in launchers:
         _OLD_LINK.unlink()
     if launcher:
-        _OLD_UNIT.unlink()
+        _OLD_UNIT.unlink(missing_ok=True)  # systemctl has already removed a link
         print("Moved the old vibekey service to natterpad.")
     elif _OLD_UNIT.exists():
         print(f"Left {_OLD_UNIT} alone, because it was changed. If it starts this project, run: "
