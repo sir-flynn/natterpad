@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import sounddevice as sd
+from Foundation import NSDistributedNotificationCenter
 
 from tests.mac_desktop import TextBoxes, create_au05, press, pump
 from vibekey.macos.key_codes import CODES
@@ -61,11 +62,19 @@ def running() -> bool:
     return bool(run("pgrep", "-x", "VibeKey"))
 
 
+def edit_permissions(statement: str) -> str:
+    result = run("sudo", "sqlite3", _TCC, statement)
+    NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_userInfo_deliverImmediately_(
+        "com.apple.accessibility.api", None, None, True)  # as macOS does when a switch is flicked
+    return result
+
+
 def permission(service: str, requirement: str = "NULL") -> None:
-    statement = ("INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, "
-                 f"csreq, indirect_object_identifier, flags) VALUES ('kTCCService{service}', '{IDENTIFIER}', 0, 2, 4, 1, "
-                 f"{requirement}, 'UNUSED', 0)")
-    check(run("sudo", "sqlite3", _TCC, statement) == "", f"{service} is allowed")
+    result = edit_permissions(
+        "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, "
+        f"csreq, indirect_object_identifier, flags) VALUES ('kTCCService{service}', '{IDENTIFIER}', 0, 2, 4, 1, "
+        f"{requirement}, 'UNUSED', 0)")
+    check(result == "", f"{service} is allowed")
 
 
 def choose(item: str) -> str:
@@ -132,29 +141,22 @@ def grant_permissions() -> None:
     check(wait_until(lambda: logged("waiting for the Accessibility permission")), "it asks to control the Mac")
     pump(3)
     screenshot("asks-for-accessibility")
-    rows = run("sudo", "sqlite3", _TCC, "SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
+    rows = edit_permissions("SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
                f"AND client='{IDENTIFIER}'")
     check(rows != "2", "the entry left by an older build is replaced")
     permission("Accessibility")
-    print(run("sudo", "sqlite3", _TCC, f"SELECT * FROM access WHERE client='{IDENTIFIER}'"))
-    from Foundation import NSDistributedNotificationCenter
-    steps = {"nothing": lambda: None, "ax darwin": lambda: run("notifyutil", "-p", "com.apple.accessibility.api"),
-             "ax distributed": lambda: NSDistributedNotificationCenter.defaultCenter()
-             .postNotificationName_object_userInfo_deliverImmediately_("com.apple.accessibility.api", None, None, True),
-             "tcc darwin": lambda: run("notifyutil", "-p", "com.apple.tcc.access.changed"),
-             "kill tccd": lambda: run("sudo", "killall", "tccd"),
-             "restart": lambda: print(run(COMMAND, "restart"))}
-    for name, step in steps.items():
-        step()
-        ready = wait_until(lambda: logged("dictation ready"), 12)
-        print("after", name, ready, flush=True)
-        if ready:
-            break
-    print(run("log", "show", "--last", "2m", "--style", "compact", "--predicate",
-              'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "vibekey"')[-6000:])
-    ready = wait_until(lambda: logged("dictation ready"), 20)
+    check(wait_until(lambda: logged("dictation ready"), 60), "it restarts itself and becomes ready")
     screenshot("ready")
-    check(ready, "it becomes ready without being restarted")
+    check(not logged("Input Monitoring"), "the permission to type is enough to notice other keys")
+
+
+def take_permission_away() -> None:
+    edit_permissions(f"DELETE FROM access WHERE service='kTCCServiceAccessibility' AND client='{IDENTIFIER}'")
+    press(CODES["F13"], True)
+    press(CODES["F13"], False)
+    check(wait_until(lambda: logged("waiting for the Accessibility permission", 2)), "it notices a lost permission")
+    permission("Accessibility")
+    check(wait_until(lambda: logged("dictation ready", 2), 60), "it recovers when the permission is back")
 
 
 def dictate(speech: Path) -> None:
@@ -186,7 +188,7 @@ def dictate(speech: Path) -> None:
     press(CODES["F13"], True)
     pump(1)
     press(CODES["F13"], False)
-    check(logged("not recording: Not typing into a password field"), "it does not listen in a password field")
+    check(logged("not recording in a password field"), "it does not listen in a password field")
     boxes.close()
     check(re.search(r"Words typed for you +9", run(COMMAND, "stats")), "the words are counted")
     written = "".join(path.read_text(errors="replace") for path in (LOG, *DATA.glob("*.*")) if path.is_file())
@@ -204,13 +206,13 @@ def use_menu() -> None:
     run("pkill", "-x", "Terminal")
     print(run(COMMAND, "settings", "set", "talk-key", "F15"))
     print(run(COMMAND, "restart"))
-    check(wait_until(lambda: logged("dictation ready", 2), 60), "the restart command works")
+    check(wait_until(lambda: logged("dictation ready", 3), 60), "the restart command works")
     choose("Restart")
-    check(wait_until(lambda: logged("dictation ready", 3), 60), "Restart in the menu works")
+    check(wait_until(lambda: logged("dictation ready", 4), 60), "Restart in the menu works")
     print(run("osascript", "-e", f'quit app id "{IDENTIFIER}"'))
     check(wait_until(lambda: not running()), "it quits when macOS asks, as at log out")
     run("open", APP)
-    check(wait_until(lambda: logged("dictation ready", 4), 60), "it starts again")
+    check(wait_until(lambda: logged("dictation ready", 5), 60), "it starts again")
     choose("Quit VibeKey")
     check(wait_until(lambda: not running()), "Quit in the menu works")
     check(not re.search("ERROR|Traceback", LOG.read_text()), "the log has no errors")
@@ -229,4 +231,5 @@ if __name__ == "__main__":
     self_test(wav)
     grant_permissions()
     dictate(wav)
+    take_permission_away()
     use_menu()

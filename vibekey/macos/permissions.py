@@ -24,6 +24,7 @@ class Permission:
     address: str
     granted: Callable[[], bool]
     ask: Callable[[], object]
+    needs_restart: bool = True  # macOS tells a running program about some of them only in part
 
     def request(self) -> None:
         """Ask again from scratch.
@@ -67,7 +68,8 @@ def _ask_to_record() -> None:
 
 
 PERMISSIONS = (
-    Permission("Microphone", "to hear you", ("Microphone",), "Privacy_Microphone", _may_record, _ask_to_record),
+    Permission("Microphone", "to hear you", ("Microphone",), "Privacy_Microphone", _may_record, _ask_to_record,
+               needs_restart=False),
     Permission(_CONTROL_PAGE, "to type for you and see which window is in use",
                ("Accessibility", "PostEvent"), "Privacy_Accessibility", _may_type, _ask_to_type),
     Permission("Input Monitoring", "to notice when you press a key during a correction", ("ListenEvent",),

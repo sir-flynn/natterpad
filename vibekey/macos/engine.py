@@ -50,6 +50,9 @@ class MacEngine(Engine):
         permission.request()
         while not permission.granted():
             time.sleep(_PERMISSION_POLL)
+        if permission.needs_restart:
+            log.info("restarting to use the %s permission", permission.page)
+            self._on_fatal()
 
     def _load_model(self, report: Report) -> Loaded:
         return load_model(report)
@@ -64,21 +67,16 @@ class MacEngine(Engine):
         on_main_thread(self._hot_keys.register)
 
     def _record(self) -> Recording | None:
-        problem = self._problem()
-        if problem:
-            log.warning("not recording: %s", problem)
-            self._status.show(Look.PROBLEM, problem)
+        for permission in missing():  # turned off while VibeKey was running
+            self._wait_for(permission)
+        if self._focus.window() == PASSWORD_FIELD:
+            log.info("not recording in a password field")
+            self._status.show(Look.PROBLEM, "Not typing into a password field")
             return None
+        if not self._other_keys.ensure_running():
+            self._on_fatal()
         self._seen_held = False
         return super()._record()
-
-    def _problem(self) -> str:
-        """Why nothing could be typed now, if that is so."""
-        for permission in missing():
-            return _needs(permission)
-        if self._focus.window() == PASSWORD_FIELD:
-            return "Not typing into a password field"
-        return "" if self._other_keys.ensure_running() else "Choose Restart to use the new permissions"
 
     def _check_recording(self) -> None:
         hidden = is_secure_event_input_enabled()

@@ -106,6 +106,14 @@ class TypingTest(unittest.TestCase):
         self.assertFalse(pointer.clicked())
         self.assertEqual(pointer.window(), self.focus.window())
 
+    def test_a_noted_key_still_arrives(self):
+        seen = []
+        self.assertTrue(OtherKeys(lambda: seen.append(True), set()).ensure_running())
+        pump(0.5)
+        press(_KEY_A, True)
+        press(_KEY_A, False)
+        self.assertEqual((self.shown(), seen), ("a", [True]))
+
     def test_password_field_is_a_different_place(self):
         normal = self.focus.window()
         self.boxes.focus("secret")
@@ -174,9 +182,8 @@ class KeysTest(unittest.TestCase):
         HotKeys(seen.append, "F13", "F14").register()
         tap = lambda code: (lambda: (press(code, True), press(code, False)))
         self.run_events(lambda: boxes.focus("first"),  # now, because an app takes the focus when it runs
-                        tap(CODES["F13"]), tap(CODES["F14"]), tap(CODES["F15"]), tap(_KEY_A))
+                        tap(CODES["F13"]), tap(CODES["F14"]), tap(CODES["F15"]))
         self.assertEqual(seen, [Action.PRESS, Action.RELEASE, Action.CANCEL])
-        self.assertEqual(boxes.read()["first"][-1:], "a")
 
         seen.clear()
         hidden = []
