@@ -168,8 +168,9 @@ vibekey settings set talk-key F15       # change one
 vibekey settings reset talk-key         # back to the default
 vibekey names add "WhatsApp"            # always spell a name this way
 vibekey names remove "WhatsApp"
-vibekey restart                         # use the changes
 ```
+
+Changes are used straight away, without a restart. A new speech model takes a little longer to load, and the old one is used until it is ready.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -189,7 +190,7 @@ vibekey restart                         # use the changes
 
 On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
 
-Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
+Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey` and then run `vibekey restart`; `vibekey settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -204,7 +205,9 @@ After `vibekey settings set display popup`, your words appear in a small window 
 - If you switch windows, the phrase waits for a minute for you to come back, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear.
 - It waits up to 5 seconds for you to stop using the keyboard and mouse, so that a shortcut doesn't mix with the typing. On Linux it can't tell if you are still holding a key such as Ctrl, Shift or Alt, so let go of those.
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
-- With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use.
+- With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
+- You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order.
+- The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This is new, and has not been tried with a real keypad yet.
 
@@ -293,6 +296,7 @@ rm -r ~/.config/systemd/user/vibekey.service*
 rm ~/.local/bin/vibekey
 rm -r ~/.local/state/vibekey ~/.config/vibekey  # your stats, names and settings
 sudo rm /etc/udev/rules.d/70-vibekey.rules
+gnome-extensions uninstall natterpad@sir-flynn.github.io  # on GNOME
 ```
 
 Then delete this folder and restart the computer, which removes the remaining keypad permission. The speech model is in `~/.cache/huggingface/hub`.
