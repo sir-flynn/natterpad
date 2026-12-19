@@ -2,6 +2,8 @@
 name = "vibekey"
 version = "0.1.0"
 description = "Push-to-talk dictation for the Ulanzi AU05 VibeKey on Linux"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faster-whisper==1.2.1",
