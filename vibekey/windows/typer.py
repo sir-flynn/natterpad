@@ -1,12 +1,10 @@
 """Types text into the focused window with SendInput, whatever the keyboard layout."""
 import ctypes
 import logging
-import threading
 import time
 
-from ..cleanup import drop_last_word
-from .focus import WindowsFocus, held_modifiers, is_terminal
-from .text import typeable
+from ..desktop.typer import RememberingTyper
+from .focus import WindowsFocus, held_modifiers
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
 
 log = logging.getLogger(__name__)
@@ -16,57 +14,19 @@ _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
 _MODIFIER_WAIT = 1.0
 
 
-class Typer:
-    """Remembers its own text since the last disturbance, to delete exact words in terminals.
-
-    Terminals pass Ctrl+Backspace on to whatever runs inside, and shells disagree about it.
-    """
-
-    typeable = staticmethod(typeable)
-
+class Typer(RememberingTyper):
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._typed = ""
-        self._window = ""
-        self._focus = WindowsFocus()
+        super().__init__(WindowsFocus())
 
-    def type(self, text: str) -> None:
-        text = typeable(text)
-        with self._lock:
-            self._follow_window()
-            self._typed += text
-            _send([event for char in text for event in _tap(scan=ord(char), flags=KEYEVENTF_UNICODE)])
+    def _send_text(self, text: str) -> None:
+        _send([event for char in text for event in _tap(scan=ord(char), flags=KEYEVENTF_UNICODE)])
 
-    def backspace(self, count: int) -> None:
-        with self._lock:
-            self._follow_window()
-            self._backspace(count)
-
-    def delete_word(self) -> None:
-        with self._lock:
-            self._follow_window()
-            remaining, word = drop_last_word(self._typed)
-            if word and is_terminal(self._window):
-                self._backspace(len(word))
-                return
-            self._typed = remaining
-            _send([_key(_VK_CONTROL, _SCAN_CONTROL), *_tap(_VK_BACK, _SCAN_BACK),
-                   _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
-
-    def forget(self) -> None:
-        """The cursor may have moved, so earlier text is no longer known to be before it."""
-        with self._lock:
-            self._typed = ""
-
-    def _follow_window(self) -> None:
-        window = self._focus.window()
-        if window != self._window:
-            self._window = window
-            self._typed = ""
-
-    def _backspace(self, count: int) -> None:
-        self._typed = self._typed[:max(0, len(self._typed) - count)]
+    def _send_backspaces(self, count: int) -> None:
         _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])
+
+    def _send_delete_word(self) -> None:
+        _send([_key(_VK_CONTROL, _SCAN_CONTROL), *_tap(_VK_BACK, _SCAN_BACK),
+               _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
 
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:

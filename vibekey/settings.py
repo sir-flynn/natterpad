@@ -10,16 +10,22 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 WINDOWS = sys.platform == "win32"
-# Keys that can be given a job. Windows can't tell which keyboard sent a key, so there
-# it has to be one that is not needed for typing.
-KEYS = (*(f"F{number}" for number in range(1, 25)), "Pause", "ScrollLock", "Insert",
-        *(() if WINDOWS else ("Escape", "PrintScreen")))
+MACOS = sys.platform == "darwin"
+# Keys that can be given a job. Windows and macOS don't say which keyboard sent a key, so there
+# it has to be one that is not needed for typing. On a Mac, F21 to F24 don't exist, and
+# PrintScreen, ScrollLock and Pause arrive as F13, F14 and F15.
+_LAST_F_KEY = 20 if MACOS else 24
+_OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WINDOWS
+               else ("Pause", "ScrollLock", "Insert", "Escape", "PrintScreen"))
+KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
 NO_KEY = "none"
 
 
 def config_dir() -> Path:
     if WINDOWS:
         return Path(os.environ["APPDATA"], "VibeKey")
+    if MACOS:
+        return Path.home() / "Library/Application Support/VibeKey"
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "vibekey")
 
 
@@ -41,7 +47,7 @@ def _key(*extra: str) -> Callable[[str], str]:
         try:
             return _one_of(*KEYS, *extra)(value)
         except ValueError:
-            raise ValueError(f"choose F1 to F24, {', '.join([*KEYS[24:], *extra])}") from None
+            raise ValueError(f"choose F1 to F{_LAST_F_KEY}, {', '.join([*_OTHER_KEYS, *extra])}") from None
     return parse
 
 

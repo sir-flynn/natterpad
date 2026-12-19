@@ -19,14 +19,14 @@ def draw_icon(tile: str, glyph: str, crossed: bool = False) -> Image.Image:
     return image.resize((_SIZE, _SIZE), Image.Resampling.LANCZOS)
 
 
-def draw_app_icon() -> Image.Image:
+def draw_app_icon(size: int = _SIZE) -> Image.Image:
     """The same key set in a teal surround, for the program and its installer."""
     image = Image.new("RGBA", (_SIZE * _SCALE, _SIZE * _SCALE))
     draw = ImageDraw.Draw(image)
     _key(draw, (4, 4, 252, 252), 58, TEAL)
     _key(draw, (34, 34, 222, 222), 40, AMBER)
     _microphone(draw, TEAL, 0.8)
-    return image.resize((_SIZE, _SIZE), Image.Resampling.LANCZOS)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def _key(draw: ImageDraw.ImageDraw, box: tuple[int, ...], radius: int, colour: str) -> None:

@@ -11,13 +11,13 @@ if sys.platform != "win32":
 import tkinter
 from types import SimpleNamespace
 
+from vibekey.desktop.actions import Action
+from vibekey.desktop.model import MODEL_REPOS
 from vibekey.dictation import Dictation
 from vibekey.recording import Recording
-from vibekey.windows.focus import WindowsFocus, window_under_pointer
-from vibekey.windows.key_filter import Action, KeyFilter
+from vibekey.windows.focus import MousePointer, WindowsFocus
+from vibekey.windows.key_filter import KeyFilter
 from vibekey.windows.keyboard_hook import KeyboardHook
-from vibekey.windows.model import MODEL_REPOS
-from vibekey.windows.phrase_watch import ClickFilter
 from vibekey.windows.typer import Typer, _key, _send, _tap
 from vibekey.windows.winapi import KEYEVENTF_KEYUP
 
@@ -84,7 +84,7 @@ class TypingTest(unittest.TestCase):
     def test_window_under_the_pointer(self):
         self.root.event_generate("<Motion>", warp=True, x=50, y=50)
         self.pump(0.3)
-        self.assertEqual(window_under_pointer(), WindowsFocus().window())
+        self.assertEqual(MousePointer().window(), WindowsFocus().window())
 
 
     def test_phrase_waits_for_its_window(self):
@@ -119,16 +119,6 @@ class TypingTest(unittest.TestCase):
         worker.join(timeout=5)
         self.assertEqual(self.shown(), expected)
         self.assertEqual(other_box.get("1.0", "end-1c"), "")
-
-
-class ClickFilterTest(unittest.TestCase):
-    def test_only_clicks_inside_the_window_in_use(self):
-        clicks = ClickFilter()
-        self.assertTrue(clicks.moves_cursor(True, "1", "1", 100.0))
-        self.assertFalse(clicks.moves_cursor(True, "1", "2", 100.1), "a click that switches away")
-        self.assertFalse(clicks.moves_cursor(False, "2", "2", 100.2))
-        self.assertFalse(clicks.moves_cursor(True, "1", "1", 100.3), "the click that switches back")
-        self.assertTrue(clicks.moves_cursor(True, "1", "1", 101.0))
 
 
 class HookTest(unittest.TestCase):

@@ -12,7 +12,8 @@ import numpy as np
 import sounddevice as sd
 
 from vibekey.config import SAMPLE_RATE, TAIL_SECONDS
-from vibekey.windows.microphone import Microphone
+from vibekey.desktop.microphone import Microphone
+from vibekey.windows.microphone import WASAPI
 
 
 class MicrophoneTest(unittest.TestCase):
@@ -27,7 +28,7 @@ class MicrophoneTest(unittest.TestCase):
 
     def test_records_16_khz_and_closes_after_release(self):
         self.play_tone()
-        microphone = Microphone("CABLE Output")
+        microphone = Microphone(WASAPI, "CABLE Output")
         recording = microphone.start_recording()
         self.assertIsNotNone(recording)
         time.sleep(2)
@@ -43,24 +44,24 @@ class MicrophoneTest(unittest.TestCase):
 
     def test_records_on_another_thread(self):
         """As in the app, where the keys are handled away from the main thread."""
-        microphone = Microphone("CABLE Output")
+        microphone = Microphone(WASAPI, "CABLE Output")
 
         def record():
             microphone.prepare()
             return microphone.start_recording()
 
-        with ThreadPoolExecutor() as pool, self.assertNoLogs("vibekey.windows.microphone", "WARNING"):
+        with ThreadPoolExecutor() as pool, self.assertNoLogs("vibekey.desktop.microphone", "WARNING"):
             recording = pool.submit(record).result(timeout=20)
         time.sleep(1)
         recording.abort()
         self.assertGreater(len(recording.samples()), SAMPLE_RATE // 2)
 
     def test_missing_microphone_is_not_replaced(self):
-        with self.assertLogs("vibekey.windows.microphone", "WARNING"):
-            self.assertIsNone(Microphone("No such device").start_recording())
+        with self.assertLogs("vibekey.desktop.microphone", "WARNING"):
+            self.assertIsNone(Microphone(WASAPI, "No such device").start_recording())
 
     def test_records_again_after_devices_are_listed_again(self):
-        microphone = Microphone("CABLE Output")
+        microphone = Microphone(WASAPI, "CABLE Output")
         first = microphone.start_recording()
         microphone._refresh()
         first.abort()

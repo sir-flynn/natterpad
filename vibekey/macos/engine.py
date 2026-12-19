@@ -1,0 +1,99 @@
+"""The Mac app's keys, microphone, speech model and typing."""
+import logging
+import time
+from collections.abc import Callable
+
+import Quartz
+
+from ..desktop.actions import Action
+from ..desktop.engine import Engine, StartError
+from ..desktop.look import Look, Status
+from ..desktop.microphone import Microphone
+from ..desktop.model import Loaded, Report
+from ..recording import Recording
+from ..settings import keys
+from .carbon import is_secure_event_input_enabled
+from .focus import PASSWORD_FIELD, MacFocus, MousePointer
+from .hotkeys import HotKeys
+from .key_codes import CODES
+from .main_thread import on_main_thread
+from .microphone import CORE_AUDIO
+from .model import load_model
+from .other_keys import OtherKeys
+from .permissions import PERMISSIONS, Permission, missing
+from .typer import Typer
+
+log = logging.getLogger(__name__)
+
+_PERMISSION_POLL = 1.0
+
+
+class MacEngine(Engine):
+    _WATCH_SECONDS = 0.05  # asking another app about its windows is slower than on Windows
+
+    def __init__(self, status: Status, on_fatal: Callable[[], None]) -> None:
+        focus = MacFocus()
+        super().__init__(status, Microphone(CORE_AUDIO), Typer(focus), focus, MousePointer(focus), on_fatal)
+        self._keys_were_hidden = False
+        self._seen_held = False
+
+    def _start(self) -> None:
+        for permission in PERMISSIONS:
+            self._wait_for(permission)
+        super()._start()
+
+    def _wait_for(self, permission: Permission) -> None:
+        if permission.granted():
+            return
+        log.info("waiting for the %s permission", permission.page)
+        self._status.show(Look.PROBLEM, _needs(permission))
+        permission.request()
+        while not permission.granted():
+            time.sleep(_PERMISSION_POLL)
+
+    def _load_model(self, report: Report) -> Loaded:
+        return load_model(report)
+
+    def _start_keys(self, emit: Callable[[Action], None]) -> None:
+        talk, cancel = keys()
+        self._talk_code = CODES[talk]
+        self._other_keys = OtherKeys(lambda: emit(Action.OTHER), {CODES[talk], CODES[cancel]})
+        if not self._other_keys.ensure_running():
+            raise StartError("macOS is not letting VibeKey use its permissions yet. Choose Restart.")
+        self._hot_keys = HotKeys(emit, talk, cancel)
+        on_main_thread(self._hot_keys.register)
+
+    def _record(self) -> Recording | None:
+        problem = self._problem()
+        if problem:
+            log.warning("not recording: %s", problem)
+            self._status.show(Look.PROBLEM, problem)
+            return None
+        self._seen_held = False
+        return super()._record()
+
+    def _problem(self) -> str:
+        """Why nothing could be typed now, if that is so."""
+        for permission in missing():
+            return _needs(permission)
+        if self._focus.window() == PASSWORD_FIELD:
+            return "Not typing into a password field"
+        return "" if self._other_keys.ensure_running() else "Choose Restart to use the new permissions"
+
+    def _check_recording(self) -> None:
+        hidden = is_secure_event_input_enabled()
+        if hidden or self._keys_were_hidden:
+            self._disturb()  # other keys can't be noticed, so one may have been pressed
+        self._keys_were_hidden = hidden
+        super()._check_recording()
+
+    def _release_missed(self) -> bool:
+        """Believes that the key is up only after having seen it down."""
+        held = Quartz.CGEventSourceKeyState(Quartz.kCGEventSourceStateHIDSystemState, self._talk_code)
+        missed = self._seen_held and not held
+        self._seen_held = held
+        return missed
+
+
+def _needs(permission: Permission) -> str:
+    return f"Needs the {permission.page} permission {permission.reason}"

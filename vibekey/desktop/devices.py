@@ -5,10 +5,10 @@ from collections.abc import Iterable, Mapping
 MICROPHONE = r"\bAU05\b"
 
 
-def find_input(devices: Iterable[Mapping], wasapi: int, pattern: str) -> int | None:
+def find_input(devices: Iterable[Mapping], host_api: int, pattern: str) -> int | None:
     """The index of the matching microphone, never another one."""
     for device in devices:
-        if (device["hostapi"] == wasapi and device["max_input_channels"] > 0
+        if (device["hostapi"] == host_api and device["max_input_channels"] > 0
                 and re.search(pattern, device["name"]) and "loopback" not in device["name"].lower()):
             return device["index"]
     return None

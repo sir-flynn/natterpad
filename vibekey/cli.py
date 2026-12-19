@@ -7,6 +7,8 @@ from . import names, report, settings
 
 if sys.platform == "win32":
     from .windows.control import restart
+elif sys.platform == "darwin":
+    from .macos.control import restart
 else:
     from .linux.control import restart
 

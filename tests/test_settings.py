@@ -13,8 +13,8 @@ class SettingsTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         clean = {name: value for name, value in os.environ.items() if not name.startswith("VIBEKEY_")}
-        patcher = mock.patch.dict(os.environ, {**clean, "APPDATA": folder.name, "XDG_CONFIG_HOME": folder.name},
-                                  clear=True)
+        home = dict.fromkeys(("APPDATA", "XDG_CONFIG_HOME", "HOME"), folder.name)
+        patcher = mock.patch.dict(os.environ, {**clean, **home}, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -55,7 +55,7 @@ class SettingsTest(unittest.TestCase):
             self.assertIn("no effect", self.run_command("settings", "set", "stats", "on"))
 
     def test_hand_edits_cannot_break_it(self):
-        settings.config_dir().mkdir(exist_ok=True)
+        settings.config_dir().mkdir(parents=True, exist_ok=True)
         for text in ("{oops", "[]", '{"talk-key": "Q", "cancel-key": 5}', '{"talk-key": null}'):
             with self.subTest(text), contextlib.redirect_stderr(io.StringIO()):
                 settings.settings_file().write_text(text)

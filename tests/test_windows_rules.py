@@ -1,9 +1,8 @@
-"""Windows decisions that need no Windows, so they are tested on both platforms."""
+"""Windows decisions that need no Windows, so they are tested on every platform."""
 import unittest
 
-from vibekey.windows.devices import MICROPHONE, find_input
-from vibekey.windows.key_filter import VK_ESCAPE, VK_TAB, Action, KeyFilter
-from vibekey.windows.text import typeable
+from vibekey.desktop.actions import Action
+from vibekey.windows.key_filter import VK_ESCAPE, VK_TAB, KeyFilter
 
 VK_F13, VK_F14, VK_F15 = 0x7C, 0x7D, 0x7E
 
@@ -50,22 +49,3 @@ class KeyFilterTest(unittest.TestCase):
         self.assertEqual(self.seen, [])
         self.keys.handle(VK_TAB, True, 40)
         self.assertEqual(self.seen, [Action.OTHER])
-
-
-class TypeableTest(unittest.TestCase):
-    def test_one_backspace_per_character(self):
-        self.assertEqual(typeable("Cafe\u0301 costs £5 — “ok”…"), "Café costs £5 - \"ok\"...")
-        self.assertEqual(typeable("a\r\x1b\x08\x00\u200d\u200bb"), "ab")
-        self.assertEqual(typeable("one\ntwo\u00a0three 😀"), "one two three ")
-
-
-class MicrophoneTest(unittest.TestCase):
-    def devices(self, *names):
-        return [{"index": index, "name": name, "hostapi": api, "max_input_channels": channels}
-                for index, (name, api, channels) in enumerate(names)]
-
-    def test_only_the_au05_input(self):
-        devices = self.devices(("Microphone (AU05)", 0, 2), ("Microphone (Webcam)", 2, 1), ("Speakers (AU05)", 2, 0),
-                               ("Speakers (AU05) [Loopback]", 2, 2), ("Microphone (2- AU05)", 2, 2))
-        self.assertEqual(find_input(devices, 2, MICROPHONE), 4)
-        self.assertIsNone(find_input(devices[:4], 2, MICROPHONE))

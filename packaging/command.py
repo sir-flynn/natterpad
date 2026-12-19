@@ -1,4 +1,4 @@
-"""Entry point of VibeKeyCommand.exe, which bin\\vibekey.cmd runs."""
+"""Entry point of the installed `vibekey` command."""
 from vibekey.cli import main
 
 main()

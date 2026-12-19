@@ -6,28 +6,20 @@ import sys
 import threading
 from collections.abc import Callable
 from datetime import date
-from enum import Enum
 from pathlib import Path
 
 import pystray
 
 from ..config import STATS_FILE
+from ..desktop.icon import draw_icon
+from ..desktop.look import Look
 from ..names import create_names_file
 from ..report import render
 from ..stats import load
 from .environment import fresh_environment
-from .icon import AMBER, TEAL, draw_icon
 from .paths import LOG_FILE, REPORT_FILE
 
 log = logging.getLogger(__name__)
-
-
-class Look(Enum):
-    """The icon for each state: the key's colour, the microphone's, and whether it is crossed out."""
-    BUSY = ("#6b7280", "#ffffff", False)
-    READY = (AMBER, TEAL, False)
-    LISTENING = ("#dc2626", "#ffffff", False)
-    PROBLEM = ("#ffffff", "#b91c1c", True)
 
 
 class Tray:

@@ -1,0 +1,135 @@
+"""Connects the keys, microphone, speech model and typing, and shows the state in the app's icon."""
+import logging
+import queue
+import threading
+import time
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+
+from ..config import STALE_SECONDS
+from ..dictation import Dictation
+from ..recording import Recording
+from ..transcriber import Transcriber
+from ..worker import dictation_worker
+from .actions import Action
+from .look import Look, Status
+from .microphone import Microphone
+from .model import Loaded, Report
+from .phrase_watch import PhraseWatch, Pointer, WatchedFocus
+from .typer import RememberingTyper
+
+log = logging.getLogger(__name__)
+
+
+class StartError(Exception):
+    """A problem the user can put right. Its text is shown to them."""
+
+
+class Engine(ABC):
+    """Each platform says how its keys are watched, and how a missed key release is noticed."""
+
+    _WATCH_SECONDS = 0.01  # between looks at the mouse and microphone during a phrase
+
+    def __init__(self, status: Status, microphone: Microphone, typer: RememberingTyper, focus: WatchedFocus,
+                 pointer: Pointer, on_fatal: Callable[[], None]) -> None:
+        self._status = status
+        self._on_fatal = on_fatal
+        self._actions: queue.Queue[Action] = queue.Queue()
+        self._microphone = microphone
+        self._downloading = False
+        self._typer = typer
+        self._focus = focus
+        self._pointer = pointer
+        self._press_window = ""
+        self._held_at = 0.0
+
+    @abstractmethod
+    def _load_model(self, report: Report) -> Loaded: ...
+
+    @abstractmethod
+    def _start_keys(self, emit: Callable[[Action], None]) -> None:
+        """Returns once keys are being watched."""
+
+    @abstractmethod
+    def _release_missed(self) -> bool:
+        """True when the talk key was let go where it could not be seen."""
+
+    def run(self) -> None:
+        """Blocks for ever, acting on keys. Errors while starting are shown in the icon."""
+        try:
+            self._start()
+        except StartError as err:
+            log.error("could not start: %s", err)
+            self._status.show(Look.PROBLEM, str(err), notify=True)
+            return
+        except Exception:
+            log.exception("could not start")
+            self._status.show(Look.PROBLEM, "Could not start. See the log, then restart.", notify=True)
+            return
+        while True:
+            action = self._actions.get()
+            try:
+                self._act(action)
+            except Exception:
+                log.exception("key action failed")
+
+    def _start(self) -> None:
+        self._microphone.prepare()
+        self._status.show(Look.BUSY, "Loading the speech model")
+        model, gpu_failed = self._load_model(self._show_download)
+        jobs: queue.Queue = queue.Queue()
+        self._session = Dictation(jobs, self._typer, self._focus, self._record,
+                                  STALE_SECONDS[model.model.device])
+        self._watch = PhraseWatch(lambda: self._session.busy, self._disturb, self._check_recording,
+                                  self._focus, self._pointer, self._WATCH_SECONDS)
+        threading.Thread(target=dictation_worker, name="dictation", daemon=True,
+                         args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
+        self._start_keys(self._actions.put)
+        self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
+        if gpu_failed:
+            self._ready_text += ". The GPU didn't work, see the log"
+        log.info("dictation ready")
+        self._status.show(Look.READY, self._ready_text, notify=True)
+
+    def _act(self, action: Action) -> None:
+        match action:
+            case Action.PRESS:
+                self._press_window = self._focus.window()
+                self._session.press()
+                self._held_at = time.monotonic()
+                self._watch.wake()
+            case Action.STILL_HELD:
+                self._held_at = time.monotonic()
+            case Action.RELEASE:
+                self._release()
+            case Action.CANCEL:
+                self._session.cancel()
+            case Action.OTHER:
+                self._disturb()
+
+    def _record(self) -> Recording | None:
+        recording = self._microphone.start_recording()
+        if recording:
+            self._status.show(Look.LISTENING, "Listening")
+        else:
+            self._status.show(Look.PROBLEM, "AU05 microphone not available", notify=True)
+        return recording
+
+    def _release(self) -> None:
+        self._session.release()
+        self._status.finish_listening(self._ready_text)
+
+    def _disturb(self) -> None:
+        self._session.disturb(add_space=True)
+        self._typer.forget()
+
+    def _check_recording(self) -> None:
+        """Stop when the dongle is gone, or when the key is no longer held."""
+        if self._microphone.silent() or self._release_missed():
+            self._release()
+
+    def _show_download(self, what: str, done: int, total: int) -> None:
+        if not self._downloading:
+            self._downloading = True
+            self._status.show(Look.BUSY, "Downloading. Point at the icon for progress.", notify=True)
+        self._status.show_progress(f"Downloading {what}: {100 * done // total}% of {total / 1e9:.1f} GB")

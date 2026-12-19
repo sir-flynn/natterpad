@@ -2,15 +2,14 @@
 import logging
 import threading
 from logging.handlers import RotatingFileHandler
-
-from .paths import LOG_FILE
+from pathlib import Path
 
 log = logging.getLogger("vibekey")
 
 
-def start_logging() -> None:
-    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    handler = RotatingFileHandler(LOG_FILE, maxBytes=1_000_000, backupCount=1, encoding="utf-8")
+def start_logging(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=1, encoding="utf-8")
     logging.basicConfig(level=logging.INFO, handlers=[handler],
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     for noisy in ("faster_whisper", "httpx2", "httpcore2"):

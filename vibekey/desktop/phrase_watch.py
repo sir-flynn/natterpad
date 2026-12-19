@@ -1,23 +1,26 @@
 """Notices mouse clicks while a phrase is being typed.
 
-A mouse hook would delay every movement on the computer, so the buttons are polled
-instead, and only until the phrase has settled.
+Watching every mouse event could delay the pointer on the whole computer, so clicks are
+polled instead, and only until the phrase has settled.
 """
 import threading
 import time
 from collections.abc import Callable
+from typing import Protocol
 
 from ..config import RESUME_DELAY
-from .focus import WindowsFocus, window_under_pointer
-from .winapi import user32
-
-_BUTTONS = (0x01, 0x02, 0x04)  # left, right, middle
-_POLL_SECONDS = 0.01
 
 
-def _clicked() -> bool:
-    """True if a button is down, or went down since the last call."""
-    return any([user32.GetAsyncKeyState(button) for button in _BUTTONS])
+class WatchedFocus(Protocol):
+    def window(self) -> str: ...
+
+
+class Pointer(Protocol):
+    def clicked(self) -> bool:
+        """True if a button is down, or went down since the last call."""
+
+    def window(self) -> str:
+        """The window under the pointer, named as the focus names it."""
 
 
 class ClickFilter:
@@ -37,12 +40,14 @@ class ClickFilter:
 class PhraseWatch:
     """Runs on_tick and reports clicks, from wake() until busy() is False."""
 
-    def __init__(self, busy: Callable[[], bool], on_click: Callable[[], None],
-                 on_tick: Callable[[], None]) -> None:
+    def __init__(self, busy: Callable[[], bool], on_click: Callable[[], None], on_tick: Callable[[], None],
+                 focus: WatchedFocus, pointer: Pointer, poll_seconds: float) -> None:
         self._busy = busy
         self._on_click = on_click
         self._on_tick = on_tick
-        self._focus = WindowsFocus()
+        self._focus = focus
+        self._pointer = pointer
+        self._poll_seconds = poll_seconds
         self._wake = threading.Event()
         threading.Thread(target=self._run, name="phrase-watch", daemon=True).start()
 
@@ -53,10 +58,12 @@ class PhraseWatch:
         while True:
             self._wake.wait()
             self._wake.clear()
-            _clicked()  # forget clicks from before the phrase
+            self._pointer.clicked()  # forget clicks from before the phrase
             clicks = ClickFilter()
             while self._busy():
-                if clicks.moves_cursor(_clicked(), self._focus.window(), window_under_pointer(), time.monotonic()):
+                clicked = self._pointer.clicked()
+                under_pointer = self._pointer.window() if clicked else ""
+                if clicks.moves_cursor(clicked, self._focus.window(), under_pointer, time.monotonic()):
                     self._on_click()
                 self._on_tick()
-                time.sleep(_POLL_SECONDS)
+                time.sleep(self._poll_seconds)

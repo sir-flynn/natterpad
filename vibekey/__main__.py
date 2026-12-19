@@ -3,6 +3,8 @@ import sys
 
 if sys.platform == "win32":
     from vibekey.windows.app import main
+elif sys.platform == "darwin":
+    from vibekey.macos.app import main
 else:
     from vibekey.linux.app import main
 

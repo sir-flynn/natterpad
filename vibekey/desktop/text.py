@@ -1,4 +1,4 @@
-"""Which characters are typed on Windows."""
+"""Which characters are typed on Windows and macOS."""
 import unicodedata
 
 from ..characters import NORMALISE

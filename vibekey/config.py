@@ -32,5 +32,7 @@ PARTIAL_CONTEXT = 1.0
 # Lifetime counts for `vibekey stats`. Numbers only.
 if sys.platform == "win32":
     STATS_FILE = Path(os.environ["APPDATA"], "VibeKey", "stats.json")
+elif sys.platform == "darwin":
+    STATS_FILE = Path.home() / "Library/Application Support/VibeKey/stats.json"
 else:
     STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "vibekey/stats.json"

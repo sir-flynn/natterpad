@@ -1,7 +1,7 @@
 """Decides what each physical key event means. Holds no Win32 calls, so it can be tested anywhere."""
 from collections.abc import Callable
-from enum import Enum, auto
 
+from ..desktop.actions import Action
 from ..settings import NO_KEY
 
 _CODES = {"Pause": 0x13, "ScrollLock": 0x91, "Insert": 0x2D, NO_KEY: None,
@@ -13,14 +13,6 @@ _MODIFIERS = frozenset({0x10, 0x11, 0x12, 0x5B, 0x5C, *range(0xA0, 0xA6)})
 # Windows repeats a held key within a second. A later key-down is a new press whose
 # release was missed, for example while an administrator's window had the focus.
 _REPEAT_MS = 1500
-
-
-class Action(Enum):
-    PRESS = auto()
-    STILL_HELD = auto()  # an auto-repeat of the mic key
-    RELEASE = auto()
-    CANCEL = auto()
-    OTHER = auto()
 
 
 class _HeldKey:

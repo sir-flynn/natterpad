@@ -5,10 +5,11 @@ import os
 import subprocess
 import sys
 
-from .engine import Engine
+from ..desktop.logs import start_logging
+from .engine import WindowsEngine
 from .environment import fresh_environment
 from .instance import Instance, stop_running
-from .logs import start_logging
+from .paths import LOG_FILE
 from .self_test import run_self_test
 from .tray import Tray
 from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, SEM_NOGPFAULTERRORBOX, kernel32, user32
@@ -28,7 +29,7 @@ class App:
         self._tray = Tray(on_restart=self.restart, on_quit=self.quit)
 
     def run(self) -> None:
-        self._tray.run(on_ready=Engine(self._tray, on_fatal=self.restart).run)
+        self._tray.run(on_ready=WindowsEngine(self._tray, on_fatal=self.restart).run)
 
     def restart(self) -> None:
         command = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "vibekey"]
@@ -47,7 +48,7 @@ def main() -> None:
     arguments = _arguments()
     if arguments.stop:
         sys.exit(0 if stop_running() else 1)
-    start_logging()
+    start_logging(LOG_FILE)
     if arguments.self_test:
         sys.exit(run_self_test(*arguments.self_test))
     instance = Instance()
