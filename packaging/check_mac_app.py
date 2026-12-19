@@ -65,9 +65,14 @@ def running() -> bool:
 
 def edit_permissions(statement: str) -> str:
     result = run("sudo", "sqlite3", _TCC, statement)
-    NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_userInfo_deliverImmediately_(
-        "com.apple.accessibility.api", None, None, True)  # as macOS does when a switch is flicked
+    announce_change()
     return result
+
+
+def announce_change() -> None:
+    """As System Settings does when a switch is flicked."""
+    NSDistributedNotificationCenter.defaultCenter().postNotificationName_object_userInfo_deliverImmediately_(
+        "com.apple.accessibility.api", None, None, True)
 
 
 def permission(service: str, requirement: str = "NULL") -> None:
@@ -154,14 +159,10 @@ def grant_permissions() -> None:
 
 def take_permission_away() -> None:
     print(run("tccutil", "reset", "Accessibility", IDENTIFIER))
-    pump(2)
-    for _ in range(6):
-        press(CODES["F13"], True)
-        pump(1)
-        press(CODES["F13"], False)
-        pump(3)
-        if _ == 3:
-            edit_permissions("SELECT 1")
+    announce_change()
+    pump(3)
+    press(CODES["F13"], True)
+    press(CODES["F13"], False)
     check(wait_until(lambda: logged("waiting for the Accessibility permission", 2)), "it notices a lost permission")
     permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready", 2), 60), "it recovers when the permission is back")

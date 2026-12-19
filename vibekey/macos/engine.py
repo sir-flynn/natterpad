@@ -67,10 +67,6 @@ class MacEngine(Engine):
         on_main_thread(self._hot_keys.register)
 
     def _record(self) -> Recording | None:
-        from ApplicationServices import AXIsProcessTrusted, AXUIElementCopyAttributeValue
-        log.info("LAB %s %s %s %s", AXIsProcessTrusted(), Quartz.CGPreflightPostEventAccess(),
-                 Quartz.CGPreflightListenEventAccess(),
-                 AXUIElementCopyAttributeValue(self._focus._system, "AXFocusedApplication", None)[0])
         for permission in missing():  # turned off while VibeKey was running
             self._wait_for(permission)
         if self._focus.in_password_field():

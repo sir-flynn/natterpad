@@ -45,7 +45,8 @@ class Permission:
 
 
 def _may_type() -> bool:
-    return AXIsProcessTrusted() or Quartz.CGPreflightPostEventAccess()
+    """CGPreflightPostEventAccess keeps saying yes after the permission is taken away, so it is a last resort."""
+    return AXIsProcessTrusted() or (_CONTROL_PAGE == OVERRIDE and Quartz.CGPreflightPostEventAccess())
 
 
 def _ask_to_type() -> None:
