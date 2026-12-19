@@ -8,6 +8,7 @@ _TERMINAL_CLASSES = {
     "CASCADIA_HOSTING_WINDOW_CLASS",  # Windows Terminal
     "ConsoleWindowClass",
     "mintty",  # Git Bash
+    "kitty",
     "org.wezfurlong.wezterm",
 }
 
@@ -21,6 +22,10 @@ class WindowsFocus:
 
     def last_activity(self) -> None:
         """Not needed: the keyboard hook and PhraseWatch report every key and click themselves."""
+
+    def clicks_move_cursor(self) -> bool:
+        """False in a terminal, where clicking to return leaves the cursor where it was."""
+        return not is_terminal(self.window())
 
 
 def window_under_pointer() -> str:

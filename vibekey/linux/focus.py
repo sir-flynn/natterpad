@@ -34,6 +34,14 @@ _TERMINALS = {
     "xfce4-terminal",
     "mate-terminal",
     "xterm",
+    "konsole",
+    "org.kde.konsole",
+    "kitty",
+    "alacritty",
+    "ghostty",
+    "com.mitchellh.ghostty",
+    "wezterm",
+    "foot",
 }
 
 
@@ -101,3 +109,8 @@ class DesktopFocus:
         """When any key or mouse was last used. Only GNOME reports this."""
         idle = _helper.ask()[2]
         return None if idle is None else time.monotonic() - idle
+
+    def clicks_move_cursor(self) -> bool:
+        """False in a terminal, where clicking to return leaves the cursor where it was."""
+        name = self.app_name()
+        return name is None or name.casefold() not in _TERMINALS

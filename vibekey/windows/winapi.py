@@ -17,6 +17,8 @@ LLKHF_INJECTED = 0x10
 LLKHF_ALTDOWN = 0x20
 GA_ROOT = 2
 
+THREAD_PRIORITY_TIME_CRITICAL = 15
+
 INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
@@ -71,6 +73,8 @@ _declare(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
 _declare(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32.GetAsyncKeyState, wintypes.SHORT, ctypes.c_int)
 _declare(user32.MessageBoxW, ctypes.c_int, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
+_declare(kernel32.GetCurrentThread, wintypes.HANDLE)
+_declare(kernel32.SetThreadPriority, wintypes.BOOL, wintypes.HANDLE, ctypes.c_int)
 _declare(kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)
 _declare(kernel32.CreateMutexW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
 _declare(kernel32.CreateEventW, wintypes.HANDLE, ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR)

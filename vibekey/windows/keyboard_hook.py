@@ -11,8 +11,8 @@ from ctypes import wintypes
 
 from .key_filter import KeyFilter
 from .winapi import (
-    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, WH_KEYBOARD_LL, WM_KEYUP,
-    WM_SYSKEYUP, WM_TIMER, kernel32, user32,
+    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, THREAD_PRIORITY_TIME_CRITICAL,
+    WH_KEYBOARD_LL, WM_KEYUP, WM_SYSKEYUP, WM_TIMER, kernel32, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ class KeyboardHook:
             raise self._error
 
     def _run(self) -> None:
+        kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL)
         try:
             self._install()
         except OSError as err:

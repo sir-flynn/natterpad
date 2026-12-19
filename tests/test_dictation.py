@@ -18,6 +18,9 @@ class FakeDesktop:
         self.windows = {"first": "", "second": ""}
         self.deleted = 0
         self.activity = None
+        self.terminal = True
+        self.leave_for = None  # seconds the user is away, from the next deletion
+        self.on_key = None  # called before each change to the window
         self.switch_after = None  # characters typed before the user changes window
 
     def typeable(self, text):
@@ -31,7 +34,13 @@ class FakeDesktop:
 
     def backspace(self, count):
         self.deleted += count
+        if self.on_key:
+            self.on_key()
         self.windows[self.focused] = self.windows[self.focused][:-count]
+        if self.leave_for:
+            self.focused = "second"
+            threading.Timer(self.leave_for, setattr, (self, "focused", "first")).start()
+            self.leave_for = None
 
     def delete_word(self):
         self.windows[self.focused] = drop_last_word(self.windows[self.focused])[0]
@@ -41,6 +50,9 @@ class FakeDesktop:
 
     def last_activity(self):
         return self.activity
+
+    def clicks_move_cursor(self):
+        return not self.terminal
 
 
 def timed(text, gap=0.05):
@@ -62,7 +74,7 @@ class EditTest(unittest.TestCase):
         self.rec = self.utterance()
 
     def utterance(self, window="first"):
-        rec = SimpleNamespace(text="", screen="", cuts=[], window=window, disturbed=False,
+        rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False,
                               away_at=0.0, typed_at=0.0, released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
@@ -198,6 +210,102 @@ class EditTest(unittest.TestCase):
         self.assertTrue(self.settle("First bit more."))
         self.say("second", new)
         self.check("First bit more. Second")
+
+    def test_returning_to_an_app_where_clicks_move_the_cursor(self):
+        self.desktop.terminal = False
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        self.say("now please")
+        self.come_back_soon()
+        self.settle("Run the test now, please.")
+        self.check("Run the tests now please ", deleted=0)
+
+    def test_mouse_use_on_return_keeps_the_held_words(self):
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        self.say("now please")
+        self.desktop.activity = time.monotonic() + 60
+        self.come_back_soon()
+        self.settle("Run the test now, please.")
+        self.check("Run the tests now please ", deleted=0)
+
+    def test_name_split_across_a_window_change_keeps_the_held_words(self):
+        self.desktop.terminal = False
+        self.say("Open What's")
+        self.desktop.focused = "second"
+        self.say("app now")
+        self.say("and reply to Sam")
+        self.come_back_soon()
+        self.settle("Open WhatsApp now and reply to Sam.")
+        self.check("Open What's app now and reply to Sam ", deleted=0)
+
+    def test_cancel_just_after_returning_removes_one_word(self):
+        self.say("Run the tests")
+        self.desktop.focused = "second"
+        self.say("now please")
+        self.desktop.focused = "first"
+        self.rec.text = "Run the test now, please. "  # the review, not typed yet
+        self.session.cancel()
+        self.rec.away_at = 0.0
+        self.session._sync(self.rec)
+        self.check("Run the now please")
+
+    def test_window_change_part_way_through_a_correction(self):
+        for terminal, expected in ((True, "We went home, then slept well. "), (False, "I went home then slept well ")):
+            with self.subTest(terminal=terminal):
+                self.setUp()
+                self.desktop.terminal = terminal
+                self.say("I went home then slept well")
+                self.desktop.leave_for = 0.2
+                self.settle("We went home, then slept well.")
+                self.check(expected)
+
+    def test_keypad_key_waits_for_a_correction_to_finish(self):
+        self.say("I went home then slept")
+        keys = []
+        self.desktop.on_key = lambda: keys or keys.append(self.press_other_key())
+        self.settle("We went home, then slept.")
+        keys[0].join()
+        self.check("We went home, then slept. ")
+
+    def press_other_key(self):
+        key = threading.Thread(target=self.session.disturb)
+        key.start()
+        return key
+
+    def test_key_release_is_not_held_up_by_typing(self):
+        waits = []
+
+        def release():
+            started = time.monotonic()
+            self.session.release()
+            waits.append(time.monotonic() - started)
+
+        with self.session._typing:
+            thread = threading.Thread(target=release)
+            thread.start()
+            thread.join(1)
+        self.assertLess(waits[0], 0.5)
+
+    def test_waiting_does_not_make_the_next_phrase_late(self):
+        self.say("One")
+        queued = self.utterance()
+        queued.released_at = self.rec.released_at = time.monotonic() - 9.9
+        self.desktop.focused = "second"
+        self.come_back_soon()
+        self.settle("One.")
+        self.say("two", queued)
+        self.settle("Two, again.", queued)
+        self.check("One. Two, again. ")
+
+    def test_cancel_never_leaves_half_a_word(self):
+        self.desktop.switch_after = 10
+        self.say("Run the whole testing suite")
+        self.desktop.focused = "first"
+        self.session.cancel()
+        self.rec.away_at = 0.0
+        self.say("now")
+        self.check("Run the testing suite now", "")
 
     def test_late_review_only_adds_the_space(self):
         self.say("Run the tests")

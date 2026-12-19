@@ -22,6 +22,7 @@ class Recording:
     def __init__(self, open_source: Callable[[Callable[[bytes], None]], AudioSource]) -> None:
         self.released_at = 0.0
         self.text = ""  # what the phrase should show
+        self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
         self.typed_at = 0.0
         self.cuts: list[Cut] = []

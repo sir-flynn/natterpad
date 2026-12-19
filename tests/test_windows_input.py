@@ -12,12 +12,18 @@ import tkinter
 from types import SimpleNamespace
 
 from vibekey.dictation import Dictation
+from vibekey.recording import Recording
 from vibekey.windows.focus import WindowsFocus, window_under_pointer
 from vibekey.windows.key_filter import VK_F13, Action, KeyFilter
 from vibekey.windows.keyboard_hook import KeyboardHook
 from vibekey.windows.model import MODEL_REPOS
 from vibekey.windows.phrase_watch import ClickFilter
 from vibekey.windows.typer import Typer, _send, _tap
+
+
+class TerminalFocus(WindowsFocus):
+    def clicks_move_cursor(self):
+        return False
 
 
 class TypingTest(unittest.TestCase):
@@ -71,16 +77,22 @@ class TypingTest(unittest.TestCase):
 
 
     def test_phrase_waits_for_its_window(self):
+        self.leave_and_return(WindowsFocus(), "Run the tests now ")
+
+    def test_terminal_phrase_is_also_corrected(self):
+        self.leave_and_return(TerminalFocus(), "Run the test now. ")
+
+    def leave_and_return(self, focus, expected):
         other = tkinter.Toplevel(self.root)
         other_box = tkinter.Text(other)
         other_box.pack()
         self.pump(0.3)
         self.box.focus_force()
         self.pump(0.5)
-        focus = WindowsFocus()
         session = Dictation(queue.Queue(), self.typer, focus, lambda: None, 60.0)
-        rec = SimpleNamespace(text="", screen="", cuts=[], window=focus.window(), disturbed=False,
-                              away_at=0.0, typed_at=0.0, released_at=time.monotonic())
+        rec = Recording(lambda _feed: SimpleNamespace(close=lambda: None))
+        self.addCleanup(rec.abort)
+        rec.window = focus.window()
         session.add_words(rec, "run the tests")
         self.assertEqual(self.shown(), "Run the tests")
         other_box.focus_force()
@@ -94,7 +106,7 @@ class TypingTest(unittest.TestCase):
         self.box.focus_force()
         self.pump(1.5)
         worker.join(timeout=5)
-        self.assertEqual(self.shown(), "Run the test now. ")
+        self.assertEqual(self.shown(), expected)
         self.assertEqual(other_box.get("1.0", "end-1c"), "")
 
 

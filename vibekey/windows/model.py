@@ -20,6 +20,7 @@ from .paths import MODELS_DIR
 log = logging.getLogger(__name__)
 
 Report = Callable[[str, int, int], None]  # what is downloading, bytes done, bytes in total
+_CPU_THREADS = min(8, max(4, (os.cpu_count() or 4) // 2))  # more than CTranslate2 uses by default
 _FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
 
 
@@ -61,7 +62,7 @@ def _customised(setup: Setup) -> Setup:
 def _load(setup: Setup, report: Report) -> WhisperModel:
     folder = _fetch(setup, report)
     log.info("loading %s on %s (%s)", setup.repo, setup.device, setup.compute)
-    model = WhisperModel(folder, device=setup.device, compute_type=setup.compute)
+    model = WhisperModel(folder, device=setup.device, compute_type=setup.compute, cpu_threads=_CPU_THREADS)
     _warm_up(model)
     return model
 

@@ -2,6 +2,7 @@
 import logging
 import os
 import queue
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -14,7 +15,9 @@ from .recording import Recording
 
 log = logging.getLogger(__name__)
 
-_CHUNK = 8  # characters sent between checks that the window is still focused
+_CHUNK = 8  # characters deleted between checks that the window is still focused
+_NEXT_WORD = re.compile(r"\s*\S+|\s+")
+_YIELD = 0.002  # lets a waiting keypad key in between words
 _OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
 
 
@@ -40,12 +43,16 @@ class Focus(Protocol):
     def last_activity(self) -> float | None:
         """When any key or mouse was last used, on the time.monotonic() clock. None if unknown."""
 
+    def clicks_move_cursor(self) -> bool:
+        """False in a terminal, where clicking to return leaves the cursor where it was."""
+
 
 class Dictation:
     """Hold-to-talk session. Words appear while F13 is held. F14 removes one word.
 
     rec.text is what a phrase should show and rec.screen is what has been typed.
     They differ while another window is focused, and _sync brings them together.
+    rec.fallback always begins with rec.screen. It replaces rec.text when it is not safe to delete.
     """
 
     def __init__(self, jobs: queue.Queue, typer: Typer, focus: Focus,
@@ -55,7 +62,9 @@ class Dictation:
         self._focus = focus
         self._start_recording = start_recording
         self._stale_seconds = stale_seconds  # a review finished later than this is not used
-        self._lock = threading.Lock()
+        self._resumed_at = 0.0  # when a phrase last stopped waiting for its window
+        self._typing = threading.Lock()  # held while keys are sent
+        self._lock = threading.Lock()  # guards the two fields below, and is only held briefly
         self._rec: Recording | None = None
         self._live: list[Recording] = []  # oldest first; the worker is on the first one
 
@@ -88,14 +97,15 @@ class Dictation:
 
     def cancel(self) -> None:
         """Delete the previous word in the focused window. One press, one word."""
-        with self._lock:
+        with self._typing:
             self._typer.delete_word()
-            rec = self._live[0] if self._live else None
+            rec = next(iter(self._phrases()), None)
             if rec is None or not rec.screen.strip() or self._elsewhere(rec):
                 return
-            pending = rec.text[len(rec.screen):] if rec.text.startswith(rec.screen) else ""
+            whole = rec.text if rec.text.startswith(rec.screen) else rec.fallback
+            pending = whole[len(rec.screen):]
             rec.screen, removed = drop_last_word(rec.screen)
-            rec.text = rec.screen + pending
+            rec.text = rec.fallback = rec.screen + pending.lstrip()
             rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
             rec.typed_at = time.monotonic()
 
@@ -107,40 +117,45 @@ class Dictation:
 
     def disturb(self) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely."""
-        with self._lock:
-            for rec in self._live:
+        with self._typing:
+            for rec in self._phrases():
                 rec.disturbed = rec.disturbed or not self._elsewhere(rec)
 
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""
-        with self._lock:
-            target = self._typer.typeable(append_words(rec.text, text))
-            if not target.startswith(rec.screen) and not self._can_delete(rec):
-                target = self._typer.typeable(f"{rec.text} {text}")
-            rec.text = target
+        with self._typing:
+            rec.text = self._typer.typeable(append_words(rec.text, text))
+            if rec.text.startswith(rec.screen):
+                rec.fallback = rec.text
+            else:
+                rec.fallback = self._typer.typeable(f"{rec.fallback.rstrip()} {text}")
         self._sync(rec)
 
     def settle(self, rec: Recording, reviewed: str) -> bool:
         """Turn this phrase into its review, then leave one trailing space."""
-        with self._lock:
+        with self._typing:
             live = rec.text.rstrip() + " " if rec.text.strip() else ""
-            if self.stale(rec):
+            self._away(rec)  # notes keys used in another window as not being for this phrase
+            if rec.disturbed:
+                live = rec.text
+            elif self.stale(rec):
                 log.warning("review finished too late; keeping the live text")
                 rec.text = live
-            elif not rec.disturbed and self._touched(rec):
+            elif self._touched(rec):
                 log.info("a key or the mouse was used; keeping the live text")
                 rec.text = live
-            elif not rec.disturbed:
+            else:
                 shown = self._typer.typeable(reviewed).strip()
                 shown = remove_cuts(shown, rec.text, rec.cuts) if shown else live.strip()
                 rec.text = shown + " " if shown else ""
+            rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
         return self._finish(rec)
 
     def revert(self, rec: Recording) -> None:
         """Take back a phrase that was too short to be speech."""
-        with self._lock:
-            rec.text = ""
+        with self._typing:
+            rec.text, rec.fallback = "", rec.screen
         self._sync(rec)
 
     def finish_job(self, rec: Recording) -> None:
@@ -149,12 +164,19 @@ class Dictation:
                 self._live.remove(rec)
 
     def stale(self, rec: Recording) -> bool:
-        return bool(rec.released_at) and time.monotonic() - rec.released_at > self._stale_seconds
+        """True when too long has passed since the key release, not counting time spent away."""
+        since = max(rec.released_at, self._resumed_at)
+        return bool(rec.released_at) and time.monotonic() - since > self._stale_seconds
+
+    def _phrases(self) -> list[Recording]:
+        with self._lock:
+            return list(self._live)
 
     def _finish(self, rec: Recording) -> bool:
         """Show the whole phrase, waiting for its window if need be. False to give up on it."""
         deadline = time.monotonic() + RESUME_SECONDS
         while not self._sync(rec):
+            self._resumed_at = time.monotonic()
             if self._superseded(rec) or time.monotonic() > deadline:
                 log.warning("gave up on a phrase whose window was not focused again")
                 return False
@@ -163,39 +185,58 @@ class Dictation:
 
     def _superseded(self, rec: Recording) -> bool:
         """True once a newer phrase has been started in another window."""
-        with self._lock:
-            return any(other.window not in {None, rec.window} for other in self._live if other is not rec)
+        return any(other.window not in {None, rec.window} for other in self._phrases() if other is not rec)
 
     def _sync(self, rec: Recording) -> bool:
-        """Retype what differs after the shared start. False if another window is focused.
-
-        Works in short steps, so a window change stops it and the keypad is never blocked for long.
-        """
+        """Bring the screen in line with rec.text. False if another window is focused."""
         while True:
-            with self._lock:
+            with self._typing:
                 if self._away(rec):
                     return False
+                if not rec.text.startswith(rec.screen):
+                    if self._can_delete(rec):
+                        if not self._correct(rec):
+                            return False
+                    else:
+                        log.info("keeping the live text; the cursor may have moved")
+                        rec.text = rec.fallback
                 if rec.screen == rec.text:
                     return True
-                keep = len(os.path.commonprefix([rec.screen, rec.text]))
-                extra = len(rec.screen) - keep
-                if extra and not self._can_delete(rec):
-                    log.info("keeping the live text; the cursor may have moved")
-                    rec.text = rec.screen
-                    return True
-                if extra:
-                    count = min(extra, _CHUNK)
-                    self._typer.backspace(count)
-                    rec.screen = rec.screen[:-count]
-                else:
-                    added = rec.text[keep:keep + _CHUNK]
-                    self._typer.type(added)
-                    rec.screen += added
-                rec.typed_at = time.monotonic()
+                self._type_next_word(rec)
+            time.sleep(_YIELD)
+
+    def _correct(self, rec: Recording) -> bool:
+        """Retype what differs after the shared start. False if the window changes part-way.
+
+        The typing lock is held throughout, so a keypad key cannot land in half-corrected text.
+        """
+        while not rec.text.startswith(rec.screen):
+            if self._away(rec):
+                return False
+            extra = len(rec.screen) - len(os.path.commonprefix([rec.screen, rec.text]))
+            count = min(extra, _CHUNK)
+            self._typer.backspace(count)
+            rec.screen = rec.screen[:-count]
+            rec.typed_at = time.monotonic()
+        while rec.screen != rec.text:
+            if self._away(rec):
+                return False
+            self._type_next_word(rec)
+        rec.fallback = rec.screen
+        return True
+
+    def _type_next_word(self, rec: Recording) -> None:
+        """Whole words, so that Cancel never finds half of one."""
+        added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
+        self._typer.type(added)
+        rec.screen += added
+        rec.typed_at = time.monotonic()
 
     def _can_delete(self, rec: Recording) -> bool:
         """False when Backspace could land somewhere other than at the end of this phrase."""
-        return not rec.disturbed and not self._touched(rec)
+        if rec.disturbed or self._touched(rec):
+            return False
+        return not rec.away_at or not self._focus.clicks_move_cursor()
 
     def _touched(self, rec: Recording) -> bool:
         """True if a key or the mouse was used since the last typing or the return to the window."""

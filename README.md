@@ -96,11 +96,11 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 | Speech model | `large-v3-turbo`, 1.6 GB | `small.en`, 0.5 GB, less accurate but faster |
 | NVIDIA libraries | 1.2 GB, or 1.8 GB on disk | none |
 
-If the GPU doesn't work, VibeKey uses the CPU instead.
+If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took about 3 seconds.
 
 **Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your names list, the log, Restart and Quit. Restart after changing the names.
 
-**Settings:** VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. To choose a model or device, set the [variables below](#configuration) as Windows user environment variables and restart VibeKey. `VIBEKEY_DEVICE` defaults to `auto`.
+**Settings:** VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. To choose a model or device, set the [variables below](#configuration) as Windows user environment variables and restart VibeKey. `VIBEKEY_DEVICE` defaults to `auto`. If words appear too slowly without a GPU, try `VIBEKEY_MODEL=base.en`.
 
 **Limits:**
 
@@ -176,11 +176,11 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
-- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
-- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking, so a later correction could then edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so a later correction can't edit the wrong text.
+- On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).
