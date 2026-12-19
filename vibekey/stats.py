@@ -14,11 +14,12 @@ log = logging.getLogger(__name__)
 # What is counted for each day. The longest phrase is a maximum and the rest are sums.
 COUNTS = ("phrases", "spoken", "typed", "characters", "seconds", "fillers", "corrected", "retyped")
 LONGEST = "longest"
+AVERAGE_WPM = 40  # a common estimate for an average typist
 _LOCK_SECONDS = 1.0
 
 
 def empty() -> dict:
-    return {"days": {}, "hours": [0] * 24}
+    return {"days": {}, "hours": [0] * 24, "wpm": AVERAGE_WPM}
 
 
 def load(path: Path = STATS_FILE) -> dict:
@@ -30,6 +31,13 @@ def load(path: Path = STATS_FILE) -> dict:
     if not _valid(data):
         raise ValueError("not a stats file")
     return data
+
+
+def remember_wpm(wpm: int, path: Path = STATS_FILE) -> None:
+    """Save the user's typing speed, which time saved is worked out from."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _lock(path):
+        _save({**load(path), "wpm": wpm}, path)
 
 
 def reset(path: Path = STATS_FILE) -> None:
@@ -88,7 +96,9 @@ def _valid(data: object) -> bool:
             date.fromisoformat(day)
     except ValueError:
         return False
-    numbers = [*hours, *(count for counts in days.values() for count in counts.values())]
+    if data.setdefault("wpm", AVERAGE_WPM) == 0:
+        return False
+    numbers = [data["wpm"], *hours, *(count for counts in days.values() for count in counts.values())]
     return all(type(number) in {int, float} and number >= 0 for number in numbers)
 
 

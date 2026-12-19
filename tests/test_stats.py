@@ -84,9 +84,13 @@ class StatsTest(unittest.TestCase):
 
     def test_report(self):
         self.record("a" * 400, seconds=30.0)  # 400 characters take two minutes at 40 wpm
-        shown = render(stats.load(self.path), date(2026, 12, 19), 40)
+        shown = render(stats.load(self.path), date(2026, 12, 19))
         self.assertRegex(shown, r"Time saved +1m 30s +1m 30s +1m 30s")
-        self.assertIn("No stats yet", render(stats.empty(), date(2026, 12, 19), 40))
+        stats.remember_wpm(80, self.path)
+        self.record("b", seconds=0.0, day=20)
+        shown = render(stats.load(self.path), date(2026, 12, 19))
+        self.assertRegex(shown, r"Time saved +0m 30s")
+        self.assertIn("No stats yet", render(stats.empty(), date(2026, 12, 19)))
         self.assertEqual([duration(59.6), duration(3700), duration(-5)], ["1m 00s", "1h 01m", "-0m 05s"])
 
 

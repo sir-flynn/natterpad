@@ -6,7 +6,6 @@ from datetime import date, timedelta
 from . import stats
 from .config import STATS_FILE
 
-_TYPING_WPM = 40  # a common estimate for an average typist
 _WORDS_PER_PAGE = 250
 
 
@@ -45,8 +44,8 @@ def duration(seconds: float) -> str:
     return f"{sign}{minutes}m {rest:02}s"
 
 
-def render(data: dict, today: date, wpm: int) -> str:
-    days = data["days"]
+def render(data: dict, today: date) -> str:
+    days, wpm = data["days"], data["wpm"]
     if not days:
         return "No stats yet. Dictate something first."
     periods = [total(days, today), total(days, today - timedelta(days=6)), total(days)]
@@ -111,7 +110,7 @@ def _confirmed() -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="vibekey stats", description="Show your dictation stats.")
-    parser.add_argument("--wpm", type=_positive, default=_TYPING_WPM, help="your typing speed (default: %(default)s)")
+    parser.add_argument("--wpm", type=_positive, help="set your typing speed, which is then remembered")
     parser.add_argument("--json", action="store_true", help="print the saved counts")
     parser.add_argument("--reset", action="store_true", help="delete every saved count")
     options = parser.parse_args()
@@ -121,8 +120,10 @@ def main() -> None:
             print("Stats deleted.")
         return
     try:
+        if options.wpm:
+            stats.remember_wpm(options.wpm)
         data = stats.load()
-        print(json.dumps(data, indent=2) if options.json else render(data, date.today(), options.wpm))
+        print(json.dumps(data, indent=2) if options.json else render(data, date.today()))
     except ValueError:
         parser.exit(1, f"The stats file is damaged: {STATS_FILE}\n")
 

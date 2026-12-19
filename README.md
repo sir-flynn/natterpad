@@ -84,7 +84,7 @@ journalctl --user -u vibekey -f
 
 ```bash
 vibekey stats           # words, time saved, streaks and more
-vibekey stats --wpm 60  # use your own typing speed
+vibekey stats --wpm 60  # set your typing speed, remembered from then on
 vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them
 ```
@@ -184,7 +184,7 @@ Then delete this folder and restart the computer, which removes the remaining ke
 uv run python -m unittest discover tests  # run the tests
 ```
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 
 ## License
 
