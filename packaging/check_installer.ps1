@@ -21,6 +21,10 @@ function Invoke-App($File, $Arguments, $Minutes = 10) {
     if (-not $process.WaitForExit($Minutes * 60000)) { $process.Kill(); return 'timed out' }
     return $process.ExitCode
 }
+function Get-UserPath {
+    (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+}
+
 function Wait-Ready([int]$Times = 1) {
     foreach ($second in 1..180) {
         if ((Test-Path $log) -and @(Select-String -Path $log -Pattern 'dictation ready').Count -ge $Times) { return $true }
@@ -29,14 +33,14 @@ function Wait-Ready([int]$Times = 1) {
     return $false
 }
 
-$pathBefore = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+$pathBefore = Get-UserPath
 $setup = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'the installer succeeds without prompts'
 Write-Host ('Installed size: {0:N0} MB' -f ((Get-ChildItem $app -Recurse | Measure-Object Length -Sum).Sum / 1MB))
 Assert (Test-Path "$app\VibeKey.exe") 'the app is in the user''s own folder'
 Assert ((Get-ItemPropertyValue $runKey VibeKey) -eq "`"$app\VibeKey.exe`"") 'the app starts at sign-in'
 
-Assert ((Get-ItemPropertyValue HKCU:\Environment Path) -like "*;$app\bin" -or (Get-ItemPropertyValue HKCU:\Environment Path) -eq "$app\bin") 'the command is on the PATH'
+Assert ((Get-UserPath) -eq "$app\bin;$pathBefore") 'the command is on the PATH'
 
 & "$PSScriptRoot\speech.ps1" -Path "$env:TEMP\speech.wav" -Words $Words
 Assert ((Invoke-App "$app\VibeKey.exe" '--self-test', "`"$env:TEMP\speech.wav`"", "`"$Words`"") -eq 0) 'the self-test passes'
@@ -59,7 +63,7 @@ Assert ($LASTEXITCODE -ne 0) 'a typing key is refused'
 & $vibekey restart | Out-Host
 Assert (($LASTEXITCODE -eq 0) -and (Wait-Ready 2)) 'the restart command works'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'it can be upgraded while running'
-Assert (([regex]::Matches((Get-ItemPropertyValue HKCU:\Environment Path), [regex]::Escape("$app\bin"))).Count -eq 1) 'an upgrade does not repeat the PATH entry'
+Assert ((Get-UserPath) -eq "$app\bin;$pathBefore") 'an upgrade does not repeat the PATH entry'
 Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'the upgrade stopped the old copy'
 
 Remove-Item $log
@@ -71,5 +75,5 @@ Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'nothing is le
 Assert (-not (Test-Path $app)) 'the app folder is gone'
 Assert (-not (Test-Path $data)) 'the models and logs are gone'
 Assert (Test-Path $stats) 'the stats are kept'
-Assert ((Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames') -eq $pathBefore) 'the PATH is as it was'
+Assert ((Get-UserPath) -eq $pathBefore) 'the PATH is as it was'
 Assert (-not (Get-ItemProperty $runKey).PSObject.Properties['VibeKey']) 'the sign-in entry is gone'

@@ -87,12 +87,10 @@ begin
   end;
 end;
 
+{ Added at the front, so taking it out again restores the old PATH exactly, even one ending in a semicolon. }
 function PathWithCommand(Param: String): String;
 begin
-  Result := PathWithoutCommand;
-  if (Result <> '') and (Result[Length(Result)] <> ';') then
-    Result := Result + ';';
-  Result := Result + ExpandConstant('{app}\bin');
+  Result := ExpandConstant('{app}\bin') + ';' + PathWithoutCommand;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
