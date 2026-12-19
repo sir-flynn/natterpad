@@ -9,12 +9,13 @@ from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_COMPUTE, WHISPER_DEVICE,
     WHISPER_LANGUAGE, WHISPER_MODEL,
 )
-from .prosody import clause_mark, laugh_span
+from .prosody import laugh_span
 
 log = logging.getLogger(__name__)
 
 # A period with almost no gap is Whisper splitting one word. A short pause is a
-# comma. A longer one ends the sentence, and the pitch chooses . ? or !.
+# comma. A longer one ends the sentence with a full stop. Pitch is not used:
+# it was turning ordinary sentences into questions.
 _FALSE_STOP = 0.2
 _COMMA_PAUSE = 0.32
 _SENTENCE_PAUSE = 0.5
@@ -29,7 +30,6 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
     pieces: list[str] = []
     cap_next = True
     lower_next = False
-    clause_start: float | None = None
     for index, (start, end, raw) in enumerate(tokens):
         gap = tokens[index + 1][0] - end if index + 1 < len(tokens) else float("inf")
         text = raw.strip()
@@ -40,8 +40,6 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
         body, mark = _split_mark(text)
         if not body:
             continue
-        if clause_start is None:
-            clause_start = start
         if mark == "." and gap < _FALSE_STOP:
             mark = ""
             lower_next = True
@@ -49,7 +47,7 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             mark = ","
             lower_next = True
         elif gap >= _SENTENCE_PAUSE and mark in {"", ".", ","}:
-            mark = _sentence_mark(audio, sample_rate, clause_start, end)
+            mark = "."
         elif mark == "" and gap >= _COMMA_PAUSE:
             mark = ","
         if cap_next:
@@ -62,7 +60,6 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
         pieces.append(body + mark)
         if mark in {".", "?", "!", "..."}:
             cap_next = True
-            clause_start = None
         else:
             cap_next = False
     return " ".join(pieces)
@@ -96,12 +93,6 @@ def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
         prepared.append((start, span_end, "Ha" + "ha" * (count - 1)))
         index = last + 1
     return prepared
-
-
-def _sentence_mark(audio: np.ndarray | None, sample_rate: int, start: float, end: float) -> str:
-    if audio is None:
-        return "."
-    return clause_mark(audio, sample_rate, start, end)
 
 
 def _split_mark(text: str) -> tuple[str, str]:
