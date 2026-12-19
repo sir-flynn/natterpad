@@ -39,9 +39,9 @@ def _update(checkout: Checkout, uv: str) -> None:
         _say(f"Natterpad {VERSION} is the newest version.")
         return
     _say(f"Updating Natterpad {CURRENT} to {release.version}. What's new: {notes_url(release.version)}")
-    checkout.fetch(release)
     _say("Dictation is paused until this is done.")
     with quiet():
+        checkout.fetch(release)
         try:
             checkout.move_to(release)
             _forget_compiled()
