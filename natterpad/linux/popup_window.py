@@ -91,10 +91,10 @@ class Card(Gtk.Overlay):
 
 
 class Throat(Gtk.Box):
-    """Holds the microphone and the battery."""
+    """Holds the microphone and the battery. Round beside one line, and stretched beside more."""
 
     def __init__(self) -> None:
-        super().__init__(halign=Gtk.Align.START, valign=Gtk.Align.CENTER)
+        super().__init__(halign=Gtk.Align.START)
         self.set_size_request(_THROAT, _THROAT)
         microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
         microphone.set_pixel_size(_MICROPHONE)

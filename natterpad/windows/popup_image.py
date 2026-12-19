@@ -38,8 +38,8 @@ def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: boo
     height = max(ACROSS, text_height + 2 * _PADDING)
     image = Image.new("RGBA", (px(_WIDTH), px(height)))
     _draw_panel(image, (px(_BULGE), px(_INSET)), px(_RADIUS), px(_BORDER), fill, edge)
-    throat = draw_throat(battery, STRIPE if listening else edge, scale)  # yellow while it listens
-    image.alpha_composite(throat, (0, (image.height - throat.height) // 2))
+    throat = draw_throat(battery, STRIPE if listening else edge, image.height, scale)  # yellow while it listens
+    image.alpha_composite(throat)
     draw = ImageDraw.Draw(image)
     top = (height - text_height) / 2
     for number, line in enumerate(lines):
