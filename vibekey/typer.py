@@ -1,5 +1,6 @@
 """Types text into the focused window through a virtual keyboard (GB layout)."""
 import logging
+import threading
 import time
 
 from evdev import UInput
@@ -42,16 +43,27 @@ def _keystroke(char: str) -> tuple[int, bool] | None:
 class Typer:
     def __init__(self) -> None:
         keys = {code for code, _ in filter(None, map(_keystroke, map(chr, range(32, 127))))}
-        keys |= set(_SHIFTED.values()) | {e.KEY_LEFTSHIFT}
+        keys |= set(_SHIFTED.values()) | {e.KEY_LEFTSHIFT, e.KEY_BACKSPACE}
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
+        self._lock = threading.Lock()
 
-    def type(self, text: str) -> None:
-        for char in text.translate(_NORMALISE):
-            stroke = _keystroke(char)
-            if stroke:
-                self._tap(*stroke)
-            else:
-                log.debug("no GB keystroke for %r; skipped", char)
+    def type(self, text: str) -> int:
+        """Type text. Returns how many keystrokes were actually sent."""
+        count = 0
+        with self._lock:
+            for char in text.translate(_NORMALISE):
+                stroke = _keystroke(char)
+                if stroke:
+                    self._tap(*stroke)
+                    count += 1
+                else:
+                    log.debug("no GB keystroke for %r; skipped", char)
+        return count
+
+    def backspace(self, count: int) -> None:
+        with self._lock:
+            for _ in range(count):
+                self._tap(e.KEY_BACKSPACE, False)
 
     def _tap(self, code: int, shift: bool) -> None:
         if shift:

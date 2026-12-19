@@ -1,6 +1,7 @@
 """Push-to-talk audio capture from the AU05 microphone via PipeWire."""
 import logging
 import os
+import re
 import signal
 import stat
 import subprocess
@@ -9,15 +10,16 @@ import time
 import wave
 from pathlib import Path
 
-from .config import MIC_NODE, MIN_RECORDING_SECONDS, RUNTIME_DIR, SAMPLE_RATE, TAIL_SECONDS
+from .config import MIC_NODE_PATTERN, MIN_RECORDING_SECONDS, RUNTIME_DIR, SAMPLE_RATE, TAIL_SECONDS
 
 log = logging.getLogger(__name__)
 
 
-def mic_present() -> bool:
-    """True only if the AU05 mic node exists, so we never record from another mic."""
+def find_mic_node() -> str | None:
+    """The AU05 analogue input, whatever serial this dongle currently has."""
     out = subprocess.run(["pw-cli", "ls", "Node"], capture_output=True, text=True, timeout=5).stdout
-    return f'node.name = "{MIC_NODE}"' in out
+    match = re.search(MIC_NODE_PATTERN, out)
+    return match.group(1) if match else None
 
 
 def secure_runtime_dir() -> None:
@@ -30,13 +32,14 @@ def secure_runtime_dir() -> None:
 class Recording:
     """One push-to-talk utterance, written to its own private WAV file."""
 
-    def __init__(self) -> None:
+    def __init__(self, node: str) -> None:
         fd, name = tempfile.mkstemp(dir=RUNTIME_DIR, suffix=".wav")
         os.close(fd)
         self.path = Path(name)
         self.released_at = 0.0
+        self.generation = 0
         self._proc = subprocess.Popen(
-            ["pw-record", "--target", MIC_NODE, "-P", "{ node.dont-fallback = true }",
+            ["pw-record", "--target", node, "-P", "{ node.dont-fallback = true }",
              "--rate", str(SAMPLE_RATE), "--channels", "1", "--format", "s16", name],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
@@ -64,13 +67,26 @@ class Recording:
             return self.discard()
         return self.path if seconds >= MIN_RECORDING_SECONDS else self.discard()
 
+    def abort(self) -> None:
+        """Stop a recording that should not be transcribed."""
+        if self._proc.poll() is None:
+            self._proc.send_signal(signal.SIGINT)
+            try:
+                self._proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait()
+        self.path.unlink(missing_ok=True)
+
     def discard(self) -> None:
         self.path.unlink(missing_ok=True)
         return None
 
 
 def start_recording() -> Recording | None:
-    if not mic_present():
+    node = find_mic_node()
+    if not node:
         log.warning("AU05 microphone not present; not recording")
         return None
-    return Recording()
+    log.info("recording from %s", node)
+    return Recording(node)

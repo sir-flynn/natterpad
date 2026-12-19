@@ -6,7 +6,9 @@ VENDOR_ID = 0xFFF1
 PRODUCT_ID = 0x00DD
 KEYBOARD_NAME = "AU05 AU05 Keyboard"
 
-MIC_NODE = "alsa_input.usb-AU05_AU05_202606031150-00.analog-stereo"
+# The dongle serial changes between units and firmware flashes. Match this AU05
+# analogue input only, so a different microphone is never recorded.
+MIC_NODE_PATTERN = r'node\.name = "(alsa_input\.usb-AU05_AU05_[^"]+\.analog-stereo)"'
 SAMPLE_RATE = 16000
 MIN_RECORDING_SECONDS = 0.35
 

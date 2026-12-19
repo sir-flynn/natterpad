@@ -1,5 +1,5 @@
-"""Grabs the AU05 keyboard node, turns the mic key (Super+H) into push-to-talk
-callbacks and passes every other key through unchanged."""
+"""Grabs the AU05 keyboard node. F13 is push-to-talk, F14 undoes the last
+dictation, and every other key is passed through unchanged."""
 import logging
 from collections.abc import Callable
 
@@ -32,12 +32,13 @@ def _safe(callback: Callable[[], None]) -> None:
 
 class Keypad:
     def __init__(self, dev: InputDevice, passthrough: UInput,
-                 on_press: Callable[[], None], on_release: Callable[[], None]) -> None:
+                 on_press: Callable[[], None], on_release: Callable[[], None],
+                 on_cancel: Callable[[], None]) -> None:
         self._dev = dev
         self._out = passthrough
         self._on_press = on_press
         self._on_release = on_release
-        self._meta = False
+        self._on_cancel = on_cancel
         self._ptt = False
         self._held: set[int] = set()
         dev.grab()
@@ -45,27 +46,26 @@ class Keypad:
     def run(self) -> None:
         """Blocks until the device disappears (raises OSError)."""
         for ev in self._dev.read_loop():
-            if ev.type == e.EV_KEY and self._handle_ptt(ev.code, ev.value):
+            if ev.type == e.EV_KEY and self._handle_key(ev.code, ev.value):
                 continue
             if ev.type == e.EV_KEY:
                 (self._held.add if ev.value else self._held.discard)(ev.code)
             self._out.write_event(ev)
 
-    def _handle_ptt(self, code: int, value: int) -> bool:
-        """Returns True if the key event belongs to the mic key and was consumed."""
-        if code == e.KEY_LEFTMETA:
-            self._meta = value != 0
-            if not self._meta and self._ptt:
+    def _handle_key(self, code: int, value: int) -> bool:
+        """Returns True if this key is consumed and must not reach the focused window."""
+        if code == e.KEY_F13:
+            if value == 1 and not self._ptt:
+                self._ptt = True
+                _safe(self._on_press)
+            elif value == 0 and self._ptt:
                 self._end_ptt()
             return True
-        if code != e.KEY_H or not (self._meta or self._ptt):
-            return False
-        if value == 1 and not self._ptt:
-            self._ptt = True
-            _safe(self._on_press)
-        elif value == 0 and self._ptt:
-            self._end_ptt()
-        return True
+        if code == e.KEY_F14:
+            if value == 1:
+                _safe(self._on_cancel)
+            return True
+        return False
 
     def _end_ptt(self) -> None:
         self._ptt = False
