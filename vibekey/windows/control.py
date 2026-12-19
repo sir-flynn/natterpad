@@ -14,5 +14,5 @@ def restart() -> None:
         command = [str(Path(sys.executable).with_name("VibeKey.exe"))]
     else:
         command = [sys.executable, "-m", "vibekey"]
-    subprocess.Popen(command, env=fresh_environment())
+    subprocess.Popen(command, env=fresh_environment(), cwd=Path.home())
     print("VibeKey is restarting. Its icon near the clock shows when it is ready.")

@@ -99,5 +99,7 @@ def _show_stats() -> None:
 def _open_settings() -> None:
     """A console showing the settings, ready for the commands that change them."""
     command = Path(sys.executable).with_name("bin") / "vibekey.cmd"
-    subprocess.Popen(f'cmd /k ""{command}" settings"', creationflags=subprocess.CREATE_NEW_CONSOLE,
+    console = Path(os.environ["SystemRoot"], "System32", "cmd.exe")  # not whichever cmd is found first
+    subprocess.Popen(f'"{console}" /k ""{command}" settings"', executable=str(console), cwd=Path.home(),
+                     creationflags=subprocess.CREATE_NEW_CONSOLE,
                      env={**fresh_environment(), "PATH": f"{command.parent};{os.environ['PATH']}"})
