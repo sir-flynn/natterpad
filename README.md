@@ -164,7 +164,7 @@ This is new, and has not been tried with a real keypad yet.
 
 ### Battery warning
 
-A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `vibekey battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes.
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `vibekey battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 

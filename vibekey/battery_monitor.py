@@ -65,7 +65,6 @@ class BatteryMonitor:
         now = time.monotonic()
         if self._busy() or (self._read_at is not None and now - self._read_at < _EVERY):
             return
-        self._read_at = now
         try:
             battery = self._ask()
         except OSError as err:  # no permission, or no keypad: there is simply no level
@@ -73,6 +72,7 @@ class BatteryMonitor:
             return
         if battery is None:
             return
+        self._read_at = now
         self._on_level(battery)
         if not self._busy() and self._warnings.due(battery):
             self._popup.show(plain(f"Keypad battery is at {battery.percent}%. Charge it soon.", NOTICE_SECONDS))
