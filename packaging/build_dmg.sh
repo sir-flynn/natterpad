@@ -6,11 +6,11 @@ image="dist/VibeKey-$version-Apple-silicon.dmg"
 folder=build/dmg
 rm -rf "$folder" "$image"
 mkdir -p "$folder"
-# The hardened runtime stops other programs from loading their code into VibeKey to use its permissions.
-# Its libraries have no Apple team, so macOS must be told not to compare them.
-for program in dist/VibeKey.app/Contents/MacOS/vibekey-command dist/VibeKey.app; do
-    codesign --force --options runtime --entitlements packaging/entitlements.plist --sign - "$program"
-done
+# The hardened runtime makes it harder for other programs to load their code into VibeKey and use its permissions.
+# Its libraries have no Apple team, so macOS must be told not to compare them. Only the app needs the microphone.
+sign() { codesign --force --options runtime --entitlements "$1" --sign - "$2"; }
+sign packaging/command-entitlements.plist dist/VibeKey.app/Contents/MacOS/vibekey-command
+sign packaging/entitlements.plist dist/VibeKey.app
 ditto dist/VibeKey.app "$folder/VibeKey.app"
 ln -s /Applications "$folder/Applications"
 attempt=1

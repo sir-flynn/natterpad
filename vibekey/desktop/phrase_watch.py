@@ -3,12 +3,15 @@
 Watching every mouse event could delay the pointer on the whole computer, so clicks are
 polled instead, and only until the phrase has settled.
 """
+import logging
 import threading
 import time
 from collections.abc import Callable
 from typing import Protocol
 
 from ..config import RESUME_DELAY
+
+log = logging.getLogger(__name__)
 
 
 class WatchedFocus(Protocol):
@@ -43,10 +46,11 @@ class PhraseWatch:
     """Runs on_tick and reports clicks, from wake() until busy() is False."""
 
     def __init__(self, busy: Callable[[], bool], on_click: Callable[[], None], on_tick: Callable[[], None],
-                 focus: WatchedFocus, pointer: Pointer, poll_seconds: float) -> None:
+                 on_failure: Callable[[], None], focus: WatchedFocus, pointer: Pointer, poll_seconds: float) -> None:
         self._busy = busy
         self._on_click = on_click
         self._on_tick = on_tick
+        self._on_failure = on_failure
         self._focus = focus
         self._pointer = pointer
         self._poll_seconds = poll_seconds
@@ -60,12 +64,26 @@ class PhraseWatch:
         while True:
             self._wake.wait()
             self._wake.clear()
-            self._pointer.clicked()  # forget clicks from before the phrase
             clicks = ClickFilter()
+            self._safely(self._pointer.clicked)  # forget clicks from before the phrase
             while self._busy():
-                clicked = self._pointer.clicked()
-                under_pointer = self._pointer.window() if clicked else ""
-                if clicks.moves_cursor(clicked, self._focus.window(), under_pointer, time.monotonic()):
-                    self._on_click()
-                self._on_tick()
+                if not self._safely(self._look, clicks):
+                    self._safely(self._on_failure)
                 time.sleep(self._poll_seconds)
+
+    def _look(self, clicks: ClickFilter) -> None:
+        clicked = self._pointer.clicked()
+        under_pointer = self._pointer.window() if clicked else ""
+        if clicks.moves_cursor(clicked, self._focus.window(), under_pointer, time.monotonic()):
+            self._on_click()
+        self._on_tick()
+
+    @staticmethod
+    def _safely(step: Callable, *arguments) -> bool:
+        """False if it failed. One failure must not end the watch."""
+        try:
+            step(*arguments)
+        except Exception as err:
+            log.error("watching the phrase failed: %s", type(err).__name__)
+            return False
+        return True

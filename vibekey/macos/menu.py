@@ -132,7 +132,7 @@ def _image(look: Look) -> NSImage:
 
 
 def _allow(permission: Permission) -> None:
-    permission.request()
+    permission.request(again=True)
     permission.open_settings()
 
 

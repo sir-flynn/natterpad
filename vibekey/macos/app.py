@@ -1,7 +1,6 @@
 """Mac app: a menu bar icon with dictation behind it."""
 import argparse
 import logging
-import multiprocessing
 import os
 import resource
 import sys
@@ -15,6 +14,7 @@ from .engine import MacEngine
 from .instance import Instance
 from .menu import MenuBar
 from .paths import LOG_FILE, app_bundle
+from .python_helper import run_python_helper
 from .self_test import run_self_test
 
 
@@ -60,7 +60,8 @@ def _not_installed() -> bool:
 
 
 def main() -> None:
-    multiprocessing.freeze_support()  # Python may start this program again as a helper of its own
+    if run_python_helper(sys.argv[1:]):
+        return
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a memory dump could hold dictated words
     arguments = _arguments()
     start_logging(LOG_FILE)

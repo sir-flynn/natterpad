@@ -1,12 +1,14 @@
 """Decisions shared by Windows and macOS, tested on every platform."""
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from vibekey.desktop import model
 from vibekey.desktop.devices import MICROPHONE, find_input
-from vibekey.desktop.phrase_watch import ClickFilter
+from vibekey.desktop.phrase_watch import ClickFilter, PhraseWatch
 from vibekey.desktop.text import typeable
 
 
@@ -51,3 +53,23 @@ class ClickFilterTest(unittest.TestCase):
         self.assertFalse(clicks.moves_cursor(False, "2", "2", 100.2))
         self.assertFalse(clicks.moves_cursor(True, "1", "1", 100.3), "the click that switches back")
         self.assertTrue(clicks.moves_cursor(True, "1", "1", 101.0))
+
+
+class PhraseWatchTest(unittest.TestCase):
+    def test_a_failure_ends_the_recording_but_not_the_watch(self):
+        ticks, released, going_on = [], [], threading.Event()
+
+        def tick():
+            ticks.append(True)
+            if len(ticks) == 1:
+                raise RuntimeError("dictated words")
+            going_on.set()
+
+        still = SimpleNamespace(clicked=lambda: False, window=lambda: "1", clicks_move_cursor=lambda: True)
+        with self.assertLogs("vibekey.desktop.phrase_watch", "ERROR") as logs:
+            watch = PhraseWatch(lambda: not going_on.is_set(), self.fail, tick, lambda: released.append(True),
+                                still, still, 0.001)
+            watch.wake()
+            self.assertTrue(going_on.wait(5))
+        self.assertEqual(released, [True])
+        self.assertNotIn("dictated", "".join(logs.output))

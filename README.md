@@ -11,7 +11,7 @@
 
 [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
-Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+Hold the mic key and talk. Words appear in the focused window while you hold it, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
 <p>
 <picture>
@@ -137,9 +137,9 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
-**Settings:** choose **Settings** from the menu for a Terminal window where the [`vibekey` command](#settings) works. To use it in every terminal, choose **Add the vibekey Command to Terminal**, which asks for an administrator's password.
+**Settings:** choose **Settings** from the menu for a Terminal window where the [`vibekey` command](#settings) works. To use it in every terminal, choose **Add the vibekey Command to Terminal**, which asks for an administrator's password. Never run `vibekey` with `sudo`: any program you run could replace the file behind it.
 
-**Updating:** quit VibeKey and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but VibeKey still asks for it, remove VibeKey from that list, then choose **Allow Accessibility** in its menu.
+**Updating:** quit VibeKey and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but VibeKey still asks for it, remove VibeKey from that list, then choose **Allow Accessibility** in its menu. VibeKey asks for each permission once per version, and after that only from its menu.
 
 **Limits:**
 
@@ -147,7 +147,7 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 - macOS can use F14 and F15 for screen brightness. VibeKey's keys come first while it runs, but Cancel may dim the screen when it doesn't.
 - It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `vibekey settings set model small.en`.
 - It doesn't type your words into password fields, and stops listening if you move to one. If it says the keyboard is protected when you are not in one, another app has left that protection on. Terminals are the exception: a password prompt there, such as `sudo`, looks like any other line, so don't dictate into it.
-- With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end.
+- With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end, and Cancel deletes one character instead of a word.
 - In Apple's Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it deletes one character.
 
 **Uninstall:** turn off **Start at Login**, quit VibeKey and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:

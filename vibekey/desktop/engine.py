@@ -98,7 +98,7 @@ class Engine(ABC):
         self._session = self._make_sessions(live, jobs, stale_seconds)
         self._transcriber = Transcriber(model)
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
-                                  self._focus, self._pointer, self._WATCH_SECONDS)
+                                  self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, self._transcriber, self._session, self._on_fatal,
                                self._phrase_done)).start()
