@@ -106,7 +106,7 @@ class OldNameTest(unittest.TestCase):
         self.assertIn("F15", (self.config / "vibekey-old-1/settings.json").read_text())
         self.assertFalse((self.config / "vibekey").exists())
         new.unlink()
-        self.assertNotIn("F15", self.succeed(self.app / "run.sh", "settings"))
+        self.assertRegex(self.succeed(self.app / "run.sh", "settings"), r"\n  talk-key +F13")
 
     def test_old_variables_are_not_ignored_silently(self):
         self.environment["VIBEKEY_STATS"] = "off"
