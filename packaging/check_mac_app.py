@@ -119,6 +119,8 @@ def install(image: Path) -> None:
     check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
     signature = run("codesign", "-d", "-v", "--entitlements", "-", APP)
     check("runtime" in signature and "allow-dyld" not in signature, "it has the hardened runtime")
+    check("audio-input" in signature and "audio-input" not in run("codesign", "-d", "--entitlements", "-", COMMAND),
+          "only the app may use the microphone, not the command")
     print(signature, run("csrutil", "status"), run("spctl", "--assess", "-vv", APP), run("du", "-sh", APP), sep="\n")
 
 
@@ -165,8 +167,16 @@ class _Foreign:
 
 
 def self_test(speech: Path) -> None:
-    result = subprocess.run([APP / "Contents/MacOS/VibeKey", "--self-test", speech, SPEECH], timeout=600)
-    check(result.returncode == 0, "the self-test passes")
+    program = APP / "Contents/MacOS/VibeKey"
+    helpers, errors = set(), Path("/tmp/self-test-errors")
+    with errors.open("w") as file:
+        test = subprocess.Popen([program, "--self-test", speech, SPEECH], stderr=file)
+        while test.poll() is None:
+            helpers.update(run("pgrep", "-fl", "resource_tracker").splitlines())
+            time.sleep(0.2)
+    print("Python's helpers:", helpers, errors.read_text())
+    check(helpers and "usage:" not in errors.read_text(), "Python's own helper still runs")
+    check(test.returncode == 0, "the self-test passes")
     print(LOG.read_text())
     LOG.unlink()
 
@@ -200,6 +210,11 @@ def take_permission_away() -> None:
     press(CODES["F13"], True)
     press(CODES["F13"], False)
     check(wait_until(lambda: logged("waiting for the Accessibility permission", 2)), "it notices a lost permission")
+    check(logged("asking for the Accessibility") and not logged("asking for the Accessibility", 2),
+          "it does not ask again by itself")
+    choose("Allow Accessibility…")
+    check(wait_until(lambda: logged("asking for the Accessibility", 2)), "it asks again from the menu")
+    run("pkill", "-x", "System Settings")
     permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready", 2), 60), "it recovers when the permission is back")
 
@@ -235,6 +250,17 @@ def dictate(speech: Path) -> None:
     pump(1)
     press(CODES["F13"], False)
     check(logged("not recording in a password field"), "it does not listen in a password field")
+    boxes.focus("first")
+    before = boxes.read()["first"]
+    press(CODES["F13"], True)
+    pump(1)
+    boxes.focus("secret")
+    boxes.focus("first")
+    sd.play(audio, rate, device=cable)  # with the key still held
+    sd.wait()
+    press(CODES["F13"], False)
+    pump(8)
+    check(boxes.read() == {"first": before, "second": "", "secret": ""}, "moving to a password field ends the phrase")
     boxes.close()
     check(re.search(r"Words typed for you +9", run(COMMAND, "stats")), "the words are counted")
     written = "".join(path.read_text(errors="replace") for path in (LOG, *DATA.glob("*.*")) if path.is_file())

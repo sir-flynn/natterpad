@@ -27,13 +27,13 @@ from PyObjCTools import AppHelper
 from tests.mac_desktop import TextBoxes, click, press, pump
 from vibekey.desktop.actions import Action
 from vibekey.desktop.engine import StartError
-from vibekey.dictation import Dictation
 from vibekey.macos import focus
 from vibekey.macos.carbon import is_secure_event_input_enabled
 from vibekey.macos.focus import MacFocus, MousePointer
 from vibekey.macos.hotkeys import HotKeys
 from vibekey.macos.key_codes import CODES, TAB
 from vibekey.macos.other_keys import OtherKeys
+from vibekey.macos.session import MacDictation
 from vibekey.macos.typer import Typer
 from vibekey.recording import Recording
 
@@ -103,6 +103,19 @@ class TypingTest(unittest.TestCase):
         window = self.focus.window()
         with mock.patch.object(focus, "AXUIElementCopyAttributeValue", return_value=(kAXErrorCannotComplete, None)):
             self.assertEqual(self.focus.window(), window)
+            unseen = MacFocus()
+            self.assertIsNone(unseen.window())
+            self.assertFalse(unseen.is_terminal(None))
+            Typer(unseen).type("still typed")
+        self.assertEqual(self.shown(), "still typed")
+
+    def test_an_unknown_app_is_protected_while_keys_are_hidden(self):
+        with mock.patch.object(self.focus, "_app", return_value=None):
+            self.assertFalse(self.focus.in_password_field())
+            self.assertIsNone(self.focus.window())
+            with mock.patch.object(focus, "is_secure_event_input_enabled", return_value=True):
+                self.assertTrue(self.focus.in_password_field())
+                self.assertNotEqual(self.focus.window(), self.focus.window())
 
     def test_a_click_somewhere_unknown_counts(self):
         with mock.patch.object(self.focus, "window_at", return_value=""):
@@ -146,7 +159,7 @@ class TypingTest(unittest.TestCase):
         self.leave_and_return(self.focus, "secret", "Run the tests now ")
 
     def leave_and_return(self, focus, elsewhere, expected):
-        session = Dictation(queue.Queue(), self.typer, focus, lambda: None, 60.0)
+        session = MacDictation(queue.Queue(), self.typer, focus, lambda: None, 60.0)
         rec = Recording(lambda _feed: SimpleNamespace(close=lambda: None))
         self.addCleanup(rec.abort)
         rec.window = focus.window()
@@ -206,7 +219,13 @@ class KeysTest(unittest.TestCase):
         self.assertEqual(hidden, [True])
         self.assertEqual(seen, [Action.PRESS, Action.RELEASE], "a release is seen even from a password field")
         with self.assertRaisesRegex(StartError, "F13"):
-            HotKeys(seen.append, "F13", "F14").register()
+            HotKeys(seen.append, "F16", "F13").register()
+        others = HotKeys(seen.append, "F16", "F17")
+        others.register()  # F16 was given back
+        others.unregister()
+        seen.clear()
+        self.run_events(tap(CODES["F16"]), tap(CODES["F14"]))
+        self.assertEqual(seen, [Action.CANCEL], "only the unregistered keys are gone")
 
     def test_other_keys_are_noted_but_not_ours(self):
         seen = []

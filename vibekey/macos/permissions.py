@@ -1,4 +1,5 @@
 """The macOS permissions VibeKey needs: what is missing, and how to ask for it."""
+import logging
 import platform
 import subprocess
 from collections.abc import Callable
@@ -9,8 +10,11 @@ from ApplicationServices import AXIsProcessTrusted, AXIsProcessTrustedWithOption
 from AVFoundation import AVAuthorizationStatusAuthorized, AVCaptureDevice, AVMediaTypeAudio
 from Foundation import NSBundle
 
+from .asked import already_asked, remember
 from .paths import app_bundle
 from .privacy_pages import OVERRIDE, control_page
+
+log = logging.getLogger(__name__)
 
 _PANES = "x-apple.systempreferences:com.apple.preference.security?"
 _CONTROL_PAGE = control_page(platform.mac_ver()[0])
@@ -26,8 +30,8 @@ class Permission:
     ask: Callable[[], object]
     needs_restart: bool = True  # macOS tells a running program about some of them only in part
 
-    def request(self) -> None:
-        """Ask again from scratch.
+    def request(self, again: bool = False) -> None:
+        """Ask from scratch, but only once for each build unless the user wants to be asked again.
 
         After an update, macOS still lists the old VibeKey as allowed but refuses the new one,
         and it does not ask again until that entry is gone.
@@ -35,6 +39,10 @@ class Permission:
         if self.granted():
             return
         if app_bundle():
+            if already_asked(self.page) and not again:
+                return
+            remember(self.page)
+            log.info("asking for the %s permission", self.page)
             for service in self.services:
                 subprocess.run(["/usr/bin/tccutil", "reset", service, NSBundle.mainBundle().bundleIdentifier()],
                                capture_output=True)

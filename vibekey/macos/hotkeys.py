@@ -23,22 +23,34 @@ class HotKeys:
         self._emit = emit
         self._keys = {_TALK: talk_key, _CANCEL: cancel_key}
         self._handler = carbon.EventHandler(self._on_event)  # kept so it is not garbage collected
+        self._installed = ctypes.c_void_p()
+        self._registered: list[ctypes.c_void_p] = []
 
     def register(self) -> None:
         """Call on the main thread, whose event loop then delivers the keys."""
         target = carbon.get_event_dispatcher_target()
         kinds = (carbon.EventTypeSpec * 2)(*(carbon.EventTypeSpec(carbon.KEYBOARD_EVENTS, kind) for kind in
                                              (carbon.HOT_KEY_PRESSED, carbon.HOT_KEY_RELEASED)))
-        status = carbon.install_event_handler(target, self._handler, len(kinds), kinds, None, None)
+        status = carbon.install_event_handler(target, self._handler, len(kinds), kinds, None,
+                                              ctypes.byref(self._installed))
         if status:
             raise OSError(f"cannot listen for hot keys (error {status})")
         for number, key in self._keys.items():
             if CODES[key] is None:
                 continue
+            registered = ctypes.c_void_p()
             status = carbon.register_event_hot_key(CODES[key], 0, carbon.HotKeyID(_SIGNATURE, number), target,
-                                                   carbon.EXCLUSIVE, ctypes.byref(ctypes.c_void_p()))
+                                                   carbon.EXCLUSIVE, ctypes.byref(registered))
             if status:
+                self.unregister()
                 raise StartError(f"Another app is using {key}. Quit it, or choose another key in Settings.")
+            self._registered.append(registered)
+
+    def unregister(self) -> None:
+        """Give the keys back to other apps. Call on the main thread."""
+        while self._registered:
+            carbon.unregister_event_hot_key(self._registered.pop())
+        carbon.remove_event_handler(self._installed)
 
     def _on_event(self, _call: int, event: int, _data: int) -> int:
         key = carbon.HotKeyID()
