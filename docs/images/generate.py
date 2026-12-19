@@ -166,7 +166,7 @@ def hero(c):
     kx, ky = 40, 30
     cy = ky + MIC_Y
     tx = 204
-    b = [text(tx, 102, "VibeKey", 94, TITLE, c["ink"]),
+    b = [text(tx, 102, "Natterpad", 94, TITLE, c["ink"]),
          text(tx + 3, 152, "Dictation", 42, BOLD, c["ink"])]
     wx, wy, ww, wh = 300, 184, 490, 172
     # the ribbon runs from the held key into the window
@@ -180,7 +180,7 @@ def hero(c):
     b.append(rect(fx + width("as you speak", 34, TYPED) + 4, wy + 106, 5, 40, 1, c["held"]))
     b.append(text(tx + 3, 416, "Hold the mic key and talk. Your words are", 28, PLAIN, c["ink"]))
     b.append(text(tx + 3, 454, "typed as you speak. It works offline.", 28, PLAIN, c["ink"]))
-    return svg(830, 520, "".join(b), "VibeKey Dictation: hold the mic key and your words are typed as you speak", c=c)
+    return svg(830, 520, "".join(b), "Natterpad: hold the mic key and your words are typed as you speak", c=c)
 
 
 def social(c):
@@ -188,7 +188,7 @@ def social(c):
     kx, ky = 84, 53
     cy = ky + MIC_Y * s
     tx = 300
-    b = [text(tx, 168, "VibeKey", 142, TITLE, c["ink"]),
+    b = [text(tx, 168, "Natterpad", 142, TITLE, c["ink"]),
          text(tx + 5, 236, "Dictation", 62, BOLD, c["ink"])]
     wx, wy, ww, wh = 440, 278, 756, 168
     b.append(rect(200, cy + 8, wx - 200, 66, 0, c["held"]))
@@ -203,7 +203,7 @@ def social(c):
         right = tx + 5 + width(line, 40, PLAIN)
         assert right <= wx + ww, f"{line!r} ends at {right:.0f}, past the window edge at {wx + ww}"
         b.append(text(tx + 5, y, line, 40, PLAIN, c["ink"]))
-    return svg(1280, 640, "".join(b), "VibeKey Dictation", radius=0, c=c)
+    return svg(1280, 640, "".join(b), "Natterpad", radius=0, c=c)
 
 
 # ---------- diagram ----------

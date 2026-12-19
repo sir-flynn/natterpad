@@ -17,7 +17,7 @@ def pump(seconds: float) -> None:
 
 
 def press(code: int, down: bool, flags: int | None = None) -> None:
-    """Enters where a real keyboard's keys do, unlike the keys that VibeKey types."""
+    """Enters where a real keyboard's keys do, unlike the keys that Natterpad types."""
     source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
     event = Quartz.CGEventCreateKeyboardEvent(source, code, down)
     if flags is not None:
@@ -68,7 +68,7 @@ def create_au05(source: str = "BlackHole2ch_UID") -> None:
     audio = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
     audio.AudioHardwareCreateAggregateDevice.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     description = NSDictionary.dictionaryWithDictionary_(
-        {"uid": "vibekey-test-au05", "name": "AU05", "subdevices": [{"uid": source}], "master": source})
+        {"uid": "natterpad-test-au05", "name": "AU05", "subdevices": [{"uid": source}], "master": source})
     device = ctypes.c_uint32()
     error = audio.AudioHardwareCreateAggregateDevice(objc.pyobjc_id(description), ctypes.byref(device))
     if error:

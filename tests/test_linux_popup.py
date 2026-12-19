@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from vibekey.popup import plain
+from natterpad.popup import plain
 
 if sys.platform == "linux":
-    from vibekey.linux.popup import HelperPopup
+    from natterpad.linux.popup import HelperPopup
 
 _FAKE = """
 import sys
@@ -68,7 +68,8 @@ class HelperPopupTest(unittest.TestCase):
         popup = self.popup("import time; print('ready', flush=True); time.sleep(60)")
         self.assertTrue(popup.start())
         stuck = popup._proc
-        with mock.patch("vibekey.linux.popup._STUCK_SECONDS", 0.2), self.assertLogs("vibekey.linux.popup", "WARNING"):
+        with mock.patch("natterpad.linux.popup._STUCK_SECONDS", 0.2), \
+                self.assertLogs("natterpad.linux.popup", "WARNING"):
             for _ in range(300):
                 popup.show(plain("word " * 60))
             self.assertNotEqual(stuck.wait(5), 0)
@@ -76,7 +77,7 @@ class HelperPopupTest(unittest.TestCase):
 
     def test_a_desktop_that_cannot_show_it(self):
         popup = self.popup("import sys; sys.exit('no display')")
-        with self.assertLogs("vibekey.linux.popup", "WARNING") as logs:
+        with self.assertLogs("natterpad.linux.popup", "WARNING") as logs:
             self.assertFalse(popup.start())
             popup.show(plain("private words"))
             time.sleep(0.2)

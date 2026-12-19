@@ -62,12 +62,12 @@ class MacEngine(Engine):
         self._talk_code = CODES[talk]
         self._other_keys = OtherKeys(lambda: emit(Action.OTHER), {CODES[talk], CODES[cancel]})
         if not self._other_keys.ensure_running():
-            raise StartError("macOS is not letting VibeKey use its permissions yet. Choose Restart.")
+            raise StartError("macOS is not letting Natterpad use its permissions yet. Choose Restart.")
         self._hot_keys = HotKeys(emit, talk, cancel)
         on_main_thread(self._hot_keys.register)
 
     def _record(self) -> Recording | None:
-        for permission in missing():  # turned off while VibeKey was running
+        for permission in missing():  # turned off while Natterpad was running
             self._wait_for(permission)
         if self._focus.in_password_field():
             log.info("not recording in a password field")

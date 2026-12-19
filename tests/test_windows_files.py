@@ -1,4 +1,4 @@
-"""The first-run downloads. Set VIBEKEY_TEST_CUDA=1 to fetch the real 1.2 GB of CUDA libraries."""
+"""The first-run downloads. Set NATTERPAD_TEST_CUDA=1 to fetch the real 1.2 GB of CUDA libraries."""
 import ctypes
 import hashlib
 import io
@@ -12,8 +12,8 @@ from pathlib import Path
 if sys.platform != "win32":
     raise unittest.SkipTest("Windows only")
 
-from vibekey.windows.cuda import Wheel, enable_cuda, install
-from vibekey.windows.paths import CUDA_DIR
+from natterpad.windows.cuda import Wheel, enable_cuda, install
+from natterpad.windows.paths import CUDA_DIR
 
 
 class InstallTest(unittest.TestCase):
@@ -44,7 +44,7 @@ class InstallTest(unittest.TestCase):
         self.assertFalse((self.root / "example").exists())
 
 
-@unittest.skipUnless(os.environ.get("VIBEKEY_TEST_CUDA"), "large download")
+@unittest.skipUnless(os.environ.get("NATTERPAD_TEST_CUDA"), "large download")
 class CudaTest(unittest.TestCase):
     def test_pinned_libraries_load_by_name(self):
         enable_cuda(lambda _done, _total: None)

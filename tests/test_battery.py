@@ -3,12 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from vibekey import battery
-from vibekey.battery import Battery, question, read_reply
-from vibekey.battery_monitor import BatteryMonitor, Warnings
+from natterpad import battery
+from natterpad.battery import Battery, question, read_reply
+from natterpad.battery_monitor import BatteryMonitor, Warnings
 
 if sys.platform == "linux":
-    from vibekey.linux.battery import _find
+    from natterpad.linux.battery import _find
 
 
 def reply(data="c80f5a00000001", header="81010201"):

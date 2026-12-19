@@ -1,4 +1,4 @@
-"""Entry point of the installed `vibekey` command."""
-from vibekey.cli import main
+"""Entry point of the installed `natterpad` command."""
+from natterpad.cli import main
 
 main()

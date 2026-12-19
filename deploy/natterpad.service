@@ -1,11 +1,11 @@
 [Unit]
-Description=Ulanzi VibeKey push-to-talk dictation
+Description=Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)
 PartOf=graphical-session.target
 After=graphical-session.target pipewire.service wireplumber.service
 Wants=pipewire.service
 
 [Service]
-ExecStart=@VIBEKEY_ROOT@/run.sh
+ExecStart=@NATTERPAD_ROOT@/run.sh
 Restart=always
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1

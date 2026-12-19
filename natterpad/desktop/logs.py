@@ -4,7 +4,7 @@ import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-log = logging.getLogger("vibekey")
+log = logging.getLogger("natterpad")
 
 
 def start_logging(path: Path) -> None:

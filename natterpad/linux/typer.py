@@ -48,7 +48,7 @@ class Typer:
             e.KEY_LEFTSHIFT, e.KEY_LEFTCTRL, e.KEY_LEFTALT, e.KEY_BACKSPACE,
         }
         self._delay = _KEY_DELAYS[get("typing-speed")]
-        self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
+        self._ui = UInput({e.EV_KEY: sorted(keys)}, name="natterpad-dictation")
         self._lock = threading.Lock()
 
     def typeable(self, text: str) -> str:

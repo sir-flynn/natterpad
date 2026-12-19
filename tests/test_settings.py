@@ -5,14 +5,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-from vibekey import cli, names, settings
+from natterpad import cli, names, settings
 
 
 class SettingsTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        clean = {name: value for name, value in os.environ.items() if not name.startswith("VIBEKEY_")}
+        clean = {name: value for name, value in os.environ.items() if not name.startswith("NATTERPAD_")}
         home = dict.fromkeys(("APPDATA", "XDG_CONFIG_HOME", "HOME"), folder.name)
         patcher = mock.patch.dict(os.environ, {**clean, **home}, clear=True)
         patcher.start()
@@ -20,7 +20,7 @@ class SettingsTest(unittest.TestCase):
 
     def run_command(self, *arguments):
         output = io.StringIO()
-        with mock.patch("sys.argv", ["vibekey", *arguments]), contextlib.redirect_stdout(output):
+        with mock.patch("sys.argv", ["natterpad", *arguments]), contextlib.redirect_stdout(output):
             cli.main()
         return output.getvalue()
 
@@ -50,7 +50,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_environment_wins(self):
         self.run_command("settings", "set", "stats", "on")
-        with mock.patch.dict(os.environ, VIBEKEY_STATS="0", VIBEKEY_TALK_KEY="F20"):
+        with mock.patch.dict(os.environ, NATTERPAD_STATS="0", NATTERPAD_TALK_KEY="F20"):
             self.assertFalse(settings.is_on("stats"))
             self.assertEqual(settings.keys()[0], "F20")
             self.assertIn("no effect", self.run_command("settings", "set", "stats", "on"))
@@ -62,7 +62,7 @@ class SettingsTest(unittest.TestCase):
                 settings.settings_file().write_text(text)
                 self.assertEqual(settings.keys(), ("F13", "F14"))
         settings.settings_file().write_text('{"talk-key": "F14"}')
-        with self.assertLogs("vibekey.settings", "WARNING"):
+        with self.assertLogs("natterpad.settings", "WARNING"):
             self.assertEqual(settings.keys(), ("F14", "none"))
 
     def test_reset_cannot_give_both_keys_one_job(self):
@@ -85,10 +85,10 @@ class SettingsTest(unittest.TestCase):
         self.run_command("names", "add", "Mac", "Mini")
         self.run_command("names", "add", "Github")
         self.run_command("names", "remove", "youtube")
-        self.assertEqual(names.load_names(), ("scOS", "WhatsApp", "VibeKey", "Mac Mini", "Github"))
+        self.assertEqual(names.load_names(), ("scOS", "WhatsApp", "Natterpad", "Mac Mini", "Github"))
         self.refuse("names", "remove", "youtube")
         self.refuse("names", "add", "#")
-        with mock.patch("vibekey.names.os.replace", side_effect=OSError("disk full")):
+        with mock.patch("natterpad.names.os.replace", side_effect=OSError("disk full")):
             self.refuse("names", "add", "Claude")
         self.assertIn("Mac Mini", names.load_names())
 

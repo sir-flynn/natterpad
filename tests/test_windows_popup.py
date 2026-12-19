@@ -12,11 +12,11 @@ import tkinter
 
 from PIL import ImageGrab
 
-from vibekey.changes import mark_changes
-from vibekey.popup import plain, view
-from vibekey.windows.battery import ask
-from vibekey.windows.popup import LayeredPopup
-from vibekey.windows.winapi import user32
+from natterpad.changes import mark_changes
+from natterpad.popup import plain, view
+from natterpad.windows.battery import ask
+from natterpad.windows.popup import LayeredPopup
+from natterpad.windows.winapi import user32
 
 
 class LayeredPopupTest(unittest.TestCase):

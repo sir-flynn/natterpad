@@ -15,9 +15,9 @@ from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, SEM_NOGPFAULTERRORBOX,
 
 
 def _arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="VibeKey")
-    parser.add_argument("--restarted", action="store_true", help="wait for the previous VibeKey to finish")
-    parser.add_argument("--stop", action="store_true", help="quit a running VibeKey")
+    parser = argparse.ArgumentParser(prog="Natterpad")
+    parser.add_argument("--restarted", action="store_true", help="wait for the previous Natterpad to finish")
+    parser.add_argument("--stop", action="store_true", help="quit a running Natterpad")
     parser.add_argument("--self-test", nargs=2, metavar=("WAV", "WORDS"),
                         help="check that this WAV file (16 kHz mono) is transcribed as these words")
     return parser.parse_args()
@@ -51,7 +51,7 @@ def main() -> None:
         sys.exit(run_self_test(*arguments.self_test))
     instance = Instance()
     if not instance.claim(wait=arguments.restarted):
-        user32.MessageBoxW(None, "VibeKey is already running. Look for its icon near the clock.", "VibeKey",
+        user32.MessageBoxW(None, "Natterpad is already running. Look for its icon near the clock.", "Natterpad",
                            MB_ICONINFORMATION | MB_SETFOREGROUND)
         return
     app = App()

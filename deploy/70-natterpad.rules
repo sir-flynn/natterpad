@@ -1,8 +1,8 @@
-# Ulanzi AU05 VibeKey: give the logged-in seat user (uaccess) access to the
-# keypad's input event nodes so the vibekey user service can grab the mic key.
+# Ulanzi Vibe Key (AU05): give the logged-in seat user (uaccess) access to the
+# keypad's input event nodes so the natterpad user service can grab the mic key.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
 # The keypad's settings interface, to ask for the battery level. Not its keyboard, which is interface 02.
-SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", ATTRS{bInterfaceNumber}=="03", ENV{VIBEKEY_INTERFACE}="03"
-SUBSYSTEM=="hidraw", ENV{VIBEKEY_INTERFACE}=="03", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", ATTRS{bInterfaceNumber}=="03", ENV{NATTERPAD_INTERFACE}="03"
+SUBSYSTEM=="hidraw", ENV{NATTERPAD_INTERFACE}=="03", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
 # Virtual keyboards (passthrough + dictation) need uinput for the seat user.
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"

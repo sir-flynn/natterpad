@@ -80,7 +80,7 @@ def _add(phrase: dict, data: dict, path: Path, now: datetime) -> None:
 
 
 def _lock(path: Path) -> FileLock:
-    """Keeps the service and `vibekey stats --reset` from undoing each other."""
+    """Keeps the service and `natterpad stats --reset` from undoing each other."""
     return FileLock(path.with_suffix(".lock"), timeout=_LOCK_SECONDS)
 
 

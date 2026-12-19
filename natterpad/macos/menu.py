@@ -75,8 +75,8 @@ class MenuBar:
     def _draw(self, look: Look, text: str) -> None:
         button = self._item.button()
         button.setImage_(self._images[look])
-        button.setToolTip_(f"VibeKey: {text}")
-        button.setAccessibilityLabel_(f"VibeKey: {text}")
+        button.setToolTip_(f"Natterpad: {text}")
+        button.setAccessibilityLabel_(f"Natterpad: {text}")
 
     def fill(self, menu: NSMenu) -> None:
         """Called each time the menu opens, so it always shows how things are now."""
@@ -93,9 +93,9 @@ class MenuBar:
         if login_item.available():
             self._add(menu, "Start at Login", login_item.switch, ticked=login_item.is_on())
         if command.can_install():
-            self._add(menu, "Add the vibekey Command to Terminal…", command.install)
+            self._add(menu, "Add the natterpad Command to Terminal…", command.install)
         self._add(menu, "Restart", self._on_restart)
-        self._add(menu, "Quit VibeKey", self._on_quit)
+        self._add(menu, "Quit Natterpad", self._on_quit)
 
     def _add(self, menu: NSMenu, title: str, action: Callable[[], None] | None = None, ticked: bool = False) -> None:
         item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "choose:" if action else None, "")
@@ -118,7 +118,7 @@ class _Delegate(NSObject):
         threading.Thread(target=item.representedObject(), name="menu-action", daemon=True).start()
 
     def applicationShouldTerminate_(self, _app) -> int:
-        """For logging out, and for other apps that ask VibeKey to quit."""
+        """For logging out, and for other apps that ask Natterpad to quit."""
         self.owner.quit()
         return 1
 

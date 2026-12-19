@@ -1,7 +1,7 @@
-"""Installs VibeKey from its disk image and uses it as a person would, with a pretend AU05.
+"""Installs Natterpad from its disk image and uses it as a person would, with a pretend AU05.
 
 For CI only: it grants permissions by editing macOS's own database, which works only where
-System Integrity Protection is off, and it removes the current user's VibeKey data.
+System Integrity Protection is off, and it removes the current user's Natterpad data.
 Run from the repository root: PYTHONPATH=. uv run python packaging/check_mac_app.py DMG SCREENSHOTS
 """
 import os
@@ -20,17 +20,17 @@ import sounddevice as sd
 from Foundation import NSDistributedNotificationCenter
 
 from tests.mac_desktop import TextBoxes, create_au05, press, pump
-from vibekey.macos.key_codes import CODES
+from natterpad.macos.key_codes import CODES
 
-APP = Path("/Applications/VibeKey.app")
-COMMAND = APP / "Contents/MacOS/vibekey-command"
-DATA = Path.home() / "Library/Application Support/VibeKey"
-LOG = Path.home() / "Library/Logs/VibeKey/vibekey.log"
+APP = Path("/Applications/Natterpad.app")
+COMMAND = APP / "Contents/MacOS/natterpad-command"
+DATA = Path.home() / "Library/Application Support/Natterpad"
+LOG = Path.home() / "Library/Logs/Natterpad/natterpad.log"
 CRASHES = Path.home() / "Library/Logs/DiagnosticReports"
 SPEECH = "The quick brown fox jumps over the lazy dog"
-LINK = Path("/usr/local/bin/vibekey")
+LINK = Path("/usr/local/bin/natterpad")
 _TCC = "/Library/Application Support/com.apple.TCC/TCC.db"
-# The requirement of some other program, as left behind by an older build of VibeKey.
+# The requirement of some other program, as left behind by an older build of Natterpad.
 _OLD_BUILD = "X'fade0c000000003000000001000000060000000200000012636f6d2e6170706c652e5465726d696e616c000000000003'"
 
 
@@ -60,7 +60,7 @@ def logged(text: str, times: int = 1) -> bool:
 
 
 def running() -> bool:
-    return bool(run("pgrep", "-x", "VibeKey"))
+    return bool(run("pgrep", "-x", "Natterpad"))
 
 
 def edit_permissions(statement: str) -> str:
@@ -85,7 +85,7 @@ def permission(service: str, requirement: str = "NULL") -> None:
 
 def choose(item: str) -> str:
     """Click the menu bar icon, then an item. Returns the names of every item."""
-    icon = 'tell application "System Events" to tell process "VibeKey"\nset icon to menu bar item 1 of menu bar (count of menu bars)\n'
+    icon = 'tell application "System Events" to tell process "Natterpad"\nset icon to menu bar item 1 of menu bar (count of menu bars)\n'
     subprocess.Popen(["osascript", "-e", f"{icon}click icon\nend tell"])
     pump(2)
     names = run("osascript", "-e", f"{icon}get name of menu items of menu 1 of icon\nend tell")
@@ -103,17 +103,17 @@ def screenshot(name: str) -> None:
 
 
 def install(image: Path) -> None:
-    mount = Path("/tmp/vibekey-dmg")
+    mount = Path("/tmp/natterpad-dmg")
     run("hdiutil", "attach", "-nobrowse", "-mountpoint", mount, image)
-    check(sorted(item.name for item in mount.iterdir() if item.name[0] != ".") == ["Applications", "VibeKey.app"],
+    check(sorted(item.name for item in mount.iterdir() if item.name[0] != ".") == ["Applications", "Natterpad.app"],
           "the disk image holds the app and a link to Applications")
     shutil.rmtree(APP, ignore_errors=True)
-    run("ditto", mount / "VibeKey.app", APP)
-    run("open", mount / "VibeKey.app")
+    run("ditto", mount / "Natterpad.app", APP)
+    run("open", mount / "Natterpad.app")
     pump(5)
     screenshot("opened-from-disk-image")
     check(running() and not logged("waiting for"), "it does not start from the disk image")
-    run("pkill", "-x", "VibeKey")
+    run("pkill", "-x", "Natterpad")
     run("hdiutil", "detach", "-force", mount)
     check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
     signature = run("codesign", "-d", "-v", "--entitlements", "-", APP)
@@ -124,12 +124,12 @@ def install(image: Path) -> None:
 def check_command() -> None:
     run("sudo", "mkdir", "-p", LINK.parent)
     run("sudo", "ln", "-sfn", COMMAND, LINK)
-    check("No stats yet" in run(LINK, "stats"), "the vibekey command runs through its link")
+    check("No stats yet" in run(LINK, "stats"), "the natterpad command runs through its link")
     check("F20" in run(LINK, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
 
 
 def self_test(speech: Path) -> None:
-    result = subprocess.run([APP / "Contents/MacOS/VibeKey", "--self-test", speech, SPEECH], timeout=600)
+    result = subprocess.run([APP / "Contents/MacOS/Natterpad", "--self-test", speech, SPEECH], timeout=600)
     check(result.returncode == 0, "the self-test passes")
     print(LOG.read_text())
     LOG.unlink()
@@ -225,7 +225,7 @@ def use_menu() -> None:
     check(wait_until(lambda: not running()), "it quits when macOS asks, as at log out")
     run("open", APP)
     check(wait_until(lambda: logged("dictation ready", 5), 60), "it starts again")
-    choose("Quit VibeKey")
+    choose("Quit Natterpad")
     check(wait_until(lambda: not running()), "Quit in the menu works")
     check(not re.search("ERROR|Traceback", LOG.read_text()), "the log has no errors")
     print(LOG.read_text())

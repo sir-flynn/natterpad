@@ -49,7 +49,7 @@ class LayeredPopup:
 
     def _run(self) -> None:
         user32.SetThreadDpiAwarenessContext(DPI_PER_MONITOR_AWARE_V2)
-        self._handle = user32.CreateWindowExW(WS_EX_OVERLAY, "Static", "VibeKey", WS_POPUP, 0, 0, 0, 0,
+        self._handle = user32.CreateWindowExW(WS_EX_OVERLAY, "Static", "Natterpad", WS_POPUP, 0, 0, 0, 0,
                                               None, None, None, None)
         self._ready.set()
         if not self._handle:

@@ -1,5 +1,5 @@
-# Builds dist/VibeKey.app, which build_dmg.sh puts on a disk image.
-# Run from the repository root: uv run pyinstaller packaging/vibekey-mac.spec
+# Builds dist/Natterpad.app, which build_dmg.sh puts on a disk image.
+# Run from the repository root: uv run pyinstaller packaging/natterpad-mac.spec
 import sys
 import tomllib
 from pathlib import Path
@@ -10,35 +10,35 @@ ROOT = Path(SPECPATH).parent
 sys.path[:0] = [str(ROOT), SPECPATH]  # PyInstaller does not look for the app here by itself
 
 from licences import licences  # noqa: E402
-from vibekey.desktop.icon import draw_app_icon  # noqa: E402
+from natterpad.desktop.icon import draw_app_icon  # noqa: E402
 
-ICON = ROOT / "build" / "vibekey.icns"
+ICON = ROOT / "build" / "natterpad.icns"
 ICON.parent.mkdir(exist_ok=True)
 draw_app_icon(512).save(ICON)
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-EXCLUDED = ["tkinter", "vibekey.linux", "vibekey.windows"]
+EXCLUDED = ["tkinter", "natterpad.linux", "natterpad.windows"]
 
 analysis = Analysis(
-    [str(ROOT / "vibekey" / "__main__.py")],
+    [str(ROOT / "natterpad" / "__main__.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "LICENSE"), "."), *collect_data_files("faster_whisper"), *licences()],
     binaries=collect_dynamic_libs("ctranslate2"),
     excludes=EXCLUDED,
 )
 command = Analysis([str(ROOT / "packaging" / "command.py")], pathex=[str(ROOT)], excludes=EXCLUDED)
-exe = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="VibeKey", console=False, upx=False)
-# Mac file names ignore capitals, so it can't be called vibekey.
-command_exe = EXE(PYZ(command.pure), command.scripts, exclude_binaries=True, name="vibekey-command",
+exe = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="Natterpad", console=False, upx=False)
+# Mac file names ignore capitals, so it can't be called natterpad.
+command_exe = EXE(PYZ(command.pure), command.scripts, exclude_binaries=True, name="natterpad-command",
                   console=True, upx=False)
 files = COLLECT(exe, command_exe, analysis.binaries, analysis.datas, command.binaries, command.datas,
-                name="VibeKey", upx=False)
+                name="Natterpad", upx=False)
 BUNDLE(
-    files, name="VibeKey.app", icon=str(ICON), version=VERSION,
-    bundle_identifier="io.github.sir-flynn.vibekey",
+    files, name="Natterpad.app", icon=str(ICON), version=VERSION,
+    bundle_identifier="io.github.sir-flynn.natterpad",
     info_plist={
         "LSUIElement": True,  # a menu bar icon, with no Dock icon
         "LSMinimumSystemVersion": "14.0",  # what ONNX Runtime needs
         "NSMicrophoneUsageDescription":
-            "VibeKey listens to the AU05 microphone while you hold the talk key. Your voice stays on this Mac.",
+            "Natterpad listens to the AU05 microphone while you hold the talk key. Your voice stays on this Mac.",
     },
 )

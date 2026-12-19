@@ -1,4 +1,4 @@
-"""The few Carbon calls VibeKey needs, with their types. PyObjC does not cover them."""
+"""The few Carbon calls Natterpad needs, with their types. PyObjC does not cover them."""
 import ctypes
 
 _carbon = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")

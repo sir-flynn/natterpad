@@ -6,11 +6,11 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from vibekey import dictation, popup_session, worker
-from vibekey.changes import count_changed, mark_changes
-from vibekey.cleanup import drop_last_word
-from vibekey.popup import plain, view
-from vibekey.popup_session import PopupDictation
+from natterpad import dictation, popup_session, worker
+from natterpad.changes import count_changed, mark_changes
+from natterpad.cleanup import drop_last_word
+from natterpad.popup import plain, view
+from natterpad.popup_session import PopupDictation
 
 
 class FakeScreen:
@@ -187,7 +187,7 @@ class PopupSessionTest(unittest.TestCase):
         jobs.put(self.rec)
         self.rec.stop = lambda: None
         done = threading.Event()
-        with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("vibekey.worker", "ERROR"):
+        with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("natterpad.worker", "ERROR"):
             threading.Thread(target=worker.dictation_worker, daemon=True,
                              args=(jobs, None, self.session, self.fail, done.set)).start()
             self.assertTrue(done.wait(5))

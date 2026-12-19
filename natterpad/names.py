@@ -7,8 +7,8 @@ from .settings import config_dir
 
 log = logging.getLogger(__name__)
 
-_HELP = "# One name per line, written exactly as it should be typed. Restart VibeKey to apply changes."
-DEFAULT_NAMES = ("scOS", "WhatsApp", "VibeKey", "GitHub", "YouTube")
+_HELP = "# One name per line, written exactly as it should be typed. Restart Natterpad to apply changes."
+DEFAULT_NAMES = ("scOS", "WhatsApp", "Natterpad", "GitHub", "YouTube")
 
 
 def names_file() -> Path:

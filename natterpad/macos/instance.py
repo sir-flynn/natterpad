@@ -1,4 +1,4 @@
-"""Keeps one VibeKey running per user, and lets the command line stop it."""
+"""Keeps one Natterpad running per user, and lets the command line stop it."""
 import fcntl
 import os
 import signal
@@ -18,7 +18,7 @@ class Instance:
         self._file = os.open(LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
 
     def claim(self, wait: bool) -> bool:
-        """False if VibeKey is already running. wait allows an old one time to finish."""
+        """False if Natterpad is already running. wait allows an old one time to finish."""
         if not self._lock(_WAIT_SECONDS if wait else 0):
             return False
         os.ftruncate(self._file, 0)
@@ -26,7 +26,7 @@ class Instance:
         return True
 
     def stop_other(self) -> bool:
-        """Ask a running VibeKey to quit and wait for it. True when none is left."""
+        """Ask a running Natterpad to quit and wait for it. True when none is left."""
         if self._lock(0):
             return True
         time.sleep(_POLL_SECONDS)  # one that has just started may not have replaced the old number yet

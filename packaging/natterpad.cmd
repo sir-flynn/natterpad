@@ -1,1 +1,1 @@
-@"%~dp0..\VibeKeyCommand.exe" %*
+@"%~dp0..\NatterpadCommand.exe" %*

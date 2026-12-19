@@ -9,10 +9,10 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
-from vibekey import stats
-from vibekey.dashboard import render
-from vibekey.summary import duration, streaks, total
-from vibekey.terminal import fit
+from natterpad import stats
+from natterpad.dashboard import render
+from natterpad.summary import duration, streaks, total
+from natterpad.terminal import fit
 
 
 class StatsTest(unittest.TestCase):
@@ -49,7 +49,7 @@ class StatsTest(unittest.TestCase):
 
     def test_silence_and_opting_out_are_not_counted(self):
         self.record(" ")
-        with mock.patch.dict("os.environ", VIBEKEY_STATS="0"):
+        with mock.patch.dict("os.environ", NATTERPAD_STATS="0"):
             self.record("Hello. ")
         self.assertFalse(self.path.exists())
 

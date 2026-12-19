@@ -655,7 +655,7 @@ wheels = [
 ]
 
 [[package]]
-name = "vibekey"
+name = "natterpad"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

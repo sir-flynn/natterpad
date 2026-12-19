@@ -1,19 +1,19 @@
-"""Records from a virtual cable. Set VIBEKEY_TEST_CABLE=1 when VB-CABLE is installed."""
+"""Records from a virtual cable. Set NATTERPAD_TEST_CABLE=1 when VB-CABLE is installed."""
 import os
 import sys
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-if sys.platform != "win32" or not os.environ.get("VIBEKEY_TEST_CABLE"):
+if sys.platform != "win32" or not os.environ.get("NATTERPAD_TEST_CABLE"):
     raise unittest.SkipTest("needs Windows and VB-CABLE")
 
 import numpy as np
 import sounddevice as sd
 
-from vibekey.config import SAMPLE_RATE, TAIL_SECONDS
-from vibekey.desktop.microphone import Microphone
-from vibekey.windows.microphone import WASAPI
+from natterpad.config import SAMPLE_RATE, TAIL_SECONDS
+from natterpad.desktop.microphone import Microphone
+from natterpad.windows.microphone import WASAPI
 
 
 class MicrophoneTest(unittest.TestCase):
@@ -50,14 +50,14 @@ class MicrophoneTest(unittest.TestCase):
             microphone.prepare()
             return microphone.start_recording()
 
-        with ThreadPoolExecutor() as pool, self.assertNoLogs("vibekey.desktop.microphone", "WARNING"):
+        with ThreadPoolExecutor() as pool, self.assertNoLogs("natterpad.desktop.microphone", "WARNING"):
             recording = pool.submit(record).result(timeout=20)
         time.sleep(1)
         recording.abort()
         self.assertGreater(len(recording.samples()), SAMPLE_RATE // 2)
 
     def test_missing_microphone_is_not_replaced(self):
-        with self.assertLogs("vibekey.desktop.microphone", "WARNING"):
+        with self.assertLogs("natterpad.desktop.microphone", "WARNING"):
             self.assertIsNone(Microphone(WASAPI, "No such device").start_recording())
 
     def test_records_again_after_devices_are_listed_again(self):

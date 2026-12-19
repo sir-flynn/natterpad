@@ -1,4 +1,4 @@
-"""The `vibekey` command: settings, names, stats, battery and restart."""
+"""The `natterpad` command: settings, names, stats, battery and restart."""
 import argparse
 import logging
 import sys
@@ -16,11 +16,11 @@ else:
     from .linux.battery import ask
     from .linux.control import restart
 
-_APPLY = "Run `vibekey restart` to use it."
+_APPLY = "Run `natterpad restart` to use it."
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="vibekey", description="Control VibeKey dictation.")
+    parser = argparse.ArgumentParser(prog="natterpad", description="Control Natterpad.")
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
 
     options = commands.add_parser("settings", help="show or change settings, including the keys")
@@ -50,7 +50,7 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("battery", help="show the keypad's battery level").set_defaults(
         run=lambda _options: _show_battery())
-    commands.add_parser("restart", help="restart VibeKey to use new settings").set_defaults(
+    commands.add_parser("restart", help="restart Natterpad to use new settings").set_defaults(
         run=lambda _options: restart())
     return parser
 
@@ -68,7 +68,7 @@ def _show_settings() -> None:
         shown = f"{value:<12}" if value == item.default else pen.bar(f"{value:<12}")
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
         print(f"  {pen.heading(f'{name:<14}')}{shown}{pen.quiet(item.help + source)}")
-    print("\n  Change one with: vibekey settings set talk-key F15\n")
+    print("\n  Change one with: natterpad settings set talk-key F15\n")
 
 
 def _show_battery() -> None:
@@ -110,7 +110,7 @@ def main() -> None:
     try:
         options.run(options)
     except (OSError, ValueError) as err:
-        sys.exit(f"vibekey: {err}")
+        sys.exit(f"natterpad: {err}")
 
 
 if __name__ == "__main__":

@@ -5,9 +5,9 @@ import time
 import unittest
 from types import SimpleNamespace
 
-from vibekey.cleanup import append_words, drop_last_word, spell_names
-from vibekey.dictation import Dictation
-from vibekey.transcriber import phrase_from_words, select_new_words
+from natterpad.cleanup import append_words, drop_last_word, spell_names
+from natterpad.dictation import Dictation
+from natterpad.transcriber import phrase_from_words, select_new_words
 
 
 class FakeDesktop:

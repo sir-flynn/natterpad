@@ -9,9 +9,9 @@ MODELS_DIR = DATA_DIR / "models"
 LOCK_FILE = DATA_DIR / "running.lock"
 REPORT_FILE = DATA_DIR / "stats.txt"  # what the menu shows
 SETTINGS_SCRIPT = DATA_DIR / "settings.command"
-LOG_FILE = Path.home() / "Library/Logs/VibeKey/vibekey.log"
+LOG_FILE = Path.home() / "Library/Logs/Natterpad/natterpad.log"
 
 
 def app_bundle() -> Path | None:
-    """VibeKey.app, or None when running from source."""
+    """Natterpad.app, or None when running from source."""
     return Path(sys.executable).parents[2] if getattr(sys, "frozen", False) else None

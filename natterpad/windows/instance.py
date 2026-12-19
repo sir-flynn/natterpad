@@ -1,12 +1,12 @@
-"""Keeps one VibeKey running per login session, and lets the installer stop it."""
+"""Keeps one Natterpad running per login session, and lets the installer stop it."""
 import ctypes
 import threading
 from collections.abc import Callable
 
 from .winapi import ERROR_FILE_NOT_FOUND, EVENT_MODIFY_STATE, INFINITE, WAIT_ABANDONED, WAIT_OBJECT_0, kernel32
 
-_MUTEX = r"Local\VibeKeyRunning"
-_STOP_EVENT = r"Local\VibeKeyStop"
+_MUTEX = r"Local\NatterpadRunning"
+_STOP_EVENT = r"Local\NatterpadStop"
 _WAIT_MS = 15_000
 
 
@@ -16,7 +16,7 @@ class Instance:
         self._stop = _check(kernel32.CreateEventW(None, False, False, _STOP_EVENT))
 
     def claim(self, wait: bool) -> bool:
-        """False if VibeKey is already running. wait allows an old one time to finish."""
+        """False if Natterpad is already running. wait allows an old one time to finish."""
         result = kernel32.WaitForSingleObject(self._mutex, _WAIT_MS if wait else 0)
         return result in (WAIT_OBJECT_0, WAIT_ABANDONED)
 
@@ -29,7 +29,7 @@ class Instance:
 
 
 def stop_running() -> bool:
-    """Ask a running VibeKey to quit and wait for it. True when none is left."""
+    """Ask a running Natterpad to quit and wait for it. True when none is left."""
     event = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, _STOP_EVENT)
     if not event:
         if ctypes.get_last_error() == ERROR_FILE_NOT_FOUND:

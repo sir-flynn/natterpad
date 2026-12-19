@@ -19,8 +19,8 @@ from .self_test import run_self_test
 
 
 def _arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="VibeKey")
-    parser.add_argument("--restarted", action="store_true", help="wait for the previous VibeKey to finish")
+    parser = argparse.ArgumentParser(prog="Natterpad")
+    parser.add_argument("--restarted", action="store_true", help="wait for the previous Natterpad to finish")
     parser.add_argument("--self-test", nargs=2, metavar=("WAV", "WORDS"),
                         help="check that this WAV file (16 kHz mono) is transcribed as these words")
     return parser.parse_args()
@@ -67,10 +67,10 @@ def main() -> None:
     if arguments.self_test:
         sys.exit(run_self_test(*arguments.self_test))
     if _not_installed():
-        _tell("Drag VibeKey to your Applications folder, then open it from there.")
+        _tell("Drag Natterpad to your Applications folder, then open it from there.")
         return
     instance = Instance()
     if not instance.claim(wait=arguments.restarted):
-        _tell("VibeKey is already running. Look for its icon in the menu bar.")
+        _tell("Natterpad is already running. Look for its icon in the menu bar.")
         return
     App().run()

@@ -29,10 +29,10 @@ PARTIAL_INTERVAL = 0.3
 COMMIT_LAG = 0.5
 PARTIAL_CONTEXT = 1.0
 
-# Lifetime counts for `vibekey stats`. Numbers only.
+# Lifetime counts for `natterpad stats`. Numbers only.
 if sys.platform == "win32":
-    STATS_FILE = Path(os.environ["APPDATA"], "VibeKey", "stats.json")
+    STATS_FILE = Path(os.environ["APPDATA"], "Natterpad", "stats.json")
 elif sys.platform == "darwin":
-    STATS_FILE = Path.home() / "Library/Application Support/VibeKey/stats.json"
+    STATS_FILE = Path.home() / "Library/Application Support/Natterpad/stats.json"
 else:
-    STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "vibekey/stats.json"
+    STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "natterpad/stats.json"

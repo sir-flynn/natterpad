@@ -28,7 +28,7 @@ from .popup import HelperPopup
 from .recorder import start_recording
 from .typer import Typer
 
-log = logging.getLogger("vibekey")
+log = logging.getLogger("natterpad")
 
 
 def wait_for_keyboard():
@@ -38,14 +38,14 @@ def wait_for_keyboard():
 
 
 def claim_instance() -> TextIO:
-    """Exit if VibeKey is already running. The lock lasts as long as the returned file is open."""
+    """Exit if Natterpad is already running. The lock lasts as long as the returned file is open."""
     folder = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    lock = Path(folder, "vibekey.lock").open("w")
+    lock = Path(folder, "natterpad.lock").open("w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         lock.close()
-        sys.exit("VibeKey is already running. Stop it first with: systemctl --user stop vibekey")
+        sys.exit("Natterpad is already running. Stop it first with: systemctl --user stop natterpad")
     return lock
 
 
@@ -70,7 +70,7 @@ def main() -> None:
                               args=(jobs, Transcriber(model), session, partial(os._exit, 1), battery.phrase_done))
     worker.start()
     dev = wait_for_keyboard()
-    passthrough = UInput.from_device(dev, name="vibekey-passthrough")
+    passthrough = UInput.from_device(dev, name="natterpad-passthrough")
     log.info("dictation ready")
     while True:
         dev = dev or wait_for_keyboard()

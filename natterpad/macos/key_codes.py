@@ -1,4 +1,4 @@
-"""What Mac key codes mean to VibeKey. Holds no macOS calls, so it can be tested anywhere."""
+"""What Mac key codes mean to Natterpad. Holds no macOS calls, so it can be tested anywhere."""
 from ..settings import NO_KEY
 
 CODES = {"F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60, "F6": 0x61, "F7": 0x62, "F8": 0x64,

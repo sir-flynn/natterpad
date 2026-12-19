@@ -29,7 +29,7 @@ class Tray:
         self._images = {look: draw_icon(*look.value) for look in Look}
         self._shown = (Look.BUSY, "Starting")
         self._battery: Battery | None = None
-        self._icon = pystray.Icon("VibeKey", self._images[Look.BUSY], "VibeKey: Starting", pystray.Menu(
+        self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
                              visible=lambda _item: self._battery is not None),
@@ -56,7 +56,7 @@ class Tray:
 
     def show_progress(self, text: str) -> None:
         """Changes only the tooltip, because refreshing the menu closes it."""
-        title = f"VibeKey: {text}"
+        title = f"Natterpad: {text}"
         if title != self._icon.title:
             self._icon.title = title
 
@@ -70,10 +70,10 @@ class Tray:
             try:
                 if changed:
                     self._icon.icon = self._images[look]
-                self._icon.title = f"VibeKey: {text}"
+                self._icon.title = f"Natterpad: {text}"
                 self._icon.update_menu()
                 if notify:
-                    self._icon.notify(text, "VibeKey")
+                    self._icon.notify(text, "Natterpad")
             except Exception:
                 log.exception("could not update the tray icon")
 
@@ -99,7 +99,7 @@ def _show_stats() -> None:
 
 def _open_settings() -> None:
     """A console showing the settings, ready for the commands that change them."""
-    command = Path(sys.executable).with_name("bin") / "vibekey.cmd"
+    command = Path(sys.executable).with_name("bin") / "natterpad.cmd"
     console = Path(os.environ["SystemRoot"], "System32", "cmd.exe")  # not whichever cmd is found first
     subprocess.Popen(f'"{console}" /k ""{command}" settings"', executable=str(console), cwd=Path.home(),
                      creationflags=subprocess.CREATE_NEW_CONSOLE,

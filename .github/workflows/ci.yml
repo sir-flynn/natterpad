@@ -48,7 +48,7 @@ jobs:
       - run: uv sync
       - run: uv run python -m unittest tests/test_windows_files.py -v
         env:
-          VIBEKEY_TEST_CUDA: "1"
+          NATTERPAD_TEST_CUDA: "1"
 
   microphone:
     runs-on: windows-latest
@@ -68,7 +68,7 @@ jobs:
           }
       - run: uv run python -m unittest tests/test_windows_microphone.py -v
         env:
-          VIBEKEY_TEST_CABLE: "1"
+          NATTERPAD_TEST_CABLE: "1"
 
   installer:
     runs-on: windows-latest
@@ -77,23 +77,23 @@ jobs:
       - *checkout
       - *uv
       - run: uv sync
-      - run: uv run pyinstaller --noconfirm packaging/vibekey.spec
+      - run: uv run pyinstaller --noconfirm packaging/natterpad.spec
       - name: Build the installer
         run: |
           $version = uv version --short
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" packaging\vibekey.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" packaging\natterpad.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem dist\*.exe | ForEach-Object { '{0}: {1:N0} MB' -f $_.Name, ($_.Length / 1MB) }
           Get-FileHash dist\*.exe | Format-List
       - name: Install, test and uninstall
         run: |
-          $installer = (Get-ChildItem dist\VibeKey-Setup-*.exe).FullName
+          $installer = (Get-ChildItem dist\Natterpad-Setup-*.exe).FullName
           .\packaging\check_installer.ps1 -Installer $installer -Words 'The quick brown fox jumps over the lazy dog'
       - if: github.event_name == 'push'  # never offer an installer built from someone's pull request
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: VibeKey-Setup
-          path: dist/VibeKey-Setup-*.exe
+          name: Natterpad-Setup
+          path: dist/Natterpad-Setup-*.exe
           if-no-files-found: error
 
   mac-microphone:
@@ -114,7 +114,7 @@ jobs:
           sleep 5
       - run: uv run python -m unittest tests/test_mac_microphone.py -v
         env:
-          VIBEKEY_TEST_CABLE: "1"
+          NATTERPAD_TEST_CABLE: "1"
 
   mac-app:
     strategy:
@@ -127,19 +127,19 @@ jobs:
       - *checkout
       - *uv
       - run: uv sync
-      - run: uv run pyinstaller --noconfirm packaging/vibekey-mac.spec
+      - run: uv run pyinstaller --noconfirm packaging/natterpad-mac.spec
       - run: ./packaging/build_dmg.sh
       # Uploaded before anything else is installed, and only if it was not built from someone's pull request.
       - if: github.event_name == 'push' && matrix.os == 'macos-latest'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: VibeKey-Mac
-          path: dist/VibeKey-*.dmg
+          name: Natterpad-Mac
+          path: dist/Natterpad-*.dmg
           if-no-files-found: error
       - *cable
       - name: Install and use the app
         shell: bash
-        run: uv run python packaging/check_mac_app.py dist/VibeKey-*.dmg screenshots
+        run: uv run python packaging/check_mac_app.py dist/Natterpad-*.dmg screenshots
         env:
           PYTHONPATH: .  # for the test helpers
       - if: always() && github.event_name == 'push'

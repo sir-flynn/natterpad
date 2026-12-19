@@ -138,7 +138,7 @@ class Requests:
             return GLib.SOURCE_REMOVE
 
     def _obey(self, data: bytes) -> bool:
-        if not data:  # VibeKey has ended
+        if not data:  # Natterpad has ended
             Gtk.main_quit()
             return GLib.SOURCE_REMOVE
         *lines, self._partial = (self._partial + data).split(b"\n")

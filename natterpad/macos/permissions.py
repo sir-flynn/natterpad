@@ -1,4 +1,4 @@
-"""The macOS permissions VibeKey needs: what is missing, and how to ask for it."""
+"""The macOS permissions Natterpad needs: what is missing, and how to ask for it."""
 import platform
 import subprocess
 from collections.abc import Callable
@@ -29,7 +29,7 @@ class Permission:
     def request(self) -> None:
         """Ask again from scratch.
 
-        After an update, macOS still lists the old VibeKey as allowed but refuses the new one,
+        After an update, macOS still lists the old Natterpad as allowed but refuses the new one,
         and it does not ask again until that entry is gone.
         """
         if self.granted():

@@ -1,13 +1,15 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
 </picture>
 </p>
 
-# VibeKey Dictation
+# Natterpad
 
-**Offline push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
+**Offline dictation for the Ulanzi Vibe Key (AU05): push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac), with Whisper speech-to-text.**
+
+Natterpad is an independent project, not affiliated with or endorsed by Ulanzi, who make the [keypad](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018).
 
 [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
@@ -70,8 +72,8 @@ Only F13 and F14 are special, and you can [choose other keys](#settings). Any ot
 ## Install on Linux
 
 ```bash
-git clone https://github.com/sir-flynn/vibekey-linux-dictation.git
-cd vibekey-linux-dictation
+git clone https://github.com/sir-flynn/natterpad.git
+cd natterpad
 uv sync --locked
 ./install.sh
 ```
@@ -81,7 +83,7 @@ uv sync --locked
 The first start downloads the speech model (about 1.6 GB) from Hugging Face. Watch the log until it says `dictation ready`:
 
 ```bash
-journalctl --user -u vibekey -f
+journalctl --user -u natterpad -f
 ```
 
 ## Install on Windows
@@ -89,8 +91,8 @@ journalctl --user -u vibekey -f
 For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
-2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Setup`.
-3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Setup`.
+3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
 4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
@@ -98,11 +100,11 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 | Speech model | `large-v3-turbo`, 1.6 GB | `small.en`, 0.5 GB, less accurate but faster |
 | NVIDIA libraries | 1.2 GB, or 1.8 GB on disk | none |
 
-If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
+If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
 **Tray icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
-**Settings:** choose **Settings** from the tray icon, or use the [`vibekey` command](#settings) in a new terminal. VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `vibekey settings set model base.en`.
+**Settings:** choose **Settings** from the tray icon, or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
 **Limits:**
 
@@ -113,17 +115,17 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
 
-**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your settings, names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
+**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your settings, names and stats. To remove those too, delete `%APPDATA%\Natterpad`.
 
 ## Install on a Mac
 
 For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26, not 14, with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
-2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Mac`.
-3. Open the `.dmg` file and drag VibeKey to **Applications**.
-4. Open VibeKey from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
-5. Allow the two permissions below when asked. VibeKey restarts itself after the second one.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Mac`.
+3. Open the `.dmg` file and drag Natterpad to **Applications**.
+4. Open Natterpad from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
+5. Allow the two permissions below when asked. Natterpad restarts itself after the second one.
 6. Wait for the menu bar icon to turn amber. The first start downloads the speech model (about 150 MB).
 
 | Permission | Why |
@@ -137,38 +139,38 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
-**Settings:** choose **Settings** from the menu for a Terminal window where the [`vibekey` command](#settings) works. To use it in every terminal, choose **Add the vibekey Command to Terminal**, which asks for an administrator's password.
+**Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password.
 
-**Updating:** quit VibeKey and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but VibeKey still asks for it, remove VibeKey from that list, then choose **Allow Accessibility** in its menu.
+**Updating:** quit Natterpad and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu.
 
 **Limits:**
 
 - The talk and cancel keys are captured from every keyboard, because macOS doesn't say which one sent them. Print Screen, Scroll Lock and Pause on a PC keyboard count as F13, F14 and F15.
-- macOS can use F14 and F15 for screen brightness. VibeKey's keys come first while it runs, but Cancel may dim the screen when it doesn't.
-- It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `vibekey settings set model small.en`.
+- macOS can use F14 and F15 for screen brightness. Natterpad's keys come first while it runs, but Cancel may dim the screen when it doesn't.
+- It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `natterpad settings set model small.en`.
 - It doesn't type your words into password fields, and stops listening if you move to one. If it says the keyboard is protected when you are not in one, another app has left that protection on. Terminals are the exception: a password prompt there, such as `sudo`, looks like any other line, so don't dictate into it.
 - With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end.
 - In Apple's Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it deletes one character.
 
-**Uninstall:** turn off **Start at Login**, quit VibeKey and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:
+**Uninstall:** turn off **Start at Login**, quit Natterpad and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:
 
 ```bash
-tccutil reset All io.github.sir-flynn.vibekey
-rm -r ~/Library/Application\ Support/VibeKey ~/Library/Logs/VibeKey
-sudo rm -f /usr/local/bin/vibekey
+tccutil reset All io.github.sir-flynn.natterpad
+rm -r ~/Library/Application\ Support/Natterpad ~/Library/Logs/Natterpad
+sudo rm -f /usr/local/bin/natterpad
 ```
 
 ## Settings
 
-The `vibekey` command works the same on Linux, Windows and Mac:
+The `natterpad` command works the same on Linux, Windows and Mac:
 
 ```bash
-vibekey settings                        # show every setting
-vibekey settings set talk-key F15       # change one
-vibekey settings reset talk-key         # back to the default
-vibekey names add "WhatsApp"            # always spell a name this way
-vibekey names remove "WhatsApp"
-vibekey restart                         # use the changes
+natterpad settings                        # show every setting
+natterpad settings set talk-key F15       # change one
+natterpad settings reset talk-key         # back to the default
+natterpad names add "WhatsApp"            # always spell a name this way
+natterpad names remove "WhatsApp"
+natterpad restart                         # use the changes
 ```
 
 | Setting | Default | Meaning |
@@ -187,9 +189,9 @@ vibekey restart                         # use the changes
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 
-On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
+On Linux, `automatic` means an NVIDIA GPU, so run `natterpad settings set device cpu` if you don't have one.
 
-Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
+Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad`; `natterpad settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -197,7 +199,7 @@ If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
 Linux and Windows only. It is not on the Mac yet.
 
-After `vibekey settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
+After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. It never takes the focus, and the clipboard is not used.
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
 - If you press Enter early, the phrase is typed after it. Nothing is lost.
@@ -212,26 +214,26 @@ This is new, and has not been tried with a real keypad yet.
 
 Linux and Windows only. It is not on the Mac yet.
 
-A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `vibekey battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes. If the keypad doesn't answer, it is asked again after the next phrase.
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. The level is read after a phrase, at most every ten minutes. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. This has not been tried with a real keypad yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Your stats
 
 ```bash
-vibekey stats           # time saved, charts, streaks and more
-vibekey stats --wpm 60  # set your typing speed, remembered from then on
-vibekey stats --json    # the saved counts, for scripts
-vibekey stats --reset   # delete them
+natterpad stats           # time saved, charts, streaks and more
+natterpad stats --wpm 60  # set your typing speed, remembered from then on
+natterpad stats --json    # the saved counts, for scripts
+natterpad stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`, `%APPDATA%\VibeKey\stats.json` or `~/Library/Application Support/VibeKey/stats.json`. To stop counting, run `vibekey settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. To stop counting, run `natterpad settings set stats off`.
 
 ## Troubleshooting
 
 - **Keys do nothing:** replug the dongle, or log out and back in, so the new permissions apply.
 - **`AU05 microphone not present` in the log:** check that the dongle's microphone appears in your sound settings.
-- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/linux/focus.py`.
+- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `natterpad/linux/focus.py`.
 
 ## FAQ
 
@@ -273,26 +275,26 @@ Not at the moment. It looks for the AU05 specifically.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
-- On a Mac, VibeKey takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
-- On a Mac, the Accessibility permission would also let VibeKey control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
-- On a Mac, if an app doesn't report its windows, VibeKey can't tell them apart, so typing doesn't pause when you switch between them.
+- On Windows, every key press passes through Natterpad so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
+- On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
+- On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
-- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after VibeKey is removed. VibeKey only ever asks it for the battery level.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only ever asks it for the battery level.
 
 Please report security problems [privately](SECURITY.md).
 
 ## Uninstall on Linux
 
 ```bash
-systemctl --user disable --now vibekey
-rm -r ~/.config/systemd/user/vibekey.service*
-rm ~/.local/bin/vibekey
-rm -r ~/.local/state/vibekey ~/.config/vibekey  # your stats, names and settings
-sudo rm /etc/udev/rules.d/70-vibekey.rules
+systemctl --user disable --now natterpad
+rm -r ~/.config/systemd/user/natterpad.service*
+rm ~/.local/bin/natterpad
+rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names and settings
+sudo rm /etc/udev/rules.d/70-natterpad.rules
 ```
 
 Then delete this folder and restart the computer, which removes the remaining keypad permission. The speech model is in `~/.cache/huggingface/hub`.
@@ -304,10 +306,10 @@ Then delete this folder and restart the computer, which removes the remaining ke
 uv run python -m unittest discover tests  # run the tests
 ```
 
-On Windows and Mac, `uv run python -m vibekey` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller.
+On Windows and Mac, `uv run python -m natterpad` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller.
 
 Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 
 ## License
 
-[MIT](LICENSE). This is an independent project, not affiliated with Ulanzi.
+[MIT](LICENSE).

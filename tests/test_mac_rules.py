@@ -11,13 +11,13 @@ from unittest import mock
 if sys.platform == "win32":
     raise unittest.SkipTest("needs file locks")
 
-from vibekey import settings
-from vibekey.macos import instance
-from vibekey.macos.battery import ask
-from vibekey.macos.key_codes import CODES, TAB, leaves_text_alone
-from vibekey.macos.privacy_pages import control_page
+from natterpad import settings
+from natterpad.macos import instance
+from natterpad.macos.battery import ask
+from natterpad.macos.key_codes import CODES, TAB, leaves_text_alone
+from natterpad.macos.privacy_pages import control_page
 
-_HOLD_LOCK = "import sys, time; from pathlib import Path; from vibekey.macos import instance; " \
+_HOLD_LOCK = "import sys, time; from pathlib import Path; from natterpad.macos import instance; " \
     "instance.LOCK_FILE = Path(sys.argv[1]); held = instance.Instance(); print(held.claim(False), flush=True); time.sleep(60)"
 
 

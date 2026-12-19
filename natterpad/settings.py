@@ -1,4 +1,4 @@
-"""The user's settings, saved as JSON next to their names. VIBEKEY_ environment variables win."""
+"""The user's settings, saved as JSON next to their names. NATTERPAD_ environment variables win."""
 import json
 import logging
 import os
@@ -23,10 +23,10 @@ NO_KEY = "none"
 
 def config_dir() -> Path:
     if WINDOWS:
-        return Path(os.environ["APPDATA"], "VibeKey")
+        return Path(os.environ["APPDATA"], "Natterpad")
     if MACOS:
-        return Path.home() / "Library/Application Support/VibeKey"
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "vibekey")
+        return Path.home() / "Library/Application Support/Natterpad"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "natterpad")
 
 
 def settings_file() -> Path:
@@ -80,7 +80,7 @@ class Setting:
 
     @staticmethod
     def variable(name: str) -> str:
-        return "VIBEKEY_" + name.upper().replace("-", "_")
+        return "NATTERPAD_" + name.upper().replace("-", "_")
 
 
 AUTOMATIC = "automatic"
@@ -107,7 +107,7 @@ def get(name: str) -> str:
 
 
 def chosen(name: str) -> str | None:
-    """The value in force, or None when it is left to VibeKey."""
+    """The value in force, or None when it is left to Natterpad."""
     value = get(name)
     return None if value == AUTOMATIC else value
 
@@ -168,7 +168,7 @@ def _read() -> dict:
     except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
-        raise ValueError(f"{path} is damaged. Correct it, or run `vibekey settings reset` to start again")
+        raise ValueError(f"{path} is damaged. Correct it, or run `natterpad settings reset` to start again")
     return data
 
 

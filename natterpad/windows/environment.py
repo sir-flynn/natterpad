@@ -1,4 +1,4 @@
-"""The user's current VIBEKEY_ settings, which a running process does not see change."""
+"""The user's current NATTERPAD_ settings, which a running process does not see change."""
 import os
 import winreg
 
@@ -9,7 +9,7 @@ _SOURCES = (  # later ones win, as in Windows itself
 
 
 def _is_setting(name: str) -> bool:
-    return name.upper().startswith("VIBEKEY_") or name.upper() == "CUDA_VISIBLE_DEVICES"
+    return name.upper().startswith("NATTERPAD_") or name.upper() == "CUDA_VISIBLE_DEVICES"
 
 
 def fresh_environment() -> dict[str, str]:

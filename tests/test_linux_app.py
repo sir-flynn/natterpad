@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 if sys.platform == "linux":
-    from vibekey.linux.app import claim_instance
+    from natterpad.linux.app import claim_instance
 
 
 @unittest.skipUnless(sys.platform == "linux", "Linux only")

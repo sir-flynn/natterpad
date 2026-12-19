@@ -1,8 +1,8 @@
 """Windows decisions that need no Windows, so they are tested on every platform."""
 import unittest
 
-from vibekey.desktop.actions import Action
-from vibekey.windows.key_filter import VK_ESCAPE, VK_TAB, KeyFilter
+from natterpad.desktop.actions import Action
+from natterpad.windows.key_filter import VK_ESCAPE, VK_TAB, KeyFilter
 
 VK_F13, VK_F14, VK_F15 = 0x7C, 0x7D, 0x7E
 

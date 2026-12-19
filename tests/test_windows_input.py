@@ -11,15 +11,15 @@ if sys.platform != "win32":
 import tkinter
 from types import SimpleNamespace
 
-from vibekey.desktop.actions import Action
-from vibekey.desktop.model import MODEL_REPOS
-from vibekey.dictation import Dictation
-from vibekey.recording import Recording
-from vibekey.windows.focus import MousePointer, WindowsFocus
-from vibekey.windows.key_filter import KeyFilter
-from vibekey.windows.keyboard_hook import KeyboardHook
-from vibekey.windows.typer import Typer, _key, _send, _tap
-from vibekey.windows.winapi import KEYEVENTF_KEYUP
+from natterpad.desktop.actions import Action
+from natterpad.desktop.model import MODEL_REPOS
+from natterpad.dictation import Dictation
+from natterpad.recording import Recording
+from natterpad.windows.focus import MousePointer, WindowsFocus
+from natterpad.windows.key_filter import KeyFilter
+from natterpad.windows.keyboard_hook import KeyboardHook
+from natterpad.windows.typer import Typer, _key, _send, _tap
+from natterpad.windows.winapi import KEYEVENTF_KEYUP
 
 
 class TerminalFocus(WindowsFocus):

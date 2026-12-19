@@ -1,4 +1,4 @@
-"""The few Win32 calls VibeKey needs, with their types."""
+"""The few Win32 calls Natterpad needs, with their types."""
 import ctypes
 from ctypes import wintypes
 

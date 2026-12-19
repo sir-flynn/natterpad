@@ -4,10 +4,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from vibekey.desktop import model
-from vibekey.desktop.devices import MICROPHONE, find_input
-from vibekey.desktop.phrase_watch import ClickFilter
-from vibekey.desktop.text import typeable
+from natterpad.desktop import model
+from natterpad.desktop.devices import MICROPHONE, find_input
+from natterpad.desktop.phrase_watch import ClickFilter
+from natterpad.desktop.text import typeable
 
 
 class TypeableTest(unittest.TestCase):

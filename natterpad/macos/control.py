@@ -14,12 +14,12 @@ def start(*arguments: str) -> None:
         if subprocess.run(["/usr/bin/open", "-n", str(bundle), "--args", *arguments]).returncode:
             raise OSError(f"macOS could not open {bundle}")
     else:
-        subprocess.Popen([sys.executable, "-m", "vibekey", *arguments], cwd=Path(__file__).parents[2],
+        subprocess.Popen([sys.executable, "-m", "natterpad", *arguments], cwd=Path(__file__).parents[2],
                          start_new_session=True)
 
 
 def restart() -> None:
     if not stop_running():
-        raise OSError("VibeKey did not stop. Quit it from its menu bar icon, then start it again.")
+        raise OSError("Natterpad did not stop. Quit it from its menu bar icon, then start it again.")
     start("--restarted")
-    print("VibeKey is restarting. Its menu bar icon shows when it is ready.")
+    print("Natterpad is restarting. Its menu bar icon shows when it is ready.")

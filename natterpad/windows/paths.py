@@ -2,8 +2,8 @@
 import os
 from pathlib import Path
 
-DATA_DIR = Path(os.environ["LOCALAPPDATA"], "VibeKey")
+DATA_DIR = Path(os.environ["LOCALAPPDATA"], "Natterpad")
 MODELS_DIR = DATA_DIR / "models"
 CUDA_DIR = DATA_DIR / "cuda"
 REPORT_FILE = DATA_DIR / "stats.txt"  # what the tray menu shows
-LOG_FILE = DATA_DIR / "logs" / "vibekey.log"
+LOG_FILE = DATA_DIR / "logs" / "natterpad.log"

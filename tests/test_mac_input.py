@@ -25,17 +25,17 @@ from ApplicationServices import kAXErrorCannotComplete
 from PyObjCTools import AppHelper
 
 from tests.mac_desktop import TextBoxes, click, press, pump
-from vibekey.desktop.actions import Action
-from vibekey.desktop.engine import StartError
-from vibekey.dictation import Dictation
-from vibekey.macos import focus
-from vibekey.macos.carbon import is_secure_event_input_enabled
-from vibekey.macos.focus import MacFocus, MousePointer
-from vibekey.macos.hotkeys import HotKeys
-from vibekey.macos.key_codes import CODES, TAB
-from vibekey.macos.other_keys import OtherKeys
-from vibekey.macos.typer import Typer
-from vibekey.recording import Recording
+from natterpad.desktop.actions import Action
+from natterpad.desktop.engine import StartError
+from natterpad.dictation import Dictation
+from natterpad.macos import focus
+from natterpad.macos.carbon import is_secure_event_input_enabled
+from natterpad.macos.focus import MacFocus, MousePointer
+from natterpad.macos.hotkeys import HotKeys
+from natterpad.macos.key_codes import CODES, TAB
+from natterpad.macos.other_keys import OtherKeys
+from natterpad.macos.typer import Typer
+from natterpad.recording import Recording
 
 _KEY_A = 0
 

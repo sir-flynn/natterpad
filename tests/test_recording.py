@@ -3,8 +3,8 @@ import unittest
 
 import numpy as np
 
-from vibekey.config import TAIL_SECONDS
-from vibekey.recording import Recording
+from natterpad.config import TAIL_SECONDS
+from natterpad.recording import Recording
 
 
 class FakeSource:
