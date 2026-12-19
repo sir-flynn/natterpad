@@ -71,6 +71,19 @@ class LayeredPopupTest(unittest.TestCase):
         self.assertNotIn(ImageColor.getrgb(THROAT), {colour[:3] for _, colour in
                                                      gone.crop((90, 0, *gone.size)).getcolors(1 << 20)})
 
+    def test_rises_into_place_and_moves_with_the_voice(self):
+        view = View((plain("Hello"),), listening=True)
+        self.popup.show(view)
+        self.pump(0.6)
+        settled = self.area()
+        self.assertEqual(self.popup._arriving.progress, 1)
+        for level in (3, 5, 0):
+            self.popup.hear(level)
+            self.pump(0.1)
+        self.assertTrue(self.visible())
+        now = self.area()
+        self.assertEqual((now.left, now.top, now.bottom), (settled.left, settled.top, settled.bottom))
+
     def test_hides_by_itself_or_when_told(self):
         self.popup.show(View((plain("Hello"),), seconds=0.3))
         self.pump(0.2)

@@ -6,10 +6,12 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import numpy as np
+
 from natterpad import dictation, popup_session, worker
 from natterpad.changes import count_changed, mark_changes
 from natterpad.cleanup import drop_last_word
-from natterpad.popup import card, fade, plain, stack
+from natterpad.popup import LOUDEST, card, fade, loudness, plain, stack
 from natterpad.popup_session import PopupDictation
 
 
@@ -23,6 +25,7 @@ class FakeScreen:
         self.words = None  # what the pop-up shows
         self.queue = []
         self.marked = []
+        self.levels = []
         self.switch_after = None  # letters typed before the user changes window
         self.away_for = 0.005
 
@@ -63,6 +66,9 @@ class FakeScreen:
         self.listening = shown.listening
         self.marked = [piece.text for phrase in shown.cards for piece in phrase if piece.corrected]
 
+    def hear(self, level):
+        self.levels.append(level)
+
     def hide(self):
         self.words = None
         self.queue = []
@@ -78,6 +84,7 @@ class PopupSessionTest(unittest.TestCase):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
                                disturbed=False, add_space=False, confirm=False, complete=False,
                                away_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0, expires_at=0.0, card=(),
+                               newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
 
     def start(self):
@@ -94,6 +101,18 @@ class PopupSessionTest(unittest.TestCase):
         self.session.finish_job(rec)
         typed.wait(8 if rec.text else 0)
         return rec.screen == rec.text
+
+    def test_the_popup_follows_the_voice_until_the_key_is_released(self):
+        rec = self.utterance()
+        rec.released = False
+        self.screen.levels.clear()
+        following = threading.Thread(target=self.session._follow_voice, args=(rec,))
+        following.start()
+        time.sleep(0.15)
+        rec.released = True
+        following.join(1)
+        self.assertEqual(self.screen.levels[-1], 0)
+        self.assertEqual(set(self.screen.levels[:-1]), {LOUDEST})
 
     def test_words_reach_the_window_once_and_corrected(self):
         self.assertEqual(self.screen.words, "")
@@ -498,6 +517,11 @@ class ViewTest(unittest.TestCase):
         self.assertEqual([piece.shown for piece in faded if piece.text.strip()][-5:], [0, 0.3, 0.6, 1, 1])
         self.assertEqual("".join(piece.text for piece in faded),
                          "".join(piece.text for piece in plain("word " * 200 + "end")))
+
+    def test_loudness(self):
+        levels = [loudness(np.full(1600, volume, dtype=np.float32)) for volume in (0, 0.0005, 0.005, 0.03, 0.5)]
+        self.assertEqual(levels, [0, 0, 1, 4, LOUDEST])
+        self.assertEqual(loudness(np.zeros(0)), 0)
 
     def test_a_long_queue_keeps_the_oldest_and_the_newest(self):
         cards = [plain(str(number)) for number in range(6)]

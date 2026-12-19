@@ -75,6 +75,8 @@ class PopupWindowTest(unittest.TestCase):
 
     def test_it_grows_upwards_while_a_phrase_is_spoken(self):
         places = []
+        self.show()
+        time.sleep(0.3)  # until it has risen
         for count in range(len(_WORDS) + 1):
             self.show(" ".join(_WORDS[:count]))
             places.append(self.screen.popup())
@@ -84,6 +86,18 @@ class PopupWindowTest(unittest.TestCase):
         self.assertEqual(len({y + height for _, y, _, height in places[1:]}), 1, "its lower edge never moves")
         self.assertGreater(places[-1][3], places[1][3], "several lines need more room")
         self.assertLess(places[-1][3], 200)
+
+    def test_it_rises_into_place_and_hears_the_voice(self):
+        self.show("one")
+        time.sleep(0.4)
+        settled = self.screen.popup()
+        self.window.stdin.write("{}\n")
+        time.sleep(0.2)
+        self.show("one")
+        self.window.stdin.write('{"level": 5}\n{"level": 2}\n')  # must not stand in for the words
+        time.sleep(0.4)
+        self.assertEqual(self.screen.popup(), settled)
+        self.assertIsNone(self.window.poll())
 
     def test_it_shrinks_again(self):
         self.show("one")

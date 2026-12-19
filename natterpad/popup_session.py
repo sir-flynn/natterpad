@@ -10,12 +10,13 @@ from .cleanup import append_words, drop_last_word
 from .config import RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
-from .popup import Card, Piece, Popup, card, fade, plain, stack
+from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
 from .recording import Recording
 
 log = logging.getLogger(__name__)
 
 _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
+_LEVEL_SECONDS = 0.1  # between looks at how loud the voice is
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
@@ -54,6 +55,14 @@ class PopupDictation(Dictation):
         super().press()
         if self.busy:
             self._show()
+        if rec := self._rec:
+            threading.Thread(target=self._follow_voice, args=(rec,), daemon=True).start()
+
+    def _follow_voice(self, rec: Recording) -> None:
+        while not rec.released:
+            self._popup.hear(loudness(rec.newest(_LEVEL_SECONDS)))
+            rec.wait(_LEVEL_SECONDS)
+        self._popup.hear(0)
 
     def release(self) -> None:
         super().release()

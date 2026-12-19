@@ -10,6 +10,7 @@ from PIL import Image, ImageChops
 
 from ..battery import Battery
 from ..popup import View
+from .motion import Motion
 from .popup_image import draw_popup
 from .winapi import (
     BITMAPINFOHEADER, BLENDFUNCTION, DPI_PER_MONITOR_AWARE_V2, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, SW_HIDE,
@@ -18,8 +19,10 @@ from .winapi import (
 
 log = logging.getLogger(__name__)
 
-_MARGIN = 56
-_TIMER = 1
+_MARGIN, _RISE = 56, 14
+_EXPIRE, _FRAME = 1, 2  # timers
+_FRAME_MS = 16
+_ARRIVE_SECONDS, _GLOW_SECONDS = 0.16, 0.25
 
 
 class LayeredPopup:
@@ -29,6 +32,8 @@ class LayeredPopup:
         self.battery: Battery | None = None
         self._view: View | None = None
         self._drawn: View | None = None
+        self._level = 0
+        self._arriving, self._glowing = Motion(_ARRIVE_SECONDS), Motion(_GLOW_SECONDS)
         self._handle: int | None = None
         self._ready = threading.Event()
         threading.Thread(target=self._run, name="popup", daemon=True).start()
@@ -44,8 +49,16 @@ class LayeredPopup:
         self._ready.wait()
         return self._handle
 
+    def hear(self, level: int) -> None:
+        if level != self._level:
+            self._level = level
+            self._wake()
+
     def _change(self, view: View | None) -> None:
         self._view = view
+        self._wake()
+
+    def _wake(self) -> None:
         if self.handle:
             user32.PostMessageW(self._handle, WM_APP, 0, 0)
 
@@ -65,30 +78,49 @@ class LayeredPopup:
                 log.error("the pop-up could not be drawn: %s", type(err).__name__)
 
     def _act(self, message: wintypes.MSG) -> None:
-        if message.message == WM_TIMER:
+        if message.message == WM_TIMER and message.wParam == _EXPIRE:
             if self._view is self._drawn:  # otherwise a newer one is on its way
                 self._view = None
-        elif message.message != WM_APP:
+        elif message.message not in (WM_APP, WM_TIMER):
             user32.DispatchMessageW(ctypes.byref(message))
             return
-        user32.KillTimer(self._handle, _TIMER)
+        user32.KillTimer(self._handle, _FRAME)
         view = self._view
         if view is None:
+            user32.KillTimer(self._handle, _EXPIRE)
             user32.ShowWindow(self._handle, SW_HIDE)
+            self._drawn = None
             return
+        if view is not self._drawn:
+            self._begin(view)
         self._draw(view)
-        self._drawn = view
         user32.ShowWindow(self._handle, SW_SHOWNOACTIVATE)
+        if min(self._arriving.progress, self._glowing.progress) < 1:
+            user32.SetTimer(self._handle, _FRAME, _FRAME_MS, None)
+
+    def _begin(self, view: View) -> None:
+        """A view that has not been drawn before."""
+        if self._drawn is None:
+            self._arriving.start()
+        if _corrected(view) and not (self._drawn and _corrected(self._drawn)):
+            self._glowing.start()
+        user32.KillTimer(self._handle, _EXPIRE)
         if view.seconds:
-            user32.SetTimer(self._handle, _TIMER, int(view.seconds * 1000), None)
+            user32.SetTimer(self._handle, _EXPIRE, int(view.seconds * 1000), None)
+        self._drawn = view
 
     def _draw(self, view: View) -> None:
         area, scale = _screen_in_use()
         font = Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf")
-        image = draw_popup(view, self.battery, str(font), scale)
+        image = draw_popup(view, self.battery, str(font), scale, self._level, self._glowing.progress)
+        arrived = self._arriving.progress
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
-                                area.bottom - image.height - round(_MARGIN * scale))
-        _paint(self._handle, image, corner)
+                                area.bottom - image.height - round((_MARGIN - _RISE * (1 - arrived)) * scale))
+        _paint(self._handle, image, corner, arrived)
+
+
+def _corrected(view: View) -> bool:
+    return any(piece.corrected for card in view.cards for piece in card)
 
 
 def _screen_in_use() -> tuple[wintypes.RECT, float]:
@@ -102,7 +134,7 @@ def _screen_in_use() -> tuple[wintypes.RECT, float]:
     return info.rcWork, dpi.value / 96
 
 
-def _paint(window: int, image: Image.Image, corner: wintypes.POINT) -> None:
+def _paint(window: int, image: Image.Image, corner: wintypes.POINT, opacity: float) -> None:
     header = BITMAPINFOHEADER(biSize=ctypes.sizeof(BITMAPINFOHEADER), biWidth=image.width,
                               biHeight=-image.height, biPlanes=1, biBitCount=32)  # negative: top row first
     pixels = ctypes.c_void_p()
@@ -114,7 +146,7 @@ def _paint(window: int, image: Image.Image, corner: wintypes.POINT) -> None:
     data = _premultiplied(image)
     ctypes.memmove(pixels, data, len(data))
     old = gdi32.SelectObject(context, bitmap)
-    blend = BLENDFUNCTION(SourceConstantAlpha=255, AlphaFormat=1)
+    blend = BLENDFUNCTION(SourceConstantAlpha=round(255 * opacity), AlphaFormat=1)
     done = user32.UpdateLayeredWindow(window, None, ctypes.byref(corner),
                                       ctypes.byref(wintypes.SIZE(image.width, image.height)), context,
                                       ctypes.byref(wintypes.POINT()), 0, ctypes.byref(blend), ULW_ALPHA)

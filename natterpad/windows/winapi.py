@@ -15,6 +15,7 @@ WH_KEYBOARD_LL = 13
 WM_KEYUP = 0x0101
 WM_SYSKEYUP = 0x0105
 WM_TIMER = 0x0113
+SPI_GETCLIENTAREAANIMATION = 0x1042
 LLKHF_INJECTED = 0x10
 LLKHF_ALTDOWN = 0x20
 GA_ROOT = 2
@@ -123,6 +124,7 @@ _declare(user32.CreateWindowExW, wintypes.HWND, wintypes.DWORD, wintypes.LPCWSTR
 _declare(user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
 _declare(user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 _declare(user32.DispatchMessageW, LRESULT, ctypes.POINTER(wintypes.MSG))
+_declare(user32.SystemParametersInfoW, wintypes.BOOL, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT)
 _declare(user32.KillTimer, wintypes.BOOL, wintypes.HWND, ULONG_PTR)
 _declare(user32.MonitorFromWindow, wintypes.HMONITOR, wintypes.HWND, wintypes.DWORD)
 _declare(user32.GetMonitorInfoW, wintypes.BOOL, wintypes.HMONITOR, ctypes.POINTER(MONITORINFO))

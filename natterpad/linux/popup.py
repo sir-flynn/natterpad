@@ -39,6 +39,7 @@ class HelperPopup:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
         self._failed_at: float | None = None
+        self._level = 0
         self._messages: queue.Queue[dict] = queue.Queue()
         threading.Thread(target=self._send, name="popup", daemon=True).start()
 
@@ -65,6 +66,11 @@ class HelperPopup:
 
     def hide(self) -> None:
         self._messages.put({})
+
+    def hear(self, level: int) -> None:
+        if level != self._level:
+            self._level = level
+            self._messages.put({"level": level})
 
     def _clear_up(self) -> None:
         """Let go of a helper that has ended."""
