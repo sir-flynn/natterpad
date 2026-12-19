@@ -1,0 +1,69 @@
+"""Decides what each physical key event means. Holds no Win32 calls, so it can be tested anywhere."""
+from collections.abc import Callable
+from enum import Enum, auto
+
+VK_F13 = 0x7C
+VK_F14 = 0x7D
+VK_TAB = 0x09
+VK_ESCAPE = 0x1B
+# Shift, Ctrl, Alt and the Windows keys, also as their left and right versions.
+_MODIFIERS = frozenset({0x10, 0x11, 0x12, 0x5B, 0x5C, *range(0xA0, 0xA6)})
+# Windows repeats a held key within a second. A later key-down is a new press whose
+# release was missed, for example while an administrator's window had the focus.
+_REPEAT_MS = 1500
+
+
+class Action(Enum):
+    PRESS = auto()
+    RELEASE = auto()
+    CANCEL = auto()
+    OTHER = auto()
+
+
+class _HeldKey:
+    def __init__(self) -> None:
+        self.held = False
+        self._last_down = 0
+
+    def down(self, time_ms: int) -> bool:
+        """True for a new press, False for an auto-repeat."""
+        repeat = self.held and (time_ms - self._last_down) % 2**32 < _REPEAT_MS
+        self.held = True
+        self._last_down = time_ms
+        return not repeat
+
+
+class KeyFilter:
+    """F13 is push-to-talk and F14 deletes one word. Other keys are only noted, never kept."""
+
+    def __init__(self, emit: Callable[[Action], None]) -> None:
+        self._emit = emit
+        self._talk = _HeldKey()
+        self._cancel = _HeldKey()
+
+    def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False) -> bool:
+        """Returns True when the event must not reach the focused window."""
+        if vk == VK_F13:
+            self._handle_talk(down, time_ms)
+            return True
+        if vk == VK_F14:
+            if not down:
+                self._cancel.held = False
+            elif self._cancel.down(time_ms):
+                self._emit(Action.CANCEL)
+            return True
+        switches_window = win or (alt and vk in (VK_TAB, VK_ESCAPE))
+        if down and not switches_window and vk not in _MODIFIERS:
+            self._emit(Action.OTHER)
+        return False
+
+    def _handle_talk(self, down: bool, time_ms: int) -> None:
+        was_held = self._talk.held
+        if down:
+            if self._talk.down(time_ms):
+                if was_held:
+                    self._emit(Action.RELEASE)
+                self._emit(Action.PRESS)
+        elif was_held:
+            self._talk.held = False
+            self._emit(Action.RELEASE)

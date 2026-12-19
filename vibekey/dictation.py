@@ -83,11 +83,12 @@ class Dictation:
                         rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
                         break
 
-    def disturb(self) -> None:
-        """Another key is about to reach the window, so typed text can no longer be edited safely."""
+    def disturb(self, window: str | None = None) -> None:
+        """A key or click reached the window, so typed text can no longer be edited safely."""
         with self._lock:
             for rec in self._live:
-                rec.disturbed = True
+                if window is None or not rec.window or window == rec.window:
+                    rec.disturbed = True
 
     @property
     def busy(self) -> bool:
