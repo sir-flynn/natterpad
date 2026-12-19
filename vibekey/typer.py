@@ -6,7 +6,7 @@ import time
 from evdev import UInput
 from evdev import ecodes as e
 
-from .focus import focused_app_name, modifier_for_app
+from .focus import DesktopFocus, modifier_for_app
 
 log = logging.getLogger(__name__)
 
@@ -30,11 +30,6 @@ _SHIFTED = {
 _KEY_DELAY = 0.008
 
 
-def typeable(text: str) -> str:
-    """The characters that will actually be sent, in order."""
-    return "".join(char for char in text.translate(_NORMALISE) if _keystroke(char))
-
-
 def _keystroke(char: str) -> tuple[int, bool] | None:
     if char.isascii() and char.isalpha():
         return getattr(e, f"KEY_{char.upper()}"), char.isupper()
@@ -56,18 +51,18 @@ class Typer:
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
         self._lock = threading.Lock()
 
-    def type(self, text: str) -> int:
-        """Type text. Returns how many keystrokes were actually sent."""
-        count = 0
+    def typeable(self, text: str) -> str:
+        """The characters that will actually be sent, in order."""
+        return "".join(char for char in text.translate(_NORMALISE) if _keystroke(char))
+
+    def type(self, text: str) -> None:
         with self._lock:
             for char in text.translate(_NORMALISE):
                 stroke = _keystroke(char)
                 if stroke:
                     self._tap(*stroke)
-                    count += 1
                 else:
                     log.debug("no GB keystroke for %r; skipped", char)
-        return count
 
     def backspace(self, count: int) -> None:
         with self._lock:
@@ -76,7 +71,7 @@ class Typer:
 
     def delete_word(self) -> None:
         """Delete the word before the cursor, as the focused app defines a word."""
-        modifier = e.KEY_LEFTALT if modifier_for_app(focused_app_name()) == "alt" else e.KEY_LEFTCTRL
+        modifier = e.KEY_LEFTALT if modifier_for_app(DesktopFocus().app_name()) == "alt" else e.KEY_LEFTCTRL
         with self._lock:
             self._chord(modifier, e.KEY_BACKSPACE)
 

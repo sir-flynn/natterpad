@@ -118,8 +118,9 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
-- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase elsewhere drops the rest of the old one.
-- Pressing another key on the keypad mid-phrase skips the final correction. It can't see your other keyboards, your mouse or which browser tab is open, so moving the cursor or switching tabs before a phrase finishes could make it edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase in another window drops the rest of the old one.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. For the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- It can't tell if you press Enter, move the cursor or change browser tabs while you are still talking, so a later correction could then edit the wrong text.
 - Window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 

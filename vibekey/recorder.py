@@ -27,7 +27,9 @@ class Recording:
 
     def __init__(self, node: str) -> None:
         self.released_at = 0.0
-        self.screen = ""
+        self.text = ""  # what the phrase should show
+        self.screen = ""  # what has been typed of it
+        self.typed_at = 0.0
         self.cuts: list[Cut] = []
         self.window: str | None = None  # focused when the key was pressed
         self.away_at = 0.0  # last time another window was focused

@@ -96,6 +96,18 @@ def append_words(screen: str, text: str) -> str:
     return spell_names(screen + separator + added)
 
 
+def drop_last_word(text: str) -> tuple[str, str]:
+    """Return the text with its last word removed, and the removed piece."""
+    if not text:
+        return "", ""
+    index = len(text)
+    while index > 0 and text[index - 1].isspace():
+        index -= 1
+    while index > 0 and not text[index - 1].isspace():
+        index -= 1
+    return text[:index], text[index:]
+
+
 def _is_filler(body: str) -> bool:
     return not body.isupper() and _FILLER.fullmatch(body) is not None
 
