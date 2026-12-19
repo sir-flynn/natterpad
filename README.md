@@ -86,6 +86,19 @@ The first start downloads the speech model (about 1.6 GB) from Hugging Face. Wat
 journalctl --user -u natterpad -f
 ```
 
+### Update from VibeKey
+
+Natterpad was called VibeKey until December 2026. Update the folder you installed from:
+
+```bash
+git remote set-url origin https://github.com/sir-flynn/natterpad.git
+git pull
+uv sync --locked
+./install.sh
+```
+
+This replaces the old service and `vibekey` command, and moves your settings, names, stats and `systemctl --user edit` changes. If you set `VIBEKEY_` variables anywhere else, rename them to `NATTERPAD_`.
+
 ## Install on Windows
 
 For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.

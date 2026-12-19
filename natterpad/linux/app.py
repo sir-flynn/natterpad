@@ -1,15 +1,11 @@
 """Linux daemon: grabs the keypad and runs dictation until systemd stops it."""
-import fcntl
 import logging
 import os
 import queue
 import resource
-import sys
 import threading
 import time
 from functools import partial
-from pathlib import Path
-from typing import TextIO
 
 from evdev import UInput
 
@@ -22,8 +18,10 @@ from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .battery import ask
 from .focus import DesktopFocus
+from .instance import claim_instance
 from .keypad import Keypad, find_keyboard
 from .model import load_model
+from .old_name import claim_old_instance
 from .popup import HelperPopup
 from .recorder import start_recording
 from .typer import Typer
@@ -37,18 +35,6 @@ def wait_for_keyboard():
     return dev
 
 
-def claim_instance() -> TextIO:
-    """Exit if Natterpad is already running. The lock lasts as long as the returned file is open."""
-    folder = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    lock = Path(folder, "natterpad.lock").open("w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        lock.close()
-        sys.exit("Natterpad is already running. Stop it first with: systemctl --user stop natterpad")
-    return lock
-
-
 def make_session(jobs: queue.Queue, popup: HelperPopup, stale_seconds: float) -> Dictation:
     typer, focus = Typer(), DesktopFocus()
     if get("display") == "popup" and popup.start():
@@ -59,7 +45,7 @@ def make_session(jobs: queue.Queue, popup: HelperPopup, stale_seconds: float) ->
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash dump could hold dictated words
-    _lock = claim_instance()  # held until the process ends
+    _locks = claim_instance(), claim_old_instance()  # held until the process ends
     jobs: queue.Queue = queue.Queue()
     model = load_model()
     popup = HelperPopup()

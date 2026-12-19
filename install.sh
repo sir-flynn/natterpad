@@ -5,9 +5,11 @@ root="$(dirname "$(readlink -f "$0")")"
 cd "$root"
 # systemd and sed both give special meaning to other characters.
 [[ $root =~ ^[A-Za-z0-9/._+-]+$ ]] || { echo "Move this folder to a path without spaces or symbols: $root" >&2; exit 1; }
+[[ -x .venv/bin/python ]] || { echo "Run uv sync --locked first." >&2; exit 1; }
 sudo install -m 644 deploy/70-natterpad.rules /etc/udev/rules.d/70-natterpad.rules
 sudo udevadm control --reload
 sudo udevadm trigger --subsystem-match=input --subsystem-match=hidraw --action=change
+.venv/bin/python -m natterpad.linux.old_name install  # retires VibeKey, the old name, and keeps its data
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 sed "s|@NATTERPAD_ROOT@|$root|g" deploy/natterpad.service \
   > "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/natterpad.service"

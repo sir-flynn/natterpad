@@ -4,7 +4,8 @@
 set -euo pipefail
 command="$(basename "$0")"
 cd "$(dirname "$(readlink -f "$0")")"
-if [[ $# -gt 0 || $command == natterpad ]]; then
+.venv/bin/python -m natterpad.linux.old_name  # moves settings, names and stats from VibeKey, once
+if [[ $# -gt 0 || $command != run.sh ]]; then
   exec .venv/bin/python -m natterpad.cli "$@"
 fi
 NV=.venv/lib/python3.12/site-packages/nvidia
