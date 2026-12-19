@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from ..battery import Battery
 from ..popup import View
 from .popup_image import draw_popup
 from .winapi import (
@@ -25,6 +26,7 @@ class LayeredPopup:
     """Draws on its own thread. Only the newest view matters, so there is just one waiting."""
 
     def __init__(self) -> None:
+        self.battery: Battery | None = None
         self._view: View | None = None
         self._drawn: View | None = None
         self._handle: int | None = None
@@ -83,7 +85,7 @@ class LayeredPopup:
     def _draw(self, view: View) -> None:
         area, scale = _screen_in_use()
         font = Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf")
-        image = draw_popup(view, str(font), scale)
+        image = draw_popup(view, self.battery, str(font), scale)
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
                                 area.bottom - image.height - round(_MARGIN * scale))
         _paint(self._handle, image, corner)

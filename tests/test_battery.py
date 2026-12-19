@@ -58,6 +58,8 @@ class MonitorTest(unittest.TestCase):
         self.level, self.asked, self.busy, self.shown, self.levels = Battery(9, False), 0, False, [], []
         self.monitor = BatteryMonitor(self.ask, lambda: self.busy, self, self.levels.append)
 
+    battery = None
+
     def show(self, view):
         self.shown.append(view)
 
@@ -71,7 +73,8 @@ class MonitorTest(unittest.TestCase):
         self.monitor.check()
         self.monitor.check()
         self.assertEqual((self.asked, self.levels, len(self.shown)), (1, [Battery(9, False)], 1))
-        self.assertIn("9%", self.shown[0].runs[0][0])
+        self.assertEqual(self.battery, Battery(9, False))
+        self.assertIn("9%", self.shown[0].cards[0][0][0])
 
     def test_never_during_a_phrase(self):
         self.busy = True

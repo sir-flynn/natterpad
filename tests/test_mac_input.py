@@ -154,7 +154,7 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(self.shown(), "Run the tests")
         self.boxes.focus(elsewhere)
         session.add_words(rec, "now")
-        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now."))
+        worker = threading.Thread(target=session.settle, args=(rec, "Run the test now.", lambda: None))
         worker.start()
         pump(1)
         self.assertEqual(self.shown(), "Run the tests")

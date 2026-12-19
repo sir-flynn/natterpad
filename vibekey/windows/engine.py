@@ -10,7 +10,8 @@ from ..desktop.microphone import Microphone
 from ..desktop.model import Loaded, Report
 from ..dictation import Dictation
 from ..popup_session import PopupDictation
-from ..settings import get, keys
+from ..sessions import Sessions
+from ..settings import keys
 from .battery import ask
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
@@ -33,19 +34,21 @@ class WindowsEngine(Engine):
     def _load_model(self, report: Report) -> Loaded:
         return load_model(report)
 
-    def _make_session(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
+    def _make_sessions(self, live: Dictation, jobs: queue.Queue, stale_seconds: float) -> Sessions:
         popup = LayeredPopup()
         self._battery = BatteryMonitor(ask, lambda: self._session.busy, popup, self._show_battery)
-        if get("display") == "popup":
-            return PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup)
-        return super()._make_session(jobs, stale_seconds)
+        return Sessions(live, PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup))
 
     def _phrase_done(self) -> None:
         self._battery.phrase_done()
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         self._battery.start()
-        KeyboardHook(KeyFilter(emit, *keys())).start()
+        self._keys = KeyFilter(emit, *keys())
+        KeyboardHook(self._keys).start()
+
+    def _change_keys(self) -> None:
+        self._keys.use(*keys())
 
     def _before_press(self) -> None:
         self._press_window = self._focus.window()

@@ -5,6 +5,7 @@ import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def keys() -> tuple[str, str]:
     """The talk key and the cancel key. Never the same one."""
     talk, cancel = get("talk-key"), get("cancel-key")
     if talk == cancel:
-        log.warning("talk-key and cancel-key are both %s; ignoring cancel-key", talk)
+        _warn("talk-key and cancel-key are both %s; ignoring cancel-key", talk)
         return talk, NO_KEY
     return talk, cancel
 
@@ -130,7 +131,18 @@ def overridden(name: str) -> bool:
 
 
 def saved() -> dict:
-    """The settings file's contents, or nothing if it is damaged."""
+    """The settings file's contents, or nothing if it is damaged. Cheap, so ask each time one is needed."""
+    path = settings_file()
+    try:
+        now = path.stat()
+    except OSError:
+        return {}
+    return _saved(path, (now.st_ino, now.st_mtime_ns, now.st_size))
+
+
+@lru_cache(maxsize=1)
+def _saved(_path: Path, _version: tuple[int, ...]) -> dict:
+    """Read again only when the file is a different one."""
     try:
         return _read()
     except (OSError, ValueError) as err:
@@ -189,8 +201,14 @@ def _usable(name: str, value: object) -> str | None:
     try:
         return SETTINGS[name].parse(str(value))
     except ValueError as err:
-        log.warning("ignoring %s=%r: %s", name, value, err)
+        _warn("ignoring %s=%r: %s", name, str(value), str(err))
         return None
+
+
+@lru_cache(maxsize=64)
+def _warn(message: str, *values: str) -> None:
+    """Once for each problem, as settings are read again and again."""
+    log.warning(message, *values)
 
 
 def _save(data: dict[str, str]) -> None:

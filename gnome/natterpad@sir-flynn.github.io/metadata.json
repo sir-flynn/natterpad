@@ -1,0 +1,7 @@
+{
+  "uuid": "natterpad@sir-flynn.github.io",
+  "name": "Natterpad",
+  "description": "Tells Natterpad which screen you are using, so that its pop-up appears there. It shares the screen's name, such as DP-1, and nothing else.",
+  "url": "https://github.com/sir-flynn/natterpad",
+  "shell-version": ["46", "47", "48", "49", "50"]
+}

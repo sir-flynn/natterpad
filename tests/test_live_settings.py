@@ -1,0 +1,94 @@
+"""Settings that change while the app runs."""
+import os
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from vibekey import settings
+from vibekey.cleanup import spell_names
+from vibekey.names import add
+from vibekey.sessions import Sessions
+from vibekey.settings_watch import check
+
+if sys.platform == "linux":
+    from evdev import ecodes as e
+
+    from vibekey.linux import app
+    from vibekey.linux.keypad import Keypad
+
+
+class SettingsCase(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.dict(os.environ, dict.fromkeys(("APPDATA", "XDG_CONFIG_HOME", "HOME"), folder.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class LiveSettingsTest(SettingsCase):
+    def test_names_are_used_at_once(self):
+        self.assertEqual(spell_names("ask acme"), "ask acme")
+        add("ACME")
+        self.assertEqual(spell_names("ask acme"), "ask ACME")
+
+    def test_a_bad_value_is_mentioned_once(self):
+        settings.config_dir().mkdir(parents=True, exist_ok=True)
+        settings.settings_file().write_text('{"stats": "perhaps"}')
+        with self.assertLogs("vibekey.settings", "WARNING") as logs:
+            for _ in range(5):
+                self.assertTrue(settings.is_on("stats"))
+        self.assertEqual(len(logs.output), 1)
+
+    def test_a_change_is_tried_until_it_is_accepted(self):
+        answers = iter([False, True])
+        used = ["on"]
+        settings.change("stats", "off")
+        used = check(("stats",), used, lambda: next(answers))
+        self.assertEqual(used, ["on"])
+        used = check(("stats",), used, lambda: next(answers))
+        self.assertEqual(used, ["off"])
+        self.assertEqual(check(("stats",), used, self.fail), ["off"])
+
+    @unittest.skipIf(sys.platform == "darwin", "no pop-up there yet")
+    def test_the_display_changes_only_between_phrases(self):
+        live, popup = SimpleNamespace(busy=True), SimpleNamespace(busy=False)
+        sessions = Sessions(live, popup)
+        settings.change("display", "popup")
+        self.assertFalse(sessions.choose())
+        self.assertIs(sessions.current, live)
+        live.busy = False
+        self.assertTrue(sessions.choose())
+        self.assertIs(sessions.current, popup)
+        self.assertIs(Sessions(live, popup, lambda: False).current, live, "this desktop can't show it")
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux only")
+class LinuxTest(SettingsCase):
+    def test_the_keypad_changes_keys_without_sticking_one(self):
+        seen = []
+        keypad = Keypad(mock.Mock(), mock.Mock(), lambda: seen.append("press"), lambda: seen.append("release"),
+                        lambda: seen.append("cancel"), lambda: None)
+        self.assertTrue(keypad._handle_key(e.KEY_F13, 1))
+        settings.change("talk-key", "F15")
+        self.assertTrue(keypad._handle_key(e.KEY_F13, 0), "the held key still ends its phrase")
+        self.assertFalse(keypad._handle_key(e.KEY_F13, 1))
+        keypad._held.add(e.KEY_F15)  # it was passed on before it became the talk key
+        self.assertFalse(keypad._handle_key(e.KEY_F15, 0))
+        keypad._held.clear()
+        self.assertTrue(keypad._handle_key(e.KEY_F15, 1))
+        self.assertEqual(seen, ["press", "release", "press"])
+
+    def test_a_bad_model_keeps_the_old_one(self):
+        transcriber, sessions, popup = mock.Mock(), mock.Mock(), mock.Mock()
+        with mock.patch.object(app, "load_model", side_effect=RuntimeError("no such model")), \
+                self.assertLogs("vibekey", "ERROR"):
+            self.assertTrue(app.change_model(transcriber, sessions, popup))
+        transcriber.use.assert_not_called()
+        popup.show.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -10,6 +10,7 @@ import threading
 import time
 from pathlib import Path
 
+from ..battery import Battery
 from ..popup import View
 
 log = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ class HelperPopup:
     """Sends from its own thread, so that a helper in trouble can never hold up dictation."""
 
     def __init__(self, command: tuple[str, ...] = (_SYSTEM_PYTHON, "-I", str(_WINDOW))) -> None:
+        self.battery: Battery | None = None
         self._command = command
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
@@ -58,7 +60,7 @@ class HelperPopup:
                 return False
 
     def show(self, view: View) -> None:
-        self._messages.put({"runs": view.runs, "seconds": view.seconds})
+        self._messages.put({"cards": view.cards, "seconds": view.seconds, "battery": self.battery})
 
     def hide(self) -> None:
         self._messages.put({})

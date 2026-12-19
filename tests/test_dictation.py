@@ -84,7 +84,8 @@ class EditTest(unittest.TestCase):
 
     def settle(self, reviewed, rec=None):
         rec = rec or self.rec
-        done = self.session.settle(rec, reviewed)
+        self.session.settle(rec, reviewed, lambda: None)
+        done = rec.screen == rec.text
         self.session.finish_job(rec)
         return done
 
