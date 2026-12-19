@@ -113,7 +113,7 @@ class BusyAppTest(unittest.TestCase):
         self.assertEqual(self.typed, [])
         self.front.window = "77:5"
         self.assertEqual(self.wait_for_window(), "77:5")
-        self.session.settle(self.rec, "Hello.")
+        self.session.settle(self.rec, "Hello.", lambda: None)
         self.assertEqual("".join(self.typed), "Hello. ")
 
     def test_words_wait_for_the_app_where_the_key_was_pressed(self):
@@ -122,7 +122,7 @@ class BusyAppTest(unittest.TestCase):
         self.session.add_words(self.rec, "hello")
         self.assertEqual(self.typed, [])
         self.front.pid, self.front.window = 77, "77:5"
-        self.session.settle(self.rec, "Hello.")
+        self.session.settle(self.rec, "Hello.", lambda: None)
         self.assertEqual("".join(self.typed), "Hello. ")
 
 
