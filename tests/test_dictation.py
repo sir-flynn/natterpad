@@ -75,7 +75,7 @@ class EditTest(unittest.TestCase):
 
     def utterance(self, window="first"):
         rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False,
-                              away_at=0.0, typed_at=0.0, released_at=time.monotonic())
+                              away_at=0.0, typed_at=0.0, retyped=0, released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
 

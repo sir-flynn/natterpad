@@ -217,6 +217,7 @@ class Dictation:
             count = min(extra, _CHUNK)
             self._typer.backspace(count)
             rec.screen = rec.screen[:-count]
+            rec.retyped += count
             rec.typed_at = time.monotonic()
         while rec.screen != rec.text:
             if self._away(rec):

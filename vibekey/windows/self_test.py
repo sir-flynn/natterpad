@@ -24,7 +24,7 @@ def run_self_test(wav: str, expected: str) -> int:
         transcriber = Transcriber(load_model(_log_download))
         audio = _read_wav(wav)
         checks = {"live": lambda: transcriber.extend(audio, 0.0, final=True)[0],
-                  "review": lambda: transcriber.review(audio)}
+                  "review": lambda: transcriber.review(audio).text}
         for name, transcribe in checks.items():
             started = time.monotonic()
             text = transcribe()

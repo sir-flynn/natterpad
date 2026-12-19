@@ -29,6 +29,9 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 
+[Messages]
+UninstalledAll=%1 was removed. Your names and stats are kept in %%APPDATA%%\VibeKey. Delete that folder to remove them too.
+
 [Tasks]
 Name: startup; Description: "Start VibeKey when I sign in"
 
@@ -52,7 +55,7 @@ Filename: "{app}\VibeKey.exe"; Description: "Start VibeKey now"; Flags: postinst
 Filename: "{app}\VibeKey.exe"; Parameters: "--stop"; RunOnceId: "StopVibeKey"
 
 [UninstallDelete]
-; The speech model, NVIDIA libraries and logs. The user's names in {userappdata}\VibeKey are kept.
+; The speech model, NVIDIA libraries and logs. The user's names and stats in {userappdata}\VibeKey are kept.
 Type: filesandordirs; Name: "{localappdata}\VibeKey"
 
 [Code]

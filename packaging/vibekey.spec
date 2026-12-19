@@ -27,8 +27,13 @@ analysis = Analysis(
     binaries=collect_dynamic_libs("ctranslate2"),
     excludes=["tkinter", "vibekey.linux"],
 )
+stats = Analysis([str(ROOT / "packaging" / "stats_command.py")], pathex=[str(ROOT)], excludes=["tkinter"])
+stats_exe = EXE(
+    PYZ(stats.pure), stats.scripts, exclude_binaries=True, name="VibeKeyStats",
+    icon=str(ICON), console=True, upx=False,
+)
 exe = EXE(
     PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="VibeKey",
     icon=str(ICON), console=False, upx=False,
 )
-COLLECT(exe, analysis.binaries, analysis.datas, name="VibeKey", upx=False)
+COLLECT(exe, stats_exe, analysis.binaries, analysis.datas, stats.binaries, stats.datas, name="VibeKey", upx=False)

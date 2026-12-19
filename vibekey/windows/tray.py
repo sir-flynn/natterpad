@@ -1,13 +1,17 @@
 """The tray icon: shows the status, opens the names and the log, restarts and quits."""
 import os
 from collections.abc import Callable
+from datetime import date
 from enum import Enum
 
 import pystray
 
+from ..config import STATS_FILE
 from ..names import DEFAULT_NAMES, names_file
+from ..report import TYPING_WPM, render
+from ..stats import load
 from .icon import draw_icon
-from .paths import LOG_FILE
+from .paths import LOG_FILE, REPORT_FILE
 
 _NAMES_HELP = "# One name per line, written exactly as it should be typed. Restart VibeKey to apply changes."
 
@@ -26,6 +30,7 @@ class Tray:
         self._icon = pystray.Icon("VibeKey", self._images[Colour.BUSY], "VibeKey: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Stats", lambda: _show_stats()),
             pystray.MenuItem("Edit names", lambda: _edit_names()),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
             pystray.MenuItem("Restart", lambda: on_restart()),
@@ -58,6 +63,15 @@ class Tray:
         """Leaves a problem on show until the next key press."""
         if self._shown[0] is Colour.LISTENING:
             self.show(Colour.READY, text)
+
+
+def _show_stats() -> None:
+    try:
+        report = render(load(), date.today(), TYPING_WPM)
+    except ValueError:
+        report = f"The stats file is damaged: {STATS_FILE}"
+    REPORT_FILE.write_text(report, encoding="utf-8")
+    os.startfile(REPORT_FILE)
 
 
 def _edit_names() -> None:

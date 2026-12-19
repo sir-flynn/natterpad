@@ -98,7 +98,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took about 3 seconds.
 
-**Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your names list, the log, Restart and Quit. Restart after changing the names.
+**Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your stats, your names list, the log, Restart and Quit. Restart after changing the names.
 
 **Settings:** VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. To choose a model or device, set the [variables below](#configuration) as Windows user environment variables and restart VibeKey. `VIBEKEY_DEVICE` defaults to `auto`. If words appear too slowly without a GPU, try `VIBEKEY_MODEL=base.en`.
 
@@ -110,7 +110,28 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
 
-**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your names in `%APPDATA%\VibeKey`.
+**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
+
+## Your stats
+
+```bash
+vibekey stats           # words, time saved, streaks and more
+vibekey stats --wpm 60  # use your own typing speed
+vibekey stats --json    # the saved counts, for scripts
+vibekey stats --reset   # delete them
+```
+
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`. Set `VIBEKEY_STATS=0` to turn them off.
+
+If the command isn't found, add `~/.local/bin` to your `PATH`.
+
+**On Windows**, choose **Stats** from the tray icon's menu. For the other options, run this in PowerShell:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\VibeKey\VibeKeyStats.exe" --reset
+```
+
+The counts are in `%APPDATA%\VibeKey\stats.json`.
 
 ## Configuration
 
@@ -125,6 +146,7 @@ These steps are for Linux.
 | `VIBEKEY_MODEL` | pinned `large-v3-turbo` | faster-whisper model name or Hugging Face repo |
 | `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
 | `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
+| `VIBEKEY_STATS` | `1` | `0` stops counting usage |
 | `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
 
 For example, to run on the CPU:
@@ -175,6 +197,7 @@ Not at the moment. It looks for the AU05 specifically.
 ## Privacy and security
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+- [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
 - If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
@@ -190,6 +213,8 @@ Please report security problems [privately](SECURITY.md).
 ```bash
 systemctl --user disable --now vibekey
 rm -r ~/.config/systemd/user/vibekey.service*
+rm ~/.local/bin/vibekey
+rm -r ~/.local/state/vibekey  # your stats
 sudo rm /etc/udev/rules.d/70-vibekey.rules
 ```
 

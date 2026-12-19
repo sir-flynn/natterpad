@@ -1,4 +1,7 @@
 """Settings shared by every platform."""
+import os
+import sys
+from pathlib import Path
 
 SAMPLE_RATE = 16000
 MIN_RECORDING_SECONDS = 0.35
@@ -25,3 +28,10 @@ RESUME_POLL = 0.1
 PARTIAL_INTERVAL = 0.3
 COMMIT_LAG = 0.5
 PARTIAL_CONTEXT = 1.0
+
+# Lifetime counts for `vibekey stats`. Numbers only.
+STATS_ENABLED = os.environ.get("VIBEKEY_STATS", "1") != "0"
+if sys.platform == "win32":
+    STATS_FILE = Path(os.environ["APPDATA"], "VibeKey", "stats.json")
+else:
+    STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "vibekey/stats.json"
