@@ -12,6 +12,7 @@ from pathlib import Path
 _PYTHON = "/usr/bin/python3"
 _WINDOW = Path(__file__).parents[1] / "natterpad/linux/popup_window.py"
 _HEIGHT = 600
+_MAP_STATE, _VIEWABLE = 23, 2
 _WORDS = ("so here are some words that keep coming until they need several lines " * 3).split()
 
 if sys.platform != "linux" or not shutil.which("Xvfb"):
@@ -32,15 +33,15 @@ class Screen:
         self._root = ctypes.c_ulong(self._x11.XDefaultRootWindow(self._display))
 
     def popup(self):
-        """(x, y, width, height), or None if it is not there yet."""
+        """(x, y, width, height), or None if it is not showing."""
         root, parent, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
         windows = ctypes.POINTER(ctypes.c_ulong)()
         self._x11.XQueryTree(self._display, self._root, ctypes.byref(root), ctypes.byref(parent),
                              ctypes.byref(windows), ctypes.byref(count))
         for index in range(count.value):
-            attributes = (ctypes.c_int * 64)()  # XWindowAttributes starts with these four numbers
+            attributes = (ctypes.c_int * 64)()  # XWindowAttributes: first the place and size, and later map_state
             if self._x11.XGetWindowAttributes(self._display, ctypes.c_ulong(windows[index]), attributes) \
-                    and attributes[2] > 300:
+                    and attributes[2] > 300 and attributes[_MAP_STATE] == _VIEWABLE:
                 return tuple(attributes[:4])
         return None
 
@@ -93,10 +94,19 @@ class PopupWindowTest(unittest.TestCase):
         settled = self.screen.popup()
         self.window.stdin.write("{}\n")
         time.sleep(0.2)
-        self.show("one")
-        self.window.stdin.write('{"level": 5}\n{"level": 2}\n')  # must not stand in for the words
-        time.sleep(0.4)
-        self.assertEqual(self.screen.popup(), settled)
+        self.assertIsNone(self.screen.popup(), "it closes at once")
+        view = json.dumps({"cards": [[["one", False, 1.0]]], "listening": True, "seconds": 0, "battery": None})
+        self.window.stdin.write(f'{view}\n{{"level": 5}}\n{{"level": 2}}\n')  # the level must not hide the words
+        rising = []
+        end = time.monotonic() + 0.6
+        while time.monotonic() < end:
+            if place := self.screen.popup():
+                rising.append(place[1])
+            time.sleep(0.005)
+        rising = rising[rising.index(max(rising)):]  # it is where it was for a moment, while it can't be seen yet
+        self.assertGreater(rising[0], settled[1] + 5)
+        self.assertEqual(rising, sorted(rising, reverse=True))
+        self.assertEqual(self.screen.popup()[:2], settled[:2])
         self.assertIsNone(self.window.poll())
 
     def test_it_shrinks_again(self):

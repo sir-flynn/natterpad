@@ -114,6 +114,19 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.levels[-1], 0)
         self.assertEqual(set(self.screen.levels[:-1]), {LOUDEST})
 
+    def test_the_voice_is_followed_once_for_each_phrase_and_the_next_keeps_its_level(self):
+        second = self.utterance()
+        second.released = False
+        self.session._start_recording = lambda: second
+        with mock.patch.object(self.session, "_follow_voice") as follow:
+            self.session.press()
+            self.session.press()
+            time.sleep(0.05)
+        follow.assert_called_once_with(second)
+        self.screen.levels.clear()
+        self.session._follow_voice(self.rec)  # the last phrase's, ending late
+        self.assertEqual(self.screen.levels, [])
+
     def test_words_reach_the_window_once_and_corrected(self):
         self.assertEqual(self.screen.words, "")
         self.session.add_words(self.rec, "move lunch to Friday")
@@ -513,10 +526,16 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(plain(""), ())
 
     def test_fading_a_long_phrase_goes_by_what_is_left(self):
-        faded = fade(plain("word " * 200 + "end"), len(" word end"))
+        faded = fade(plain("word " * 200 + "end"), 2)
         self.assertEqual([piece.shown for piece in faded if piece.text.strip()][-5:], [0, 0.3, 0.6, 1, 1])
         self.assertEqual("".join(piece.text for piece in faded),
                          "".join(piece.text for piece in plain("word " * 200 + "end")))
+
+    def test_fading_survives_characters_that_cannot_be_typed(self):
+        phrase = SimpleNamespace(card=plain("It costs 5 or so."), text="It costs 5  or so. ", screen="It",
+                                 confirm=False, unplaced=False)
+        self.assertEqual([piece.shown for piece in popup_session._shown(phrase) if piece.text.strip()],
+                         [0.6, 1, 1, 1, 1])
 
     def test_loudness(self):
         levels = [loudness(np.full(1600, volume, dtype=np.float32)) for volume in (0, 0.0005, 0.005, 0.03, 0.5)]

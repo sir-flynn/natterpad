@@ -75,14 +75,14 @@ def plain(text: str) -> Card:
 
 
 def fade(phrase: Card, left: int) -> Card:
-    """Let the words go as they are typed. This many characters, at the end, are still to come."""
+    """Let the words go as they are typed. This many words, at the end, are still to come."""
     words = [(text, piece.corrected) for piece in phrase for text in re.findall(r"\s+|\S+", piece.text)]
     trail = [0.0, *reversed(_TRAIL)]
     faded: list[Piece] = []
     for text, corrected in reversed(words):
         if left > 0:
             faded.append(Piece(text, corrected))
-            left -= len(text)
+            left -= bool(text.strip())
         else:
             faded.append(Piece(text, corrected, trail[-1]))
             if text.strip() and len(trail) > 1:

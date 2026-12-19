@@ -30,7 +30,7 @@ _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what
 def _shown(rec: Recording) -> Card:
     if rec.unplaced:
         return rec.card + _UNPLACED
-    words = fade(rec.card, len(rec.text[len(rec.screen):].rstrip())) if rec.screen else rec.card
+    words = fade(rec.card, len(rec.text[len(rec.screen):].split())) if rec.screen else rec.card
     return words + _ENTER if words and rec.confirm else words
 
 
@@ -52,17 +52,19 @@ class PopupDictation(Dictation):
         threading.Thread(target=self._keep_typing, name="typing", daemon=True).start()
 
     def press(self) -> None:
+        before = self._rec
         super().press()
         if self.busy:
             self._show()
-        if rec := self._rec:
+        if (rec := self._rec) and rec is not before:
             threading.Thread(target=self._follow_voice, args=(rec,), daemon=True).start()
 
     def _follow_voice(self, rec: Recording) -> None:
         while not rec.released:
             self._popup.hear(loudness(rec.newest(_LEVEL_SECONDS)))
             rec.wait(_LEVEL_SECONDS)
-        self._popup.hear(0)
+        if self._rec in (None, rec):  # otherwise the next phrase has begun
+            self._popup.hear(0)
 
     def release(self) -> None:
         super().release()

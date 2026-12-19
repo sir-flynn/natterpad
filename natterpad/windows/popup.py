@@ -33,6 +33,8 @@ class LayeredPopup:
         self._view: View | None = None
         self._drawn: View | None = None
         self._level = 0
+        self._painted: tuple[View, int, Battery | None] | None = None
+        self._moving = False
         self._arriving, self._glowing = Motion(_ARRIVE_SECONDS), Motion(_GLOW_SECONDS)
         self._handle: int | None = None
         self._ready = threading.Event()
@@ -89,38 +91,44 @@ class LayeredPopup:
         if view is None:
             user32.KillTimer(self._handle, _EXPIRE)
             user32.ShowWindow(self._handle, SW_HIDE)
-            self._drawn = None
+            self._drawn = self._painted = None
             return
         if view is not self._drawn:
             self._begin(view)
-        self._draw(view)
+        wanted = view, self._level, self.battery
+        if wanted == self._painted and not self._moving:  # several messages may have been sent for one change
+            return
+        self._moving = min(self._arriving.progress, self._glowing.progress) < 1
+        self._draw(*wanted)
+        self._painted = wanted
         user32.ShowWindow(self._handle, SW_SHOWNOACTIVATE)
-        if min(self._arriving.progress, self._glowing.progress) < 1:
+        if self._moving:
             user32.SetTimer(self._handle, _FRAME, _FRAME_MS, None)
 
     def _begin(self, view: View) -> None:
         """A view that has not been drawn before."""
         if self._drawn is None:
             self._arriving.start()
-        if _corrected(view) and not (self._drawn and _corrected(self._drawn)):
+        if _corrected(view) > (_corrected(self._drawn) if self._drawn else 0):
             self._glowing.start()
         user32.KillTimer(self._handle, _EXPIRE)
         if view.seconds:
             user32.SetTimer(self._handle, _EXPIRE, int(view.seconds * 1000), None)
         self._drawn = view
 
-    def _draw(self, view: View) -> None:
+    def _draw(self, view: View, level: int, battery: Battery | None) -> None:
         area, scale = _screen_in_use()
         font = Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf")
-        image = draw_popup(view, self.battery, str(font), scale, self._level, self._glowing.progress)
+        image = draw_popup(view, battery, str(font), scale, level, self._glowing.progress)
         arrived = self._arriving.progress
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
                                 area.bottom - image.height - round((_MARGIN - _RISE * (1 - arrived)) * scale))
         _paint(self._handle, image, corner, arrived)
 
 
-def _corrected(view: View) -> bool:
-    return any(piece.corrected for card in view.cards for piece in card)
+def _corrected(view: View) -> int:
+    """How many phrases have corrections."""
+    return sum(any(piece.corrected for piece in card) for card in view.cards)
 
 
 def _screen_in_use() -> tuple[wintypes.RECT, float]:

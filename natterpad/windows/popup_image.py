@@ -20,11 +20,14 @@ def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float
                glow: float = 1.0) -> Image.Image:
     """Every phrase on its own panel, the newest at the top and the battery on the oldest.
 
-    The level is how loud the voice is, and the glow how far the marks on corrected words have come up.
+    The level is how loud the voice is, and the glow how far the marks on the last
+    corrected phrase have come up.
     """
     font = _font(font_path, round(_FONT * scale))
     newest = len(view.cards) - 1
-    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale, level, glow)
+    glowing = max((index for index, card in enumerate(view.cards) if any(piece.corrected for piece in card)), default=0)
+    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale, level,
+                         glow if index == glowing else 1.0)
               for index, card in reversed(list(enumerate(view.cards)))]
     gap = round(_BETWEEN * scale)
     image = Image.new("RGBA", (panels[0].width, sum(panel.height + gap for panel in panels) - gap))
