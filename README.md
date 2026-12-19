@@ -1,6 +1,6 @@
 # vibekey
 
-Push-to-talk dictation for the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) on Linux. Hold the mic key and words appear in the focused window. Release it and the whole phrase is reviewed once, so a pause is a full stop and a short gap is not. Speech is transcribed locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Audio is not sent anywhere.
+Push-to-talk dictation for the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) on Linux. Hold the mic key and words appear in the focused window. Release it and the whole phrase is reviewed once. A real pause ends the sentence, a rise in pitch makes it a question, and a laugh is written out in full instead of shortened to "Ha". Speech is transcribed locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Audio is not sent anywhere.
 
 ## Keys
 
