@@ -5,13 +5,14 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [updates]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: publish-${{ github.ref }}  # not the name of this workflow, which ci.yml uses for its own group
 
 env:
   UV_LOCKED: "1"
