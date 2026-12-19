@@ -160,11 +160,16 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.windows, {"first": "", "second": "", "": "Private note. "})
 
     def test_focus_is_looked_up_again_when_it_is_not_known(self):
-        answers = iter([None, "", "first"])
-        self.rec.window = None
-        with mock.patch.object(self.screen, "window", lambda: next(answers)):
-            self.session._note_window(self.rec)
-        self.assertEqual(self.rec.window, "first")
+        for answers, expected in (([None, "first"], "first"), (["", "second"], "")):
+            with self.subTest(answers), mock.patch.object(self.screen, "window", iter(answers).__next__):
+                self.session._note_window(self.rec)
+                self.assertEqual(self.rec.window, expected)
+
+    def test_an_unknown_focus_is_not_taken_for_the_right_window(self):
+        self.rec.window = ""
+        for focused, elsewhere in (("", False), (None, True), ("second", True)):
+            self.screen.focused = focused
+            self.assertEqual(self.session._elsewhere(self.rec), elsewhere)
 
     def test_cancel_while_the_phrase_is_being_typed(self):
         self.session.add_words(self.rec, "move lunch to Friday")

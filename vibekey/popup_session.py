@@ -83,13 +83,13 @@ class PopupDictation(Dictation):
     def _note_window(self, rec: Recording) -> None:
         for _ in range(_LOOKUPS):
             super()._note_window(rec)
-            if rec.window:
+            if rec.window is not None:  # an empty answer stands, as a later one may be for another window
                 return
             time.sleep(_LOOKUP_GAP)
 
     def _elsewhere(self, rec: Recording) -> bool:
         """A whole phrase is at stake, so going from an app that reports no focus to one that does counts too."""
-        return bool(self._focus.window()) if rec.window == "" else super()._elsewhere(rec)
+        return self._focus.window() != "" if rec.window == "" else super()._elsewhere(rec)
 
     def _finish(self, rec: Recording) -> bool:
         """Nothing of this phrase may be in its window yet, so a newer phrase elsewhere must not drop it."""
