@@ -110,8 +110,8 @@ class TypingTest(unittest.TestCase):
         seen = []
         self.assertTrue(OtherKeys(lambda: seen.append(True), set()).ensure_running())
         pump(0.5)
-        press(_KEY_A, True)
-        press(_KEY_A, False)
+        press(_KEY_A, True, 0)  # 0, because the F keys of earlier tests leave Fn held
+        press(_KEY_A, False, 0)
         self.assertEqual((self.shown(), seen), ("a", [True]))
 
     def test_password_field_is_a_different_place(self):

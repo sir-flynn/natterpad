@@ -151,7 +151,8 @@ def grant_permissions() -> None:
 
 
 def take_permission_away() -> None:
-    edit_permissions(f"DELETE FROM access WHERE service='kTCCServiceAccessibility' AND client='{IDENTIFIER}'")
+    print(run("tccutil", "reset", "Accessibility", IDENTIFIER))
+    pump(2)
     press(CODES["F13"], True)
     press(CODES["F13"], False)
     check(wait_until(lambda: logged("waiting for the Accessibility permission", 2)), "it notices a lost permission")
