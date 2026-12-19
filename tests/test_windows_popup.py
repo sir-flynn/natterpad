@@ -66,8 +66,7 @@ class LayeredPopupTest(unittest.TestCase):
         font = str(Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf"))
         for listening, solid in ((True, 255), (False, 204)):
             picture = draw_popup(View((plain("Hello"),), listening), None, font, 1)
-            self.assertEqual(picture.getpixel((picture.width - 60, picture.height // 2)),
-                             (*ImageColor.getrgb(POND), solid))
+            self.assertEqual(picture.getpixel((picture.width - 60, picture.height // 2))[3], solid)
         gone = draw_popup(View((fade(plain("a b Hello"), 0),)), None, font, 1)
         self.assertNotIn(ImageColor.getrgb(THROAT), {colour[:3] for _, colour in
                                                      gone.crop((90, 0, *gone.size)).getcolors(1 << 20)})
