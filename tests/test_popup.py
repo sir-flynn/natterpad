@@ -206,7 +206,7 @@ class PopupSessionTest(unittest.TestCase):
             returned = time.monotonic()
             self.session.wait_until_typed(5)
         self.assertEqual(self.screen.windows, {"first": "Alpha. ", "second": "Beta gamma "})
-        self.assertGreater(self.rec.typed_at - returned, 1.1, "0.5 s before typing, and 0.7 s to type")
+        self.assertGreater(self.rec.typed_at - returned, 1.7, "0.5 s before typing, and 1.4 s to type it")
 
     def test_cancelling_all_of_a_waiting_phrase_drops_it(self):
         self.queue_for_two_windows("second")
