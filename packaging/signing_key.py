@@ -1,6 +1,6 @@
 """Makes a key that signs releases. RELEASING.md says where each part goes.
 
-Run from the repository root: uv run --no-project --with pynacl==1.6.2 python packaging/signing_key.py FILE
+Run from the repository root: uv run --locked --isolated --only-group release python packaging/signing_key.py FILE
 """
 import os
 import sys

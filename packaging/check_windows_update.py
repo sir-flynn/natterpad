@@ -139,10 +139,19 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     check(version() == old and running(), "the old version goes on")
     download.write_bytes(good)
 
+    with (APP / "bin/natterpad.cmd").open("rb"):  # it is replaced after everything else, which fails while it is open
+        failed = subprocess.run([download, "/SILENT", "/NOCANCEL", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER",
+                                 "/RELAUNCH=yes"]).returncode
+    check(failed, f"an install that fails halfway says so, with code {failed}")
+    check(version() == old, "the old version is put back")
+    check(wait_until(lambda: logged("dictation ready", 2), 300), "it starts again")
+    check(not (APP / "previous").exists() and running() == 1, "nothing is left over")
+
     choose("u")
     check(wait_until(lambda: version() == new, 300), f"{new} is installed from the menu")
-    check(wait_until(lambda: logged("dictation ready", 2), 300), "it starts again by itself and becomes ready")
+    check(wait_until(lambda: logged("dictation ready", 3), 300), "it starts again by itself and becomes ready")
     check(running() == 1, "one copy is running")
+    check(not (APP / "previous").exists() and not (APP / "replaced").exists(), "the old version is deleted")
     for name, data in kept.items():
         check((USER / name).read_bytes() == data, f"{name} is kept")
     check(sorted((DATA / "models").rglob("*")) == models, "the speech model is kept")

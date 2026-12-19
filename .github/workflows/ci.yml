@@ -4,7 +4,17 @@ on:
   push:
     branches: ["**"]  # release.yml tests tags
   pull_request:
-  workflow_call:
+  workflow_call:  # by release.yml
+    inputs:
+      release:
+        type: boolean
+        default: false
+    outputs:  # the installers for release.yml, which no other job of the run can change
+      artifacts:
+        value: ${{ jobs.installer.outputs.artifact }},${{ jobs.mac-app.outputs.artifact }}
+      built:
+        description: The SHA-256 and name of each installer
+        value: ${{ jobs.installer.outputs.built }} ${{ jobs.mac-app.outputs.built }}
 
 permissions:
   contents: read
@@ -63,6 +73,7 @@ jobs:
           NATTERPAD_TEST_CUDA: "1"
 
   microphone:
+    if: ${{ !inputs.release }}  # it installs a driver that has no checksum
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -85,23 +96,29 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - *checkout
       - *uv
       - run: uv sync
       - run: uv run pyinstaller --noconfirm packaging/natterpad.spec
       - name: Build the installer
+        id: build
         run: |
           $version = uv version --short
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" packaging\natterpad.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem dist\*.exe | ForEach-Object { '{0}: {1:N0} MB' -f $_.Name, ($_.Length / 1MB) }
-          Get-FileHash dist\*.exe | Format-List
+          $file = Get-Item "dist\Natterpad-Setup-$version.exe"
+          "built=$((Get-FileHash $file).Hash.ToLower()) $($file.Name)" | Tee-Object -Append $env:GITHUB_OUTPUT
       - name: Install, test and uninstall
         run: |
           $installer = (Get-ChildItem dist\Natterpad-Setup-*.exe).FullName
           .\packaging\check_installer.ps1 -Installer $installer -Words 'The quick brown fox jumps over the lazy dog'
       - if: github.event_name != 'pull_request'  # never offer an installer built from someone's pull request
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Natterpad-Setup
@@ -168,14 +185,22 @@ jobs:
         os: [macos-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    outputs:  # only macos-latest sets them
+      built: ${{ steps.build.outputs.built }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - *checkout
       - *uv
       - run: uv sync
       - run: uv run pyinstaller --noconfirm packaging/natterpad-mac.spec
       - run: ./packaging/build_dmg.sh
+      - if: matrix.os == 'macos-latest'
+        id: build
+        shell: bash
+        run: cd dist && echo "built=$(shasum -a 256 Natterpad-*.dmg Natterpad-*.tar.xz | xargs)" | tee -a "$GITHUB_OUTPUT"
       # Uploaded before anything else is installed, and only if it was not built from someone's pull request.
       - if: github.event_name != 'pull_request' && matrix.os == 'macos-latest'
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Natterpad-Mac

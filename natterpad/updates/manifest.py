@@ -17,7 +17,11 @@ from .errors import UpdateError
 FILE_NAME = "natterpad-release.txt"
 LARGEST_MANIFEST = 16_384
 # Copies that are already installed look for these names, so they must stay the same.
-INSTALLERS = {"windows": "Natterpad-Setup-{}.exe", "mac": "Natterpad-{}-Apple-silicon.tar.xz"}
+INSTALLERS = {
+    "windows": "Natterpad-Setup-{}.exe",
+    "mac": "Natterpad-{}-Apple-silicon.tar.xz",
+    "mac-first-install": "Natterpad-{}-Apple-silicon.dmg",  # signed too, though the app never downloads it
+}
 
 _PURPOSE = b"natterpad release 1\n"  # signed too, so a signature made for anything else is no use here
 _LARGEST_INSTALLER = 1_000_000_000

@@ -37,9 +37,6 @@ UninstalledAll=%1 was removed. Your settings, names and stats are kept in %%APPD
 Name: startup; Description: "Start Natterpad when I sign in"
 Name: commandline; Description: "Add the natterpad command to new terminals"
 
-[InstallDelete]
-Type: filesandordirs; Name: "{app}\_internal"
-
 [Files]
 Source: "dist\Natterpad\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "packaging\natterpad.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion
@@ -64,10 +61,17 @@ Filename: "{app}\Natterpad.exe"; Parameters: "--restarted"; Flags: nowait; Check
 Filename: "{app}\Natterpad.exe"; Parameters: "--stop"; RunOnceId: "StopNatterpad"
 
 [UninstallDelete]
+; What an interrupted update may have left.
+Type: filesandordirs; Name: "{app}\previous"
+Type: filesandordirs; Name: "{app}\replaced"
 ; The speech model, NVIDIA libraries and logs. The user's settings, names and stats in {userappdata}\Natterpad are kept.
 Type: filesandordirs; Name: "{localappdata}\Natterpad"
 
 [Code]
+var
+  AppFolder: String;  { empty until the old version is stopped }
+  Installed: Boolean;
+
 { True when Natterpad itself runs this installer, to update. }
 function StartAgain: Boolean;
 begin
@@ -118,8 +122,72 @@ begin
     RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
 end;
 
+{ Moves one part of the app. True as well if it isn't there. }
+function MovePart(Source, Target, Name: String): Boolean;
+begin
+  Result := not (FileExists(Source + '\' + Name) or DirExists(Source + '\' + Name))
+    or RenameFile(Source + '\' + Name, Target + '\' + Name);
+end;
+
+{ The old version waits in the folder "previous" until every new file is there. }
+function MoveAside: Boolean;
+var
+  Previous: String;
+begin
+  Previous := AppFolder + '\previous';
+  Result := not DirExists(AppFolder) or (ForceDirectories(Previous)
+    and MovePart(AppFolder, Previous, '_internal')
+    and MovePart(AppFolder, Previous, 'NatterpadCommand.exe')
+    and MovePart(AppFolder, Previous, 'Natterpad.exe'));
+end;
+
+{ Each part that waits there replaces the new one. The others were never moved. }
+procedure PutBackPart(Name: String);
+var
+  Previous: String;
+begin
+  Previous := AppFolder + '\previous';
+  if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then begin
+    DelTree(AppFolder + '\' + Name, True, True, True);
+    if not MovePart(Previous, AppFolder, Name) then
+      Log('Could not put back ' + Name);
+  end;
+end;
+
+procedure PutBack;
+begin
+  PutBackPart('_internal');
+  PutBackPart('NatterpadCommand.exe');
+  PutBackPart('Natterpad.exe');
+  RemoveDir(AppFolder + '\previous');
+end;
+
+{ Renamed first, so that old files that can't be deleted yet are never put back. }
+procedure ForgetPrevious;
+begin
+  DelTree(AppFolder + '\replaced', True, True, True);
+  if DirExists(AppFolder + '\previous') and not RenameFile(AppFolder + '\previous', AppFolder + '\replaced') then
+    DelTree(AppFolder + '\previous', True, True, True);
+  DelTree(AppFolder + '\replaced', True, True, True);
+end;
+
+procedure DeinitializeSetup;
+var
+  ExitCode: Integer;
+begin
+  if Installed or (AppFolder = '') then
+    Exit;
+  PutBack;
+  if StartAgain then
+    Exec(AppFolder + '\Natterpad.exe', '--restarted', '', SW_SHOWNORMAL, ewNoWait, ExitCode);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then begin
+    Installed := True;
+    ForgetPrevious;
+  end;
   if (CurStep = ssPostInstall) and not WizardIsTaskSelected('commandline') then
     RemoveCommandFromPath;
 end;
@@ -139,7 +207,15 @@ begin
   App := ExpandConstant('{app}\Natterpad.exe');
   if FileExists(App) then
     Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
-    { The app itself may be damaged, so ask Windows whether it is still running. }
-    if CheckForMutexes('Local\NatterpadRunning') then
-      Result := 'Natterpad is still running. Quit it from its icon near the clock, then try again.';
+  { The app itself may be damaged, so ask Windows whether it is still running. }
+  if CheckForMutexes('Local\NatterpadRunning') then begin
+    Result := 'Natterpad is still running. Quit it from its icon near the clock, then try again.';
+    Exit;
+  end;
+  AppFolder := ExpandConstant('{app}');
+  PutBack;  { if the last update was cut short }
+  if not MoveAside then begin
+    PutBack;
+    Result := 'A file of Natterpad is in use by another program. Close that program, then try again.';
+  end;
 end;

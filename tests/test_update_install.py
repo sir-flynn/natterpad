@@ -33,14 +33,16 @@ class MenuTest(UpdateCase):
         self.sessions = SimpleNamespace(wait_until_idle=lambda: None, resume=lambda: self.steps.append("resume"),
                                         pause=mock.Mock(side_effect=[False, True]))
 
-    def install(self, replace):
+    def install(self, replace, ready=True):
         @contextlib.contextmanager
         def prepare(release, _between):
             self.steps.append(str(release.version))
             yield replace
         updates = Updates(self.menu, prepare, lambda: None)
-        updates.start(self.sessions)
+        if ready:
+            updates.use(self.sessions)
         updates._install()
+        return updates
 
     def test_it_waits_for_the_phrase_and_then_replaces(self):
         self.install(lambda: self.steps.append("replace"))
@@ -48,6 +50,20 @@ class MenuTest(UpdateCase):
         self.assertEqual(self.sessions.pause.call_count, 2)
         shown = [call.args for call in self.menu.show_update.call_args_list]
         self.assertEqual([args[1:] for args in shown], [("Downloading 9.0.1…",), ("Installing 9.0.1…",), ()])
+
+    def test_a_version_where_dictation_never_starts_can_be_replaced(self):
+        self.install(lambda: self.steps.append("replace"), ready=False)
+        self.assertEqual(self.steps, [NEWER, "replace"])
+
+    def test_dictation_that_becomes_ready_during_the_swap_is_paused(self):
+        self.sessions.pause.side_effect = lambda: self.steps.append("pause")
+
+        @contextlib.contextmanager
+        def prepare(_release, _between):
+            yield lambda: updates.use(self.sessions)
+        updates = Updates(self.menu, prepare, lambda: None)
+        updates._install()
+        self.assertEqual(self.steps, ["pause", "resume"])
 
     def test_a_failure_is_told_and_dictation_goes_on(self):
         def fail():
@@ -78,6 +94,15 @@ class MacSwapTest(UpdateCase):
         self.calls = []
         self.patch(mock.patch.object(mac_update, "app_bundle", lambda: self.app))
         self.patch(mock.patch.object(mac_update, "start", self.calls.append))
+        if sys.platform != "darwin":
+            self.patch(mock.patch.object(mac_update, "_swap", self.swap))
+
+    def swap(self, one, other):
+        """What macOS does in one step."""
+        aside = self.folder / "aside"
+        one.rename(aside)
+        other.rename(one)
+        aside.rename(other)
 
     def make_app(self, app, version):
         program = app / "Contents/MacOS/Natterpad"

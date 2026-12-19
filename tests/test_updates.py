@@ -11,7 +11,7 @@ from nacl.signing import SigningKey
 from natterpad.updates import download, trust
 from natterpad.updates.download import fetch_small, save, verify
 from natterpad.updates.errors import Unreachable, UpdateError
-from natterpad.updates.manifest import read
+from natterpad.updates.manifest import INSTALLERS, read
 from natterpad.updates.releases import find_newer
 from natterpad.version import VERSION, Version, parse
 from tests.fake_github import content, redirect
@@ -73,7 +73,7 @@ class ReleaseTest(UpdateCase):
     def test_damaged_descriptions_are_refused_even_if_signed(self):
         for change in ({"version": "9.0.1-rc1"}, {"version": None}, {"commit": "main"}, {"commit": "A" * 40},
                        {"installers": {}}, {"installers": []},
-                       *({"installers": dict.fromkeys(("windows", "mac"), {"size": size, "sha256": checksum})}
+                       *({"installers": dict.fromkeys(INSTALLERS, {"size": size, "sha256": checksum})}
                          for size, checksum in ((-1, "a" * 64), (True, "a" * 64), ("9", "a" * 64), (2**40, "a" * 64),
                                                 (9, "a" * 63), (9, None)))):
             with self.subTest(change):
@@ -89,7 +89,7 @@ class ReleaseTest(UpdateCase):
         self.publish(signed(describe()))
         with mock.patch.object(trust, "PUBLIC_KEYS", ()):
             self.github.requests.clear()
-            with self.assertRaisesRegex(UpdateError, "no key"):
+            with self.assertRaisesRegex(UpdateError, "no key.*by hand, see https://"):
                 find_newer()
         self.assertEqual(self.github.requests, [])
 
@@ -132,6 +132,18 @@ class ReleaseTest(UpdateCase):
         self.github.answers[LATEST] = drip
         with mock.patch.object(download, "_SMALL_FILE_SECONDS", 0.3), self.assertRaisesRegex(Unreachable, "too long"):
             find_newer()
+
+    def test_slow_headers_are_given_up(self):
+        def drip(request):
+            for _ in range(50):
+                time.sleep(0.05)
+                request.wfile.write(b"H")
+                request.wfile.flush()
+        self.github.answers[LATEST] = drip
+        before = time.monotonic()
+        with mock.patch.object(download, "_SMALL_FILE_SECONDS", 0.3), self.assertRaisesRegex(Unreachable, "too long"):
+            find_newer()
+        self.assertLess(time.monotonic() - before, 1.5)
 
 
 class InstallerTest(UpdateCase):
