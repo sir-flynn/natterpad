@@ -31,7 +31,7 @@ def contrast(first, second):
 class PaletteTest(unittest.TestCase):
     def test_words_and_levels_stand_out(self):
         for text, behind in ((palette.THROAT, palette.POND), (palette.THROAT, palette.TOAD),
-                             (palette.QUIET, palette.POND), (palette.STRIPE, palette.POND), (palette.POND, palette.STRIPE),
+                             (palette.QUIET, palette.POND), (palette.POND, palette.STRIPE),
                              (palette.ALARM, palette.THROAT), (palette.CHARGING, palette.THROAT)):
             with self.subTest(text=text, behind=behind):
                 self.assertGreaterEqual(contrast(text, behind), 4.5)
