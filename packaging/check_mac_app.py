@@ -142,7 +142,7 @@ def grant_permissions() -> None:
     pump(3)
     screenshot("asks-for-accessibility")
     rows = edit_permissions("SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
-               f"AND client='{IDENTIFIER}'")
+                            f"AND client='{IDENTIFIER}'")
     check(rows != "2", "the entry left by an older build is replaced")
     permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready"), 60), "it restarts itself and becomes ready")
@@ -173,6 +173,7 @@ def dictate(speech: Path) -> None:
     screenshot("listening")
     sd.play(audio, rate, device=cable)
     sd.wait()
+    wait_until(lambda: boxes.read()["first"], 15)  # the test machines can be slower than speech
     during = boxes.read()["first"]
     press(CODES["F13"], False)
     pump(5)

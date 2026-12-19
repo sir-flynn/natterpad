@@ -15,10 +15,10 @@ from AppKit import (
 from PyObjCTools import AppHelper
 
 from ..config import STATS_FILE
+from ..dashboard import render
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
-from ..report import render
 from ..stats import load
 from . import command, login_item
 from .paths import LOG_FILE, REPORT_FILE

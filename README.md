@@ -7,9 +7,9 @@
 
 # VibeKey Dictation
 
-**Offline push-to-talk voice typing for Linux and [Windows](#install-on-windows), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
+**Offline push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
-[Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+[Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
@@ -29,11 +29,11 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
-- **Leaves your other keyboards alone.** Only the keypad is captured on Linux, and only F13 and F14 on Windows.
+- **Leaves your other keyboards alone.** Only the keypad is captured on Linux, and only F13 and F14 on Windows and Mac.
 
 ## Requirements
 
-These are for Linux. [Windows](#install-on-windows) needs only the keypad.
+These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a [Mac](#install-on-a-mac) also needs Apple silicon.
 
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
@@ -115,9 +115,51 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 **Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your settings, names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
 
+## Install on a Mac
+
+For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26 with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
+
+1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Mac`.
+3. Open the `.dmg` file and drag VibeKey to **Applications**.
+4. Open VibeKey from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
+5. Allow the two permissions below when asked. VibeKey restarts itself after the second one.
+6. Wait for the menu bar icon to turn amber. The first start downloads the speech model (about 150 MB).
+
+| Permission | Why |
+| --- | --- |
+| Microphone | To hear you. Only the AU05 is ever recorded. |
+| Accessibility | To type for you, see which window is in use, and notice that another key was pressed. |
+
+If macOS also asks for **Input Monitoring**, that is for noticing other keys too. The menu always lists any permission that is missing.
+
+macOS 27 is untested. It calls the second permission **Device Control and Data Access**, or **System & App Protection Override** from 27.3.
+
+**Menu bar icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
+
+**Settings:** choose **Settings** from the menu for a Terminal window where the [`vibekey` command](#settings) works. To use it in every terminal, choose **Add the vibekey Command to Terminal**, which asks for an administrator's password.
+
+**Updating:** quit VibeKey and replace it in Applications. Without an Apple developer signature, macOS treats each version as a new app, so expect to choose **Open Anyway** and allow the permissions again. If the Accessibility switch is on but VibeKey still asks for it, remove VibeKey from that list, then choose **Allow Accessibility** in its menu.
+
+**Limits:**
+
+- The talk and cancel keys are captured from every keyboard, because macOS doesn't say which one sent them. Print Screen, Scroll Lock and Pause on a PC keyboard count as F13, F14 and F15.
+- macOS can use F14 and F15 for screen brightness. VibeKey's keys come first while it runs, but Cancel may dim the screen when it doesn't.
+- It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `vibekey settings set model small.en`.
+- It doesn't listen or type while a password field is in use.
+- In Apple's Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it deletes one character.
+
+**Uninstall:** turn off **Start at Login**, quit VibeKey and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:
+
+```bash
+tccutil reset All io.github.sir-flynn.vibekey
+rm -r ~/Library/Application\ Support/VibeKey ~/Library/Logs/VibeKey
+sudo rm -f /usr/local/bin/vibekey
+```
+
 ## Settings
 
-The `vibekey` command works the same on Linux and Windows:
+The `vibekey` command works the same on Linux, Windows and Mac:
 
 ```bash
 vibekey settings                        # show every setting
@@ -140,7 +182,7 @@ vibekey restart                         # use the changes
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
 
-**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. Set the keypad to send the same key in Ulanzi Studio.
+**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 
 On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
 
@@ -157,7 +199,7 @@ vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json` or `%APPDATA%\VibeKey\stats.json`. To stop counting, run `vibekey settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`, `%APPDATA%\VibeKey\stats.json` or `~/Library/Application Support/VibeKey/stats.json`. To stop counting, run `vibekey settings set stats off`.
 
 ## Troubleshooting
 
@@ -174,6 +216,10 @@ Yes. Linux sees it as a USB keyboard and microphone. This project adds hold-to-t
 ### Does it work on Windows?
 
 Yes, there is [an installer](#install-on-windows) for Windows 10 and 11. It hasn't been tried with a real keypad yet.
+
+### Does it work on a Mac?
+
+Yes, there is [an app](#install-on-a-mac) for Macs with Apple silicon. It hasn't been tried with a real keypad yet.
 
 ### Does it work offline?
 
@@ -205,6 +251,8 @@ Not at the moment. It looks for the AU05 specifically.
 - On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On a Mac, VibeKey takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
+- The Mac's Accessibility permission would also let VibeKey control other apps, so install only a copy from this repository.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).
@@ -228,7 +276,7 @@ Then delete this folder and restart the computer, which removes the remaining ke
 uv run python -m unittest discover tests  # run the tests
 ```
 
-On Windows, `uv run python -m vibekey` runs it from source. [CI](.github/workflows/ci.yml) builds the installer with PyInstaller and Inno Setup.
+On Windows and Mac, `uv run python -m vibekey` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller.
 
 Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 

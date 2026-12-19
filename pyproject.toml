@@ -4,10 +4,10 @@ Repository = "https://github.com/sir-flynn/vibekey-linux-dictation"
 [project]
 name = "vibekey"
 version = "0.1.0"
-description = "Offline push-to-talk voice typing for Linux and Windows with the Ulanzi Vibe Key (AU05) and Whisper"
+description = "Offline push-to-talk voice typing for Linux, Windows and Mac with the Ulanzi Vibe Key (AU05) and Whisper"
 readme = "README.md"
 license = "MIT"
-keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "windows", "ulanzi", "vibekey"]
+keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "windows", "macos", "ulanzi", "vibekey"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faster-whisper==1.2.1",
