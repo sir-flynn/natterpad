@@ -1,5 +1,7 @@
 """Run with: uv run python -m unittest discover tests"""
+import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -8,7 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 from vibekey import stats
-from vibekey.report import duration, render, streaks, total
+from vibekey.dashboard import render
+from vibekey.summary import duration, streaks, total
+from vibekey.terminal import fit
 
 
 class StatsTest(unittest.TestCase):
@@ -94,6 +98,19 @@ class StatsTest(unittest.TestCase):
         self.assertRegex(shown, r"Time saved +0m 30s")
         self.assertIn("No stats yet", render(stats.empty(), date(2026, 12, 19)))
         self.assertEqual([duration(59.6), duration(3700), duration(-5)], ["1m 00s", "1h 01m", "-0m 05s"])
+
+    def test_colour_changes_nothing_but_colour(self):
+        self.record("one two three ")
+        data = stats.load(self.path)
+        plain, coloured = (render(data, date(2026, 12, 19), colour=colour) for colour in (False, True))
+        self.assertNotIn("\033", plain)
+        self.assertEqual(re.sub(r"\033\[[0-9;]*m", "", coloured), plain)
+        self.assertLessEqual(max(map(len, plain.splitlines())), 79)
+
+    def test_plain_characters_where_blocks_cannot_be_shown(self):
+        self.record("one two three ")
+        with mock.patch("sys.stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252")):
+            fit(render(stats.load(self.path), date(2026, 12, 19))).encode("cp1252")
 
 
 if __name__ == "__main__":

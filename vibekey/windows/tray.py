@@ -14,7 +14,7 @@ from ..config import STATS_FILE
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
-from ..report import render
+from ..dashboard import render
 from ..stats import load
 from .environment import fresh_environment
 from .paths import LOG_FILE, REPORT_FILE

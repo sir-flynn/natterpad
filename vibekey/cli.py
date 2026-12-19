@@ -4,6 +4,7 @@ import logging
 import sys
 
 from . import names, report, settings
+from .terminal import Pen, use_colour
 
 if sys.platform == "win32":
     from .windows.control import restart
@@ -54,10 +55,15 @@ def _settings_help() -> str:
 
 
 def _show_settings() -> None:
+    """Every setting, with the changed ones standing out."""
+    pen = Pen(use_colour())
+    print()
     for name, item in settings.SETTINGS.items():
+        value = settings.get(name)
+        shown = f"{value:<12}" if value == item.default else pen.bar(f"{value:<12}")
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
-        print(f"{name:<12}{settings.get(name):<12}{item.help}{source}")
-    print("\nChange one with `vibekey settings set NAME VALUE`, for example: vibekey settings set talk-key F15")
+        print(f"  {pen.heading(f'{name:<12}')}{shown}{pen.quiet(item.help + source)}")
+    print("\n  Change one with: vibekey settings set talk-key F15\n")
 
 
 def _set(options: argparse.Namespace) -> None:
