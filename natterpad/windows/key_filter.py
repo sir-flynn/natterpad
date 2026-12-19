@@ -22,6 +22,10 @@ class _HeldKey:
         self.held = False
         self._last_down = 0
 
+    def surely_up(self, time_ms: int) -> bool:
+        """Let go of, or not seen for so long that its release was missed."""
+        return not self.held or (time_ms - self._last_down) % 2**32 >= _REPEAT_MS
+
     def down(self, time_ms: int) -> bool:
         """True for a new press, False for an auto-repeat."""
         repeat = self.held and (time_ms - self._last_down) % 2**32 < _REPEAT_MS
@@ -46,8 +50,10 @@ class KeyFilter:
 
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False) -> bool:
         """Returns True when the event must not reach the focused window."""
-        if not self._talk.held and not self._cancel.held:
+        if self._wanted != (self._talk_code, self._cancel_code) \
+                and self._talk.surely_up(time_ms) and self._cancel.surely_up(time_ms):
             self._talk_code, self._cancel_code = self._wanted
+            self._talk, self._cancel = _HeldKey(), _HeldKey()
         if vk == self._talk_code:
             self._handle_talk(down, time_ms)
             return True

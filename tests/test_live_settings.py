@@ -42,6 +42,24 @@ class LiveSettingsTest(SettingsCase):
                 self.assertTrue(settings.is_on("stats"))
         self.assertEqual(len(logs.output), 1)
 
+    def test_a_damaged_file_changes_nothing(self):
+        settings.change("talk-key", "F15")
+        self.assertEqual(settings.get("talk-key"), "F15")
+        settings.settings_file().write_text('{"talk-key": "F15",}')
+        with self.assertLogs("natterpad.settings", "WARNING"):
+            self.assertEqual(settings.get("talk-key"), "F15")
+
+    @unittest.skipIf(sys.platform == "darwin", "no pop-up there yet")
+    def test_a_release_goes_to_the_session_that_was_pressed(self):
+        live, popup = mock.Mock(busy=False), mock.Mock(busy=False)
+        sessions = Sessions(live, popup)
+        sessions.press()
+        settings.change("display", "popup")
+        self.assertTrue(sessions.choose())  # the phrase ended early, with the key still held
+        sessions.release()
+        live.release.assert_called_once()
+        popup.release.assert_not_called()
+
     def test_a_change_is_tried_until_it_is_accepted(self):
         answers = iter([False, True])
         used = ["on"]
@@ -80,6 +98,14 @@ class LinuxTest(SettingsCase):
         keypad._held.clear()
         self.assertTrue(keypad._handle_key(e.KEY_F15, 1))
         self.assertEqual(seen, ["press", "release", "press"])
+
+    def test_a_held_cancel_key_stays_the_cancel_key(self):
+        keypad = Keypad(mock.Mock(), mock.Mock(), self.fail, self.fail, lambda: None, self.fail)
+        self.assertTrue(keypad._handle_key(e.KEY_F14, 1))
+        settings.change("cancel-key", "F16")
+        self.assertTrue(keypad._handle_key(e.KEY_F14, 2))
+        self.assertTrue(keypad._handle_key(e.KEY_F14, 0))
+        self.assertFalse(keypad._handle_key(e.KEY_F14, 1))
 
     def test_a_bad_model_keeps_the_old_one(self):
         transcriber, sessions, popup = mock.Mock(), mock.Mock(), mock.Mock()

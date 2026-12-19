@@ -4,6 +4,7 @@ import logging
 import sys
 
 from . import names, report, settings
+from .settings_watch import MODEL_SETTINGS
 from .terminal import Pen, use_colour
 
 if sys.platform == "win32":
@@ -16,7 +17,6 @@ else:
     from .linux.battery import ask
     from .linux.control import restart
 
-_MODEL_SETTINGS = {"model", "device", "compute"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -96,7 +96,7 @@ def _reset(options: argparse.Namespace) -> None:
 
 def _loading(name: str | None) -> str:
     """Everything else is in use within a second."""
-    return " Natterpad is loading it, and uses the old one until then." if name in _MODEL_SETTINGS else ""
+    return " Natterpad is loading it, and uses the old one until then." if name in MODEL_SETTINGS else ""
 
 
 def _add_name(options: argparse.Namespace) -> None:

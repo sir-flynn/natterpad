@@ -15,7 +15,7 @@ from ..dictation import Dictation
 from ..popup import notice
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
-from ..settings_watch import watch
+from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .battery import ask
@@ -50,6 +50,7 @@ def change_model(transcriber: Transcriber, sessions: Sessions, popup: HelperPopu
         log.exception("could not load the new speech model; keeping the old one")
         popup.show(notice("The new speech model could not be loaded, so the old one is still in use."))
         return True
+    sessions.wait_until_idle()  # a slow model allows a phrase more time than a fast one
     transcriber.use(model)
     sessions.use_stale_seconds(STALE_SECONDS[model.model.device])
     log.info("using the new speech model")
@@ -61,14 +62,15 @@ def main() -> None:
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash dump could hold dictated words
     _locks = claim_instance(), claim_old_instance()  # held until the process ends
     jobs: queue.Queue = queue.Queue()
+    loading = values(MODEL_SETTINGS)
     model = load_model()
     popup = HelperPopup()
     transcriber = Transcriber(model)
     session = make_sessions(jobs, popup, STALE_SECONDS[model.model.device])
     battery = BatteryMonitor(ask, lambda: session.busy, popup)
     battery.start()
-    watch(("display",), session.choose)
-    watch(("model", "device", "compute"), lambda: change_model(transcriber, session, popup))
+    watch(("display",), values(("display",)), session.choose)
+    watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, transcriber, session, partial(os._exit, 1), battery.phrase_done))
     worker.start()

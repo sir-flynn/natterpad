@@ -30,6 +30,13 @@ class KeyFilterTest(unittest.TestCase):
         self.assertFalse(self.keys.handle(0xAF, True, 0))
         self.assertEqual(self.seen, [])
 
+    def test_keys_change_after_a_missed_release(self):
+        self.keys.handle(0x7C, True, 0)
+        self.keys.use("F15", "F14")
+        self.assertFalse(self.keys.handle(0x7E, True, 1000), "it may still be held")
+        self.assertTrue(self.keys.handle(0x7E, True, 2000))
+        self.assertEqual(self.seen, [Action.PRESS, Action.OTHER, Action.PRESS])
+
     def test_keys_change_once_the_old_ones_are_up(self):
         self.assertTrue(self.keys.handle(0x7C, True, 0))
         self.keys.use("F15", "none")

@@ -9,15 +9,15 @@ from .settings import get
 log = logging.getLogger(__name__)
 
 _EVERY = 1.0
+MODEL_SETTINGS = ("model", "device", "compute")
 
 
-def watch(names: tuple[str, ...], apply: Callable[[], bool]) -> None:
-    """Call apply after any of these settings changes, and again until it returns True.
+def watch(names: tuple[str, ...], used: list[str], apply: Callable[[], bool]) -> None:
+    """Call apply when these settings differ from the values in use, and again until it returns True.
 
     Settings that are read each time they are needed don't have to be watched.
     """
-    values = _values(names)
-    threading.Thread(target=_watch, args=(names, values, apply), name="settings", daemon=True).start()
+    threading.Thread(target=_watch, args=(names, used, apply), name="settings", daemon=True).start()
 
 
 def _watch(names: tuple[str, ...], used: list[str], apply: Callable[[], bool]) -> None:
@@ -28,7 +28,7 @@ def _watch(names: tuple[str, ...], used: list[str], apply: Callable[[], bool]) -
 
 def check(names: tuple[str, ...], used: list[str], apply: Callable[[], bool]) -> list[str]:
     """One look. Returns the values now in use."""
-    wanted = _values(names)
+    wanted = values(names)
     if wanted == used:
         return used
     try:
@@ -38,5 +38,5 @@ def check(names: tuple[str, ...], used: list[str], apply: Callable[[], bool]) ->
         return wanted
 
 
-def _values(names: tuple[str, ...]) -> list[str]:
+def values(names: tuple[str, ...]) -> list[str]:
     return [get(name) for name in names]

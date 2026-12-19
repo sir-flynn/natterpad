@@ -173,6 +173,50 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(self.screen.windows["first"], "First one. Second. ")
         self.assertEqual(self.screen.queue, ["Second."])
 
+    def queue_for_two_windows(self, second_window):
+        """One phrase waits for the first window while the user is in the second."""
+        self.session.add_words(self.rec, "alpha")
+        self.screen.focused = "second"
+        self.session.settle(self.rec, "Alpha.", lambda: None)
+        self.session.finish_job(self.rec)
+        other = self.start()
+        other.window = second_window
+        self.session.add_words(other, "beta")
+        return other
+
+    def test_a_phrase_of_unknown_place_keeps_its_turn(self):
+        other = self.queue_for_two_windows(None)
+        self.screen.focused = "first"
+        self.assertTrue(self.settle("Beta.", other))
+        self.assertEqual(self.screen.windows, {"first": "Alpha. Beta. ", "second": ""})
+
+    def test_returning_after_another_phrase_was_typed_still_pauses(self):
+        other = self.queue_for_two_windows("second")
+        type_at_once = self.screen.type
+
+        def type_slowly(text):
+            time.sleep(0.7)  # longer than the pause after returning to a window
+            type_at_once(text)
+            if other.screen:  # so this is the last word
+                self.screen.focused = "first"
+
+        self.session.add_words(other, "gamma")
+        with mock.patch.object(self.screen, "type", type_slowly):
+            self.assertTrue(self.settle("Beta gamma", other))
+            returned = time.monotonic()
+            self.session.wait_until_typed(5)
+        self.assertEqual(self.screen.windows, {"first": "Alpha. ", "second": "Beta gamma "})
+        self.assertGreater(self.rec.typed_at - returned, 1.1, "0.5 s before typing, and 0.7 s to type")
+
+    def test_cancelling_all_of_a_waiting_phrase_drops_it(self):
+        self.queue_for_two_windows("second")
+        self.session.cancel()
+        self.assertEqual(self.screen.queue, ["Alpha.", ""])
+        self.session.cancel()
+        self.session.wait_until_typed(1)
+        self.assertEqual(self.screen.queue, [""])
+        self.assertEqual(self.session._finished, [])
+
     def test_a_typing_failure_does_not_stop_later_phrases(self):
         self.session.add_words(self.rec, "lost")
         with mock.patch.object(self.screen, "type", side_effect=OSError("no keyboard")), \

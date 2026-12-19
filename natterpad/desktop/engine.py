@@ -12,7 +12,7 @@ from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
 from ..sessions import Sessions
-from ..settings_watch import watch
+from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .actions import Action
@@ -23,6 +23,8 @@ from .phrase_watch import PhraseWatch, Pointer, WatchedFocus
 from .typer import RememberingTyper
 
 log = logging.getLogger(__name__)
+
+KEY_SETTINGS = ("talk-key", "cancel-key")
 
 
 class StartError(Exception):
@@ -91,6 +93,7 @@ class Engine(ABC):
     def _start(self) -> None:
         self._microphone.prepare()
         self._status.show(Look.BUSY, "Loading the speech model")
+        loading = values(MODEL_SETTINGS)
         model, gpu_failed = self._load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
         stale_seconds = STALE_SECONDS[model.model.device]
@@ -101,11 +104,12 @@ class Engine(ABC):
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, self._transcriber, self._session, self._on_fatal,
                                self._phrase_done)).start()
+        keys = values(KEY_SETTINGS)
         self._start_keys(self._actions.put)
         self._ready_text = _ready_text(model, gpu_failed)
-        watch(("display",), self._session.choose)
-        watch(("talk-key", "cancel-key"), self._try_keys)
-        watch(("model", "device", "compute"), self._change_model)
+        watch(("display",), values(("display",)), self._session.choose)
+        watch(KEY_SETTINGS, keys, self._try_keys)
+        watch(MODEL_SETTINGS, loading, self._change_model)
         log.info("dictation ready")
         self._status.show(Look.READY, self._ready_text, notify=True)
 
@@ -127,16 +131,20 @@ class Engine(ABC):
         return True
 
     def _change_model(self) -> bool:
-        """The old model is used until the new one is ready, and kept if that fails."""
+        """The old model is used until the new one is ready, and kept if that fails. False during a phrase."""
+        if self._session.busy:
+            return False
         self._downloading = False
         self._status.show(Look.BUSY, "Loading the new speech model")
         try:
-            model, gpu_failed = self._load_model(self._show_download)
+            model, gpu_failed = self._load_model(lambda *news: self._session.busy or self._show_download(*news))
         except Exception:
             log.exception("could not load the new speech model; keeping the old one")
+            self._session.wait_until_idle()
             self._status.show(Look.PROBLEM, "The new speech model could not be loaded. Still using the old one.",
                               notify=True)
             return True
+        self._session.wait_until_idle()  # a slow model allows a phrase more time than a fast one
         self._transcriber.use(model)
         self._session.use_stale_seconds(STALE_SECONDS[model.model.device])
         self._ready_text = _ready_text(model, gpu_failed)

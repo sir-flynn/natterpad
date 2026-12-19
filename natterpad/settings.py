@@ -20,6 +20,7 @@ _OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WI
                else ("Pause", "ScrollLock", "Insert", "Escape", "PrintScreen"))
 KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
 NO_KEY = "none"
+_last_good: dict[Path, dict] = {}
 
 
 def config_dir() -> Path:
@@ -131,7 +132,7 @@ def overridden(name: str) -> bool:
 
 
 def saved() -> dict:
-    """The settings file's contents, or nothing if it is damaged. Cheap, so ask each time one is needed."""
+    """The settings file's contents, or the last good ones if it is damaged. Cheap, so ask each time one is needed."""
     path = settings_file()
     try:
         now = path.stat()
@@ -141,13 +142,13 @@ def saved() -> dict:
 
 
 @lru_cache(maxsize=1)
-def _saved(_path: Path, _version: tuple[int, ...]) -> dict:
-    """Read again only when the file is a different one."""
+def _saved(path: Path, _version: tuple[int, ...]) -> dict:
+    """Read again only when the file is a different one. A slip while editing it changes nothing."""
     try:
-        return _read()
+        _last_good[path] = _read()
     except (OSError, ValueError) as err:
-        log.warning("%s; using the defaults", err)
-        return {}
+        log.warning("%s; using the %s", err, "settings from before that" if path in _last_good else "defaults")
+    return _last_good.get(path, {})
 
 
 def change(name: str, value: str) -> str:

@@ -52,6 +52,7 @@ class Keypad:
         self._talk: int | None = None
         self._cancel: int | None = None
         self._ptt = False
+        self._cancelling = False
         self._held: set[int] = set()
         dev.grab()
 
@@ -70,7 +71,7 @@ class Keypad:
         """Returns True if this key is consumed and must not reach the focused window."""
         if code in self._held:
             return False  # its press was passed on, so its release must be too
-        if not self._ptt:
+        if not self._ptt and not self._cancelling:
             self._talk, self._cancel = (_CODES[key] for key in keys())
         if code == self._talk:
             if value == 1 and not self._ptt:
@@ -80,6 +81,7 @@ class Keypad:
                 self._end_ptt()
             return True
         if code == self._cancel:
+            self._cancelling = bool(value)
             if value == 1:
                 _safe(self._on_cancel)
             return True

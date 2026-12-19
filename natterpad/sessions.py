@@ -1,10 +1,13 @@
 """Dictation in whichever way the `display` setting says."""
 import threading
+import time
 from collections.abc import Callable
 
 from .dictation import Dictation
 from .popup_session import PopupDictation
 from .settings import get
+
+_POLL = 0.1
 
 
 class Sessions:
@@ -16,6 +19,7 @@ class Sessions:
         self._live = live
         self._popup = popup
         self._popup_works = popup_works
+        self._pressed = live  # took the last key press, so the release is for it too
         self._lock = threading.Lock()  # held while a phrase starts or the session changes
         self.choose()
 
@@ -32,16 +36,21 @@ class Sessions:
         for session in filter(None, (self._live, self._popup)):
             session.stale_seconds = seconds
 
+    def wait_until_idle(self) -> None:
+        while self.busy:
+            time.sleep(_POLL)
+
     @property
     def busy(self) -> bool:
         return self.current.busy
 
     def press(self) -> None:
         with self._lock:
-            self.current.press()
+            self._pressed = self.current
+            self._pressed.press()
 
     def release(self) -> None:
-        self.current.release()
+        self._pressed.release()
 
     def cancel(self) -> None:
         self.current.cancel()

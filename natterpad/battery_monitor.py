@@ -60,6 +60,8 @@ class BatteryMonitor:
             self._phrase_done.wait(_EVERY)
             self._phrase_done.clear()
             time.sleep(_SETTLE)
+            while self._busy():  # such as a long phrase that is still being typed
+                time.sleep(_SETTLE)
 
     def check(self) -> None:
         now = time.monotonic()

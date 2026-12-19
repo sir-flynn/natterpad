@@ -134,11 +134,15 @@ class PopupDictation(Dictation):
     def _deliver(self, phrase: _Finished, earlier: list[_Finished]) -> bool:
         """Type this phrase if it is its turn. True once it has been dealt with."""
         rec, on_typed = phrase
-        if any(other.window == rec.window for other, _ in earlier):
+        focused = self._focus.window() if earlier else None
+        if any(other.window in {rec.window, focused} for other, _ in earlier):
             rec.ready_at = time.monotonic()
             return False
+        typed_before = rec.typed_at
         try:
-            typed = self._sync(rec)
+            typed = not rec.text.strip() or self._sync(rec)  # every word may have been cancelled
+            if rec.typed_at != typed_before:
+                self._pause_others(rec)
             if not typed and time.monotonic() - max(rec.ready_at, rec.typed_at) < RESUME_SECONDS:
                 return False
             if not typed:
@@ -151,6 +155,13 @@ class PopupDictation(Dictation):
         self._show(rec if typed and rec.screen else None)
         on_typed()
         return True
+
+    def _pause_others(self, typed: Recording) -> None:
+        """Nobody watched for their windows meanwhile, so they wait as if theirs had just been focused again."""
+        with self._lock:
+            for rec, _ in self._finished:
+                if rec.window != typed.window:
+                    rec.away_at = time.monotonic()
 
     def _elsewhere(self, rec: Recording) -> bool:
         """A whole phrase is at stake, so going from an app that reports no focus to one that does counts too."""
