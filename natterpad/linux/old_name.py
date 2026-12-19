@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+from itertools import count
 from pathlib import Path
 from typing import TextIO
 
@@ -23,31 +24,37 @@ _LAUNCHER = Path(__file__).parents[2] / "run.sh"
 
 def claim_old_instance() -> TextIO:
     """Exit if the old version is running, and keep it from starting."""
-    return claim_instance(_OLD, "The old version, VibeKey, is still running. Stop it with: "
-                                "systemctl --user stop vibekey. Then run ./install.sh")
+    return claim_instance(_OLD, "VibeKey is still running, or left files to move. Stop dictation with: "
+                                "systemctl --user stop vibekey natterpad. Then run ./install.sh")
 
 
 def move_data() -> None:
-    """Move settings, names and stats. Each move is one rename, so an interrupted run can just be repeated."""
-    if _left_to_move():
+    """Move settings, names and stats. Each step is one rename, so an interrupted run can just be repeated."""
+    if _old_folders():
         with claim_old_instance():
-            for source, target in _left_to_move():
-                source.rename(target)
+            for old, new in _old_folders():
+                _move_folder(old, new)
+    ignored = [name for name in os.environ if name.startswith("VIBEKEY_")]
+    if ignored:
+        print(f"Ignoring {', '.join(ignored)}. Run ./install.sh, or rename to NATTERPAD_.", file=sys.stderr)
 
 
-def _left_to_move() -> list[tuple[Path, Path]]:
-    """The whole folder if there is no new one yet, or else only the files that the new one lacks."""
-    moves = []
-    for old, new in _folders():
-        if old.is_dir() and not os.path.lexists(new):
-            moves.append((old, new))
-        elif old.is_dir():
-            moves += [(item, new / item.name) for item in old.iterdir() if not os.path.lexists(new / item.name)]
-    return moves
+def _old_folders() -> list[tuple[Path, Path]]:
+    folders = ((new.with_name(_OLD), new) for new in sorted({config_dir(), STATS_FILE.parent}))
+    return [(old, new) for old, new in folders if old.is_dir()]
 
 
-def _folders() -> list[tuple[Path, Path]]:
-    return [(new.with_name(_OLD), new) for new in sorted({config_dir(), STATS_FILE.parent})]
+def _move_folder(old: Path, new: Path) -> None:
+    """Newer files win. Old ones that they replace are set aside, so that they can't come back later."""
+    if not os.path.lexists(new):
+        old.rename(new)
+        return
+    for item in list(old.iterdir()):
+        if not os.path.lexists(new / item.name):
+            item.rename(new / item.name)
+    aside = next(path for number in count(1) if not os.path.lexists(path := old.with_name(f"{_OLD}-old-{number}")))
+    old.rename(aside)
+    print(f"Natterpad already had its own files, so the old ones are kept in {aside}", file=sys.stderr)
 
 
 def move_install() -> None:
@@ -66,7 +73,11 @@ def move_install() -> None:
     if launcher:
         _OLD_UNIT.unlink()
         print("Moved the old vibekey service to natterpad.")
-    _report_leftovers()
+    elif _OLD_UNIT.exists():
+        print(f"Left {_OLD_UNIT} alone, because it was changed. If it starts this project, run: "
+              "systemctl --user disable --now vibekey", file=sys.stderr)
+    if _OLD_RULE.exists():
+        print(f"The old udev rule is no longer needed. Remove it with: sudo rm {_OLD_RULE}")
 
 
 def _old_launcher() -> str | None:
@@ -92,14 +103,6 @@ def _copy_drop_ins() -> None:
         temporary.write_bytes(source.read_bytes().replace(b"VIBEKEY_", b"NATTERPAD_"))
         shutil.copymode(source, temporary)
         temporary.replace(target)
-
-
-def _report_leftovers() -> None:
-    for old, new in _folders():
-        for item in old.glob("*"):
-            print(f"Kept {item}, because {new} already has its own.")
-    if _OLD_RULE.exists():
-        print(f"The old udev rule is no longer needed. Remove it with: sudo rm {_OLD_RULE}")
 
 
 if __name__ == "__main__":

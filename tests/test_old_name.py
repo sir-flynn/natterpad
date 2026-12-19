@@ -101,8 +101,14 @@ class OldNameTest(unittest.TestCase):
         for _ in range(2):
             self.assertIn("F16", self.succeed(self.app / "run.sh", "settings"))
         self.assertEqual((new.parent / "names.txt").read_text(), "Ada\n")
-        self.assertIn("F15", (self.config / "vibekey/settings.json").read_text())
-        self.assertIn("Kept", self.succeed(self.app / "install.sh"))
+        self.assertIn("F15", (self.config / "vibekey-old-1/settings.json").read_text())
+        self.assertFalse((self.config / "vibekey").exists())
+        new.unlink()
+        self.assertNotIn("F15", self.succeed(self.app / "run.sh", "settings"))
+
+    def test_old_variables_are_not_ignored_silently(self):
+        self.environment["VIBEKEY_STATS"] = "off"
+        self.assertIn("VIBEKEY_STATS", self.run_script(self.app / "run.sh").stderr)
 
     def test_nothing_moves_while_the_old_version_runs(self):
         self.old_install()
@@ -155,7 +161,7 @@ class OldNameTest(unittest.TestCase):
         unit, link = self.units / "vibekey.service", self.commands / "vibekey"
         unit.write_text("[Service]\nExecStart=/usr/bin/other\n")
         link.symlink_to("/usr/bin/other")
-        self.succeed(self.app / "install.sh")
+        self.assertIn("alone", self.run_script(self.app / "install.sh").stderr)
         self.assertTrue(unit.exists() and link.is_symlink())
         self.assertNotIn("vibekey", self.calls.read_text())
 
