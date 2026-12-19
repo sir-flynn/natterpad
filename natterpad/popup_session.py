@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
-_PROMPT = 0.5  # nobody presses the key and then changes window sooner than this
+_PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
 _UNPLACED: Card = ((" [Can't tell which window this is for]", False),)
 _ENTER: Card = ((" [Enter]", False),)  # shown after a phrase that Confirm was pressed for
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
@@ -215,6 +215,10 @@ class PopupDictation(Dictation):
                     rec.expires_at = now + RESUME_SECONDS
                 else:
                     rec.away_at = now
+
+    def _may_be_for(self, rec: Recording, window: str) -> bool:
+        still_looking = rec.window is None and not rec.unplaced
+        return still_looking or rec.window == window
 
     def _elsewhere(self, rec: Recording) -> bool:
         """A whole phrase is at stake, so a phrase of unknown place is typed only while the focus is unknown too."""

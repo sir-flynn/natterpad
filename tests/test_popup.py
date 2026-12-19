@@ -172,6 +172,19 @@ class PopupSessionTest(unittest.TestCase):
         self.settle("Run.")
         self.assertEqual(self.screen.windows["first"], "Run. \n")
 
+    def test_confirm_and_cancel_when_the_focus_lookup_fails(self):
+        self.session.add_words(self.rec, "run the tests")
+        with mock.patch.object(self.screen, "window", iter(["first", None, None]).__next__):
+            self.assertTrue(self.session.confirm(), "one lookup is enough")
+            self.session.cancel()
+        self.assertFalse(self.rec.confirm)
+
+    def test_confirm_waits_while_the_window_is_still_being_looked_up(self):
+        self.rec.window = None
+        self.assertTrue(self.session.confirm())
+        self.rec.confirm, self.rec.unplaced = False, True
+        self.assertFalse(self.session.confirm(), "it will not be typed, so there is nothing to wait for")
+
     def test_confirm_during_a_phrase_without_words(self):
         self.assertTrue(self.session.confirm())
         self.session.revert(self.rec)

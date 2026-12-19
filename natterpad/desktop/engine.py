@@ -182,8 +182,11 @@ class Engine(ABC):
         """Press it where the user did, once no other key is held that would change what it does."""
         self._disturb()
         deadline = time.monotonic() + _ENTER_WAIT
-        while self._focus.window() == window and not self._typer.enter() and time.monotonic() < deadline:
+        while self._focus.window() == window and time.monotonic() < deadline:
+            if self._typer.enter():
+                return
             time.sleep(0.01)
+        log.warning("Enter was not passed on, because the window changed or another key was held")
 
     def _record(self) -> Recording | None:
         recording = self._microphone.start_recording()
