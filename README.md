@@ -7,7 +7,7 @@
 
 # VibeKey Linux Dictation
 
-**Offline push-to-talk voice typing for Linux, using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
+**Offline push-to-talk voice typing for Linux and [Windows](#install-on-windows), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
 Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
@@ -27,9 +27,11 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
-- **Leaves your other keyboards alone.** Only the keypad is captured.
+- **Leaves your other keyboards alone.** Only the keypad is captured on Linux, and only F13 and F14 on Windows.
 
 ## Requirements
+
+These are for Linux. [Windows](#install-on-windows) needs only the keypad.
 
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
@@ -80,9 +82,41 @@ The first start downloads the speech model (about 1.6 GB) from Hugging Face. Wat
 journalctl --user -u vibekey -f
 ```
 
+## Install on Windows
+
+For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
+
+1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml), and download and unzip `VibeKey-Setup`.
+3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
+4. Wait for the tray icon near the clock to turn green. The first start downloads what your computer needs:
+
+| | With an NVIDIA GPU | Without |
+| --- | --- | --- |
+| Speech model | `large-v3-turbo`, 1.6 GB | `small.en`, 0.5 GB, less accurate but faster |
+| NVIDIA libraries | 1.2 GB, or 1.8 GB on disk | none |
+
+If the GPU doesn't work, VibeKey uses the CPU instead.
+
+**Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your names list, the log, Restart and Quit. Restart after changing the names.
+
+**Settings:** VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. To choose a model or device, set the [variables below](#configuration) as Windows user environment variables and restart VibeKey. `VIBEKEY_DEVICE` defaults to `auto`.
+
+**Limits:**
+
+- It can't type into programs running as administrator, or notice its keys while one is focused.
+- F13 and F14 from any keyboard are captured, because Windows doesn't say which one sent them.
+- In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
+
+**Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
+
+**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your names in `%APPDATA%\VibeKey`.
+
 ## Configuration
 
-**Names:** add them to `SPELLINGS` in `vibekey/config.py`.
+These steps are for Linux.
+
+**Names:** list them in `~/.config/vibekey/names.txt`, one per line, written exactly as they should be typed. The file replaces the built-in list in `vibekey/names.py`.
 
 **Model and device:** run `systemctl --user edit vibekey` and set any of these variables:
 
@@ -110,7 +144,7 @@ systemctl --user restart vibekey
 
 - **Keys do nothing:** replug the dongle, or log out and back in, so the new permissions apply.
 - **`AU05 microphone not present` in the log:** check that the dongle's microphone appears in your sound settings.
-- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/focus.py`.
+- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/linux/focus.py`.
 
 ## FAQ
 
@@ -141,16 +175,17 @@ Not at the moment. It looks for the AU05 specifically.
 ## Privacy and security
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
-- The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
+- The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the phrase is finished where you left it. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. For the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
-- It can't tell if you press Enter, move the cursor or change browser tabs while you are still talking, so a later correction could then edit the wrong text.
-- Window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking, so a later correction could then edit the wrong text.
+- On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
+- On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so a later correction can't edit the wrong text.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).
 
-## Uninstall
+## Uninstall on Linux
 
 ```bash
 systemctl --user disable --now vibekey
@@ -166,6 +201,8 @@ Then delete this folder and restart the computer, which removes the remaining ke
 ./run.sh                                  # run in the foreground (stop the service first)
 uv run python -m unittest discover tests  # run the tests
 ```
+
+On Windows, `uv run python -m vibekey` runs it from source. [CI](.github/workflows/ci.yml) builds the installer with PyInstaller and Inno Setup.
 
 Issues and pull requests are welcome.
 

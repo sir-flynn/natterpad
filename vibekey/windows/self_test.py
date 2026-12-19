@@ -1,6 +1,7 @@
 """Checks an installed copy without a keypad: libraries, keyboard hook, and a transcription."""
 import logging
 import re
+import time
 import wave
 
 import numpy as np
@@ -22,8 +23,13 @@ def run_self_test(wav: str, expected: str) -> int:
         log.info("self-test: keyboard hook installed, %d audio devices", len(sd.query_devices()))
         transcriber = Transcriber(load_model(_log_download))
         audio = _read_wav(wav)
-        live, _ = transcriber.extend(audio, 0.0, final=True)
-        for name, text in (("live", live), ("review", transcriber.review(audio))):
+        checks = {"live": lambda: transcriber.extend(audio, 0.0, final=True)[0],
+                  "review": lambda: transcriber.review(audio)}
+        for name, transcribe in checks.items():
+            started = time.monotonic()
+            text = transcribe()
+            log.info("self-test: %s transcription took %.1fs for %.1fs of speech", name,
+                     time.monotonic() - started, len(audio) / SAMPLE_RATE)
             if _words(text) != _words(expected):
                 log.error("self-test: the %s transcription does not match", name)
                 return 1

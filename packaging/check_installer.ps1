@@ -30,10 +30,10 @@ function Wait-Ready {
 
 $setup = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'the installer succeeds without prompts'
+Write-Host ('Installed size: {0:N0} MB' -f ((Get-ChildItem $app -Recurse | Measure-Object Length -Sum).Sum / 1MB))
 Assert (Test-Path "$app\VibeKey.exe") 'the app is in the user''s own folder'
 Assert ((Get-ItemPropertyValue $runKey VibeKey) -eq "`"$app\VibeKey.exe`"") 'the app starts at sign-in'
 
-$env:VIBEKEY_MODEL = 'tiny.en'
 & "$PSScriptRoot\speech.ps1" -Path "$env:TEMP\speech.wav" -Words $Words
 Assert ((Invoke-App "$app\VibeKey.exe" '--self-test', "`"$env:TEMP\speech.wav`"", "`"$Words`"") -eq 0) 'the self-test passes'
 Get-Content $log | Out-Host
