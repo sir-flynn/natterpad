@@ -6,14 +6,10 @@ import time
 from evdev import UInput
 from evdev import ecodes as e
 
+from ..characters import NORMALISE
 from .focus import focused_app_name, modifier_for_app
 
 log = logging.getLogger(__name__)
-
-_NORMALISE = str.maketrans({
-    "‘": "'", "’": "'", "“": '"', "”": '"',
-    "–": "-", "—": "-", "…": "...", "\n": " ", "\t": " ",
-})
 
 _PLAIN = {
     " ": e.KEY_SPACE, "-": e.KEY_MINUS, "=": e.KEY_EQUAL, "[": e.KEY_LEFTBRACE,
@@ -28,11 +24,6 @@ _SHIFTED = {
     "|": e.KEY_102ND,
 }
 _KEY_DELAY = 0.008
-
-
-def typeable(text: str) -> str:
-    """The characters that will actually be sent, in order."""
-    return "".join(char for char in text.translate(_NORMALISE) if _keystroke(char))
 
 
 def _keystroke(char: str) -> tuple[int, bool] | None:
@@ -56,11 +47,16 @@ class Typer:
         self._ui = UInput({e.EV_KEY: sorted(keys)}, name="vibekey-dictation")
         self._lock = threading.Lock()
 
+    @staticmethod
+    def typeable(text: str) -> str:
+        """The characters that will actually be sent, in order."""
+        return "".join(char for char in text.translate(NORMALISE) if _keystroke(char))
+
     def type(self, text: str) -> int:
         """Type text. Returns how many keystrokes were actually sent."""
         count = 0
         with self._lock:
-            for char in text.translate(_NORMALISE):
+            for char in text.translate(NORMALISE):
                 stroke = _keystroke(char)
                 if stroke:
                     self._tap(*stroke)

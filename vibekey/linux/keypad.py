@@ -6,9 +6,11 @@ from collections.abc import Callable
 from evdev import InputDevice, UInput, list_devices
 from evdev import ecodes as e
 
-from .config import KEYBOARD_NAME, PRODUCT_ID, VENDOR_ID
-
 log = logging.getLogger(__name__)
+
+_VENDOR_ID = 0xFFF1
+_PRODUCT_ID = 0x00DD
+_KEYBOARD_NAME = "AU05 AU05 Keyboard"
 
 
 def find_keyboard() -> InputDevice | None:
@@ -17,7 +19,7 @@ def find_keyboard() -> InputDevice | None:
             dev = InputDevice(path)
         except OSError:
             continue
-        if (dev.info.vendor, dev.info.product, dev.name) == (VENDOR_ID, PRODUCT_ID, KEYBOARD_NAME):
+        if (dev.info.vendor, dev.info.product, dev.name) == (_VENDOR_ID, _PRODUCT_ID, _KEYBOARD_NAME):
             return dev
         dev.close()
     return None

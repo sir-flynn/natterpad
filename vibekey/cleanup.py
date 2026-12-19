@@ -1,7 +1,7 @@
 """Text fixes shared by the live words and the review: names, fillers, and repeated words."""
 import re
 
-from .config import SPELLINGS
+from .names import load_names
 
 Word = tuple[float, float, str]  # start, end, text
 
@@ -18,7 +18,7 @@ def _spelling_pattern(name: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z])(?<![A-Za-z]['’]){letters}(?![A-Za-z])", re.IGNORECASE)
 
 
-_SPELLINGS = [(_spelling_pattern(name), name) for name in SPELLINGS]
+_SPELLINGS = [(_spelling_pattern(name), name) for name in load_names()]
 
 
 def spell_names(text: str) -> str:
@@ -94,6 +94,18 @@ def append_words(screen: str, text: str) -> str:
         added = capitalize(added)
     separator = " " if screen and not screen.endswith(" ") else ""
     return spell_names(screen + separator + added)
+
+
+def drop_last_word(text: str) -> tuple[str, str]:
+    """Return the text with its last word removed, and the removed piece."""
+    if not text:
+        return "", ""
+    index = len(text)
+    while index > 0 and text[index - 1].isspace():
+        index -= 1
+    while index > 0 and not text[index - 1].isspace():
+        index -= 1
+    return text[:index], text[index:]
 
 
 def _is_filler(body: str) -> bool:

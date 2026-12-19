@@ -3,10 +3,9 @@ import queue
 import time
 import unittest
 from types import SimpleNamespace
-from unittest import mock
 
-from vibekey.__main__ import Dictation
 from vibekey.cleanup import append_words, spell_names
+from vibekey.dictation import Dictation
 from vibekey.transcriber import phrase_from_words, select_new_words
 
 
@@ -14,6 +13,9 @@ class FakeTyper:
     def __init__(self):
         self.window = ""
         self.deleted = 0
+
+    def typeable(self, text):
+        return text
 
     def type(self, text):
         self.window += text
@@ -42,7 +44,9 @@ def timed(text, gap=0.05):
 class EditTest(unittest.TestCase):
     def setUp(self):
         self.typer = FakeTyper()
-        self.session = Dictation(queue.Queue(), self.typer)
+        self.focused = "first"
+        self.session = Dictation(queue.Queue(), self.typer, start_recording=lambda: None,
+                                 focused_window=lambda: self.focused, stale_seconds=10.0)
         self.rec = self.utterance()
 
     def utterance(self):
@@ -99,15 +103,19 @@ class EditTest(unittest.TestCase):
     def test_changed_window_stops_the_review_edit(self):
         self.rec.window = "first"
         self.session.type_owned(self.rec, "Run the tests")
-        with mock.patch("vibekey.__main__.focused_window", return_value="second"):
-            self.session.settle(self.rec, "Run the test.")
-            self.session.revert(self.rec)
+        self.focused = "second"
+        self.session.settle(self.rec, "Run the test.")
+        self.session.revert(self.rec)
         self.assertEqual(self.typer.deleted, 0)
 
     def test_late_review_only_adds_the_space(self):
         self.session.type_owned(self.rec, "Run the tests")
         self.rec.released_at = time.monotonic() - 60
         self.session.settle(self.rec, "Run the test.")
+        self.assertEqual(self.typer.window, "Run the tests ")
+        late = self.utterance()
+        late.released_at = self.rec.released_at
+        self.session.settle(late, "Nothing was typed live.")
         self.assertEqual(self.typer.window, "Run the tests ")
 
     def test_name_split_between_updates(self):

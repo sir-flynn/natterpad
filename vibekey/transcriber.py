@@ -1,5 +1,4 @@
 """Local speech-to-text with faster-whisper (model stays loaded for low latency)."""
-import logging
 import re
 
 import numpy as np
@@ -7,12 +6,9 @@ from faster_whisper import WhisperModel
 
 from .cleanup import FALSE_STOP, capitalize, drop_disfluencies, spell_names, split_mark
 from .config import (
-    COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_COMPUTE, WHISPER_DEVICE,
-    WHISPER_LANGUAGE, WHISPER_MODEL, WHISPER_REVISION,
+    COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
 from .prosody import laugh_span
-
-log = logging.getLogger(__name__)
 
 # A short pause is a comma. A longer one ends the sentence with a full stop. Pitch is not used:
 # it was turning ordinary sentences into questions.
@@ -126,20 +122,9 @@ def select_new_words(words: list[tuple[float, float, str]], committed_until: flo
     return " ".join(text for _, _, text in drop_disfluencies(chosen)), last_end
 
 
-def _load_model() -> WhisperModel:
-    """Load from the local cache, and download only when the model is not there yet."""
-    options = {"device": WHISPER_DEVICE, "compute_type": WHISPER_COMPUTE, "revision": WHISPER_REVISION}
-    try:
-        return WhisperModel(WHISPER_MODEL, local_files_only=True, **options)
-    except (OSError, RuntimeError) as err:
-        log.info("no usable local copy of the model (%s); downloading it", type(err).__name__)
-        return WhisperModel(WHISPER_MODEL, **options)
-
-
 class Transcriber:
-    def __init__(self) -> None:
-        log.info("loading whisper %s on %s (%s)", WHISPER_MODEL, WHISPER_DEVICE, WHISPER_COMPUTE)
-        self._model = _load_model()
+    def __init__(self, model: WhisperModel) -> None:
+        self._model = model
 
     def extend(self, audio: np.ndarray, committed_until: float, final: bool) -> tuple[str, float]:
         """Typeable text that is new since committed_until, and the new watermark."""

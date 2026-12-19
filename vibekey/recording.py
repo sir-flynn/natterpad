@@ -1,31 +1,25 @@
-"""Push-to-talk audio capture from the AU05 microphone via PipeWire."""
-import logging
-import re
-import signal
-import subprocess
+"""One push-to-talk utterance, whichever way the platform captures it."""
 import threading
 import time
 from collections.abc import Callable
+from typing import Protocol
 
 import numpy as np
 
-from .config import MAX_RECORDING_SECONDS, MIC_NODE_PATTERN, SAMPLE_RATE, TAIL_SECONDS
+from .config import MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
 from .cuts import Cut
 
-log = logging.getLogger(__name__)
 
+class AudioSource(Protocol):
+    """An open microphone that feeds 16 kHz mono 16-bit PCM to the recording."""
 
-def find_mic_node() -> str | None:
-    """The AU05 analogue input, whatever serial this dongle currently has."""
-    out = subprocess.run(["pw-cli", "ls", "Node"], capture_output=True, text=True, timeout=5).stdout
-    match = re.search(MIC_NODE_PATTERN, out)
-    return match.group(1) if match else None
+    def close(self) -> None: ...
 
 
 class Recording:
     """One push-to-talk utterance. Raw PCM is readable while the key is still held."""
 
-    def __init__(self, node: str) -> None:
+    def __init__(self, open_source: Callable[[Callable[[bytes], None]], AudioSource]) -> None:
         self.released_at = 0.0
         self.screen = ""
         self.cuts: list[Cut] = []
@@ -38,14 +32,7 @@ class Recording:
         self._buf_lock = threading.Lock()
         self._stop_lock = threading.Lock()
         self._release_lock = threading.Lock()
-        self._proc = subprocess.Popen(
-            ["pw-record", "--target", node, "-P", "{ node.dont-fallback = true }",
-             "--rate", str(SAMPLE_RATE), "--channels", "1", "--format", "s16",
-             "--latency", "40ms", "--raw", "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        )
-        self._reader = threading.Thread(target=self._read, daemon=True)
-        self._reader.start()
+        self._source = open_source(self._feed)
         self._limit = self._after(MAX_RECORDING_SECONDS, self.release)
 
     @staticmethod
@@ -55,16 +42,9 @@ class Recording:
         timer.start()
         return timer
 
-    def _read(self) -> None:
-        stream = self._proc.stdout
-        if stream is None:
-            return
-        while True:
-            chunk = stream.read(SAMPLE_RATE * 2 // 10)  # 0.1s of mono s16
-            if not chunk:
-                break
-            with self._buf_lock:
-                self._buf.extend(chunk)
+    def _feed(self, chunk: bytes) -> None:
+        with self._buf_lock:
+            self._buf.extend(chunk)
 
     @property
     def aborted(self) -> bool:
@@ -101,26 +81,10 @@ class Recording:
             if self._stopped:
                 return
             self._stopped = True
-            if self._proc.poll() is None:
-                self._proc.send_signal(signal.SIGINT)
-                try:
-                    self._proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    self._proc.kill()
-                    self._proc.wait()
-            self._reader.join(timeout=1)
+            self._source.close()
 
     def abort(self) -> None:
         """Stop a recording that should not be transcribed."""
         self._aborted = True
         self.release()
         self.stop()
-
-
-def start_recording() -> Recording | None:
-    node = find_mic_node()
-    if not node:
-        log.warning("AU05 microphone not present; not recording")
-        return None
-    log.info("recording from %s", node)
-    return Recording(node)
