@@ -29,26 +29,38 @@ function Wait-Ready {
     return $false
 }
 
+$pathBefore = (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $setup = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'the installer succeeds without prompts'
 Write-Host ('Installed size: {0:N0} MB' -f ((Get-ChildItem $app -Recurse | Measure-Object Length -Sum).Sum / 1MB))
 Assert (Test-Path "$app\VibeKey.exe") 'the app is in the user''s own folder'
 Assert ((Get-ItemPropertyValue $runKey VibeKey) -eq "`"$app\VibeKey.exe`"") 'the app starts at sign-in'
 
+Assert ((Get-ItemPropertyValue HKCU:\Environment Path) -like "*;$app\bin" -or (Get-ItemPropertyValue HKCU:\Environment Path) -eq "$app\bin") 'the command is on the PATH'
+
 & "$PSScriptRoot\speech.ps1" -Path "$env:TEMP\speech.wav" -Words $Words
 Assert ((Invoke-App "$app\VibeKey.exe" '--self-test', "`"$env:TEMP\speech.wav`"", "`"$Words`"") -eq 0) 'the self-test passes'
 Get-Content $log | Out-Host
 Remove-Item $log
 
-Assert ("$(& "$app\VibeKeyStats.exe")" -match 'No stats yet') 'the stats command runs'
+$vibekey = "$app\bin\vibekey.cmd"
+Assert ("$(& $vibekey stats)" -match 'No stats yet') 'the stats command runs'
 New-Item (Split-Path $stats) -ItemType Directory -Force | Out-Null
 '{"days": {"2026-12-19": {"phrases": 1, "typed": 1234}}, "hours": [1234' + (', 0' * 23) + ']}' | Set-Content $stats
-Assert ("$(& "$app\VibeKeyStats.exe")" -match '1,234') 'the stats command shows saved counts'
+Assert ("$(& $vibekey stats)" -match '1,234') 'the stats command shows saved counts'
 
 Start-Process "$app\VibeKey.exe"
 Assert (Wait-Ready) 'the app becomes ready'
 Assert (-not (Select-String -Quiet -Path $log -Pattern 'ERROR|Traceback')) 'the log has no errors'
+& $vibekey settings set talk-key F15 | Out-Host
+Assert ("$(& $vibekey settings)" -match 'talk-key\s+F15') 'a key can be changed'
+& $vibekey settings set talk-key A 2>&1 | Out-Host
+Assert ($LASTEXITCODE -ne 0) 'a typing key is refused'
+Remove-Item $log
+& $vibekey restart | Out-Host
+Assert (($LASTEXITCODE -eq 0) -and (Wait-Ready)) 'the restart command works'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'it can be upgraded while running'
+Assert (([regex]::Matches((Get-ItemPropertyValue HKCU:\Environment Path), [regex]::Escape("$app\bin"))).Count -eq 1) 'an upgrade does not repeat the PATH entry'
 Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'the upgrade stopped the old copy'
 
 Remove-Item $log
@@ -60,4 +72,5 @@ Assert (-not (Get-Process VibeKey -ErrorAction SilentlyContinue)) 'nothing is le
 Assert (-not (Test-Path $app)) 'the app folder is gone'
 Assert (-not (Test-Path $data)) 'the models and logs are gone'
 Assert (Test-Path $stats) 'the stats are kept'
+Assert ((Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames') -eq $pathBefore) 'the PATH is as it was'
 Assert (-not (Get-ItemProperty $runKey).PSObject.Properties['VibeKey']) 'the sign-in entry is gone'

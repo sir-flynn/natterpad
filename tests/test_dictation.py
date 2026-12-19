@@ -74,7 +74,7 @@ class EditTest(unittest.TestCase):
         self.rec = self.utterance()
 
     def utterance(self, window="first"):
-        rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False,
+        rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False, add_space=False,
                               away_at=0.0, typed_at=0.0, retyped=0, released_at=time.monotonic())
         self.session._live.append(rec)
         return rec
@@ -137,6 +137,13 @@ class EditTest(unittest.TestCase):
         self.session.disturb()
         self.settle("Run the test.")
         self.check("Run the tests", deleted=0)
+
+    def test_ordinary_key_does_not_join_the_next_phrase(self):
+        self.say("Run the tests")
+        self.session.disturb(add_space=True)
+        self.settle("Run the test.")
+        self.say("then commit", self.utterance())
+        self.check("Run the tests Then commit", deleted=0)
 
     def test_keyboard_or_mouse_stops_the_review_edit(self):
         self.say("Run the tests")

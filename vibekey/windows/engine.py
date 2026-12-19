@@ -8,6 +8,7 @@ from collections.abc import Callable
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
+from ..settings import keys
 from ..transcriber import Transcriber
 from ..worker import dictation_worker
 from .focus import WindowsFocus
@@ -16,7 +17,7 @@ from .keyboard_hook import KeyboardHook
 from .microphone import Microphone
 from .model import load_model
 from .phrase_watch import PhraseWatch
-from .tray import Colour, Tray
+from .tray import Look, Tray
 from .typer import Typer
 
 log = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class Engine:
             self._start()
         except Exception:
             log.exception("could not start")
-            self._tray.show(Colour.PROBLEM, "Could not start. See the log, then restart.", notify=True)
+            self._tray.show(Look.PROBLEM, "Could not start. See the log, then restart.", notify=True)
             return
         while True:
             action = self._actions.get()
@@ -53,7 +54,7 @@ class Engine:
 
     def _start(self) -> None:
         self._microphone.prepare()
-        self._tray.show(Colour.BUSY, "Loading the speech model")
+        self._tray.show(Look.BUSY, "Loading the speech model")
         model, gpu_failed = load_model(self._show_download)
         jobs: queue.Queue = queue.Queue()
         self._session = Dictation(jobs, self._typer, self._focus, self._record,
@@ -61,12 +62,12 @@ class Engine:
         self._watch = PhraseWatch(lambda: self._session.busy, self._disturb, self._check_recording)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, Transcriber(model), self._session, self._on_fatal)).start()
-        KeyboardHook(KeyFilter(self._actions.put)).start()
+        KeyboardHook(KeyFilter(self._actions.put, *keys())).start()
         self._ready_text = f"Ready on the {'GPU' if model.model.device == 'cuda' else 'CPU'}"
         if gpu_failed:
             self._ready_text += ". The GPU didn't work, see the log"
         log.info("dictation ready")
-        self._tray.show(Colour.READY, self._ready_text, notify=True)
+        self._tray.show(Look.READY, self._ready_text, notify=True)
 
     def _act(self, action: Action) -> None:
         match action:
@@ -87,9 +88,9 @@ class Engine:
     def _record(self) -> Recording | None:
         recording = self._microphone.start_recording()
         if recording:
-            self._tray.show(Colour.LISTENING, "Listening")
+            self._tray.show(Look.LISTENING, "Listening")
         else:
-            self._tray.show(Colour.PROBLEM, "AU05 microphone not available", notify=True)
+            self._tray.show(Look.PROBLEM, "AU05 microphone not available", notify=True)
         return recording
 
     def _release(self) -> None:
@@ -97,7 +98,7 @@ class Engine:
         self._tray.finish_listening(self._ready_text)
 
     def _disturb(self) -> None:
-        self._session.disturb()
+        self._session.disturb(add_space=True)
         self._typer.forget()
 
     def _check_recording(self) -> None:
@@ -112,5 +113,5 @@ class Engine:
     def _show_download(self, what: str, done: int, total: int) -> None:
         if not self._downloading:
             self._downloading = True
-            self._tray.show(Colour.BUSY, "Downloading. Point at the icon for progress.", notify=True)
+            self._tray.show(Look.BUSY, "Downloading. Point at the icon for progress.", notify=True)
         self._tray.show_progress(f"Downloading {what}: {100 * done // total}% of {total / 1e9:.1f} GB")

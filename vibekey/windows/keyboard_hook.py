@@ -1,4 +1,4 @@
-"""Watches the keyboard with a low-level hook and swallows F13 and F14.
+"""Watches the keyboard with a low-level hook and swallows the talk and cancel keys.
 
 Every key press on the computer waits for the callback, so it only classifies the
 event. Windows silently removes a hook that is too slow, so it is renewed regularly.

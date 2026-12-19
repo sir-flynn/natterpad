@@ -31,6 +31,8 @@ WAIT_OBJECT_0 = 0
 WAIT_ABANDONED = 0x80
 INFINITE = 0xFFFFFFFF
 
+SEM_NOGPFAULTERRORBOX = 0x0002
+
 
 class KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
@@ -73,6 +75,7 @@ _declare(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
 _declare(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32.GetAsyncKeyState, wintypes.SHORT, ctypes.c_int)
 _declare(user32.MessageBoxW, ctypes.c_int, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
+_declare(kernel32.SetErrorMode, wintypes.UINT, wintypes.UINT)
 _declare(kernel32.GetCurrentThread, wintypes.HANDLE)
 _declare(kernel32.SetThreadPriority, wintypes.BOOL, wintypes.HANDLE, ctypes.c_int)
 _declare(kernel32.GetModuleHandleW, wintypes.HMODULE, wintypes.LPCWSTR)

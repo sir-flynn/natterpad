@@ -5,7 +5,7 @@
 </picture>
 </p>
 
-# VibeKey Linux Dictation
+# VibeKey Dictation
 
 **Offline push-to-talk voice typing for Linux and [Windows](#install-on-windows), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
@@ -36,7 +36,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad.
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
-- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#configuration), but much more slowly.
+- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#settings), but much more slowly.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
 - Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
@@ -63,7 +63,7 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 | Knob clockwise | Right | Moves the cursor right |
 | Knob anticlockwise | Left | Moves the cursor left |
 
-Only F13 and F14 are special. Any other key you program is passed through unchanged.
+Only F13 and F14 are special, and you can [choose other keys](#settings). Any other key you program is passed through unchanged.
 
 ## Install on Linux
 
@@ -98,19 +98,51 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your stats, your names list, the log, Restart and Quit. Restart after changing the names.
+**Tray icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
-**Settings:** VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. To choose a model or device, set the [variables below](#configuration) as Windows user environment variables and restart VibeKey. `VIBEKEY_DEVICE` defaults to `auto`. If words appear too slowly without a GPU, try `VIBEKEY_MODEL=base.en`.
+**Settings:** choose **Settings** from the tray icon, or use the [`vibekey` command](#settings) in a new terminal. VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `vibekey settings set model base.en`.
 
 **Limits:**
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
-- F13 and F14 from any keyboard are captured, because Windows doesn't say which one sent them.
+- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
+- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
 
-**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
+**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your settings, names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
+
+## Settings
+
+The `vibekey` command works the same on Linux and Windows:
+
+```bash
+vibekey settings                        # show every setting
+vibekey settings set talk-key F15       # change one
+vibekey settings reset talk-key         # back to the default
+vibekey names add "WhatsApp"            # always spell a name this way
+vibekey names remove "WhatsApp"
+vibekey restart                         # use the changes
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `talk-key` | `F13` | Hold to dictate |
+| `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
+| `correction` | `on` | Check each phrase again when the key is released |
+| `stats` | `on` | Count words and time |
+| `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
+| `model` | `automatic` | faster-whisper model name or Hugging Face repo |
+| `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+
+**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. Set the keypad to send the same key in Ulanzi Studio.
+
+On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
+
+Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`.
+
+If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
 ## Your stats
 
@@ -121,46 +153,7 @@ vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`. Set `VIBEKEY_STATS=0` to turn them off.
-
-If the command isn't found, add `~/.local/bin` to your `PATH`.
-
-**On Windows**, choose **Stats** from the tray icon's menu. For the other options, run this in PowerShell:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\VibeKey\VibeKeyStats.exe" --reset
-```
-
-The counts are in `%APPDATA%\VibeKey\stats.json`.
-
-## Configuration
-
-These steps are for Linux.
-
-**Names:** list them in `~/.config/vibekey/names.txt`, one per line, written exactly as they should be typed. The file replaces the built-in list in `vibekey/names.py`.
-
-**Model and device:** run `systemctl --user edit vibekey` and set any of these variables:
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `VIBEKEY_MODEL` | pinned `large-v3-turbo` | faster-whisper model name or Hugging Face repo |
-| `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
-| `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
-| `VIBEKEY_STATS` | `1` | `0` stops counting usage |
-| `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
-
-For example, to run on the CPU:
-
-```ini
-[Service]
-Environment=VIBEKEY_DEVICE=cpu VIBEKEY_COMPUTE=int8
-```
-
-Restart to apply any change:
-
-```bash
-systemctl --user restart vibekey
-```
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json` or `%APPDATA%\VibeKey\stats.json`. To stop counting, run `vibekey settings set stats off`.
 
 ## Troubleshooting
 
@@ -173,6 +166,10 @@ systemctl --user restart vibekey
 ### Does the Ulanzi Vibe Key work on Linux?
 
 Yes. Linux sees it as a USB keyboard and microphone. This project adds hold-to-talk dictation. You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
+
+### Does it work on Windows?
+
+Yes, there is [an installer](#install-on-windows) for Windows 10 and 11. It hasn't been tried with a real keypad yet.
 
 ### Does it work offline?
 
@@ -188,7 +185,7 @@ Yes. It types like a normal keyboard, so it works wherever you can type.
 
 ### Can I use it without an NVIDIA GPU?
 
-Yes, on the [CPU](#configuration), but words appear much more slowly. AMD and Intel GPUs are not supported.
+Yes, on the [CPU](#settings), but words appear much more slowly. AMD and Intel GPUs are not supported.
 
 ### Can I use another microphone or keypad?
 
@@ -214,7 +211,7 @@ Please report security problems [privately](SECURITY.md).
 systemctl --user disable --now vibekey
 rm -r ~/.config/systemd/user/vibekey.service*
 rm ~/.local/bin/vibekey
-rm -r ~/.local/state/vibekey  # your stats
+rm -r ~/.local/state/vibekey ~/.config/vibekey  # your stats, names and settings
 sudo rm /etc/udev/rules.d/70-vibekey.rules
 ```
 

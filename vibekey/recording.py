@@ -30,6 +30,7 @@ class Recording:
         self.window: str | None = None  # focused when the key was pressed
         self.away_at = 0.0  # last time another window was focused
         self.disturbed = False  # another key may have moved the cursor or sent the text
+        self.add_space = False  # end it with a space all the same
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()

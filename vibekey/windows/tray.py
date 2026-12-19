@@ -1,37 +1,46 @@
-"""The tray icon: shows the status, opens the names and the log, restarts and quits."""
+"""The tray icon: shows the status, opens the settings, names and log, restarts and quits."""
+import logging
 import os
+import subprocess
+import sys
+import threading
 from collections.abc import Callable
 from datetime import date
 from enum import Enum
+from pathlib import Path
 
 import pystray
 
 from ..config import STATS_FILE
-from ..names import DEFAULT_NAMES, names_file
+from ..names import create_names_file
 from ..report import render
 from ..stats import load
-from .icon import draw_icon
+from .environment import fresh_environment
+from .icon import AMBER, TEAL, draw_icon
 from .paths import LOG_FILE, REPORT_FILE
 
-_NAMES_HELP = "# One name per line, written exactly as it should be typed. Restart VibeKey to apply changes."
+log = logging.getLogger(__name__)
 
 
-class Colour(Enum):
-    BUSY = "#6b7280"
-    READY = "#15803d"
-    LISTENING = "#dc2626"
-    PROBLEM = "#d97706"
+class Look(Enum):
+    """The icon for each state: the key's colour, the microphone's, and whether it is crossed out."""
+    BUSY = ("#6b7280", "#ffffff", False)
+    READY = (AMBER, TEAL, False)
+    LISTENING = ("#dc2626", "#ffffff", False)
+    PROBLEM = ("#ffffff", "#b91c1c", True)
 
 
 class Tray:
     def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
-        self._images = {colour: draw_icon(colour.value) for colour in Colour}
-        self._shown = (Colour.BUSY, "Starting")
-        self._icon = pystray.Icon("VibeKey", self._images[Colour.BUSY], "VibeKey: Starting", pystray.Menu(
+        self._lock = threading.RLock()
+        self._images = {look: draw_icon(*look.value) for look in Look}
+        self._shown = (Look.BUSY, "Starting")
+        self._icon = pystray.Icon("VibeKey", self._images[Look.BUSY], "VibeKey: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: _show_stats()),
-            pystray.MenuItem("Edit names", lambda: _edit_names()),
+            pystray.MenuItem("Settings", lambda: _open_settings()),
+            pystray.MenuItem("Edit names", lambda: os.startfile(create_names_file())),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
             pystray.MenuItem("Restart", lambda: on_restart()),
             pystray.MenuItem("Quit", lambda: on_quit()),
@@ -55,21 +64,27 @@ class Tray:
         if title != self._icon.title:
             self._icon.title = title
 
-    def show(self, colour: Colour, text: str, notify: bool = False) -> None:
-        if (colour, text) == self._shown:
-            return
-        if colour != self._shown[0]:
-            self._icon.icon = self._images[colour]
-        self._shown = (colour, text)
-        self._icon.title = f"VibeKey: {text}"
-        self._icon.update_menu()
-        if notify:
-            self._icon.notify(text, "VibeKey")
+    def show(self, look: Look, text: str, notify: bool = False) -> None:
+        """Never raises: a trouble with the icon must not leave a recording running."""
+        with self._lock:
+            if (look, text) == self._shown:
+                return
+            changed = look != self._shown[0]
+            self._shown = (look, text)
+            try:
+                if changed:
+                    self._icon.icon = self._images[look]
+                self._icon.title = f"VibeKey: {text}"
+                self._icon.update_menu()
+                if notify:
+                    self._icon.notify(text, "VibeKey")
+            except Exception:
+                log.exception("could not update the tray icon")
 
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""
-        if self._shown[0] is Colour.LISTENING:
-            self.show(Colour.READY, text)
+        if self._shown[0] is Look.LISTENING:
+            self.show(Look.READY, text)
 
 
 def _show_stats() -> None:
@@ -81,9 +96,8 @@ def _show_stats() -> None:
     os.startfile(REPORT_FILE)
 
 
-def _edit_names() -> None:
-    path = names_file()
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("\n".join([_NAMES_HELP, *DEFAULT_NAMES, ""]), encoding="utf-8")
-    os.startfile(path)
+def _open_settings() -> None:
+    """A console showing the settings, ready for the commands that change them."""
+    command = Path(sys.executable).with_name("bin") / "vibekey.cmd"
+    subprocess.Popen(f'cmd /k ""{command}" settings"', creationflags=subprocess.CREATE_NEW_CONSOLE,
+                     env={**fresh_environment(), "PATH": f"{command.parent};{os.environ['PATH']}"})

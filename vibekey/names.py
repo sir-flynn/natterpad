@@ -1,18 +1,17 @@
 """Names that are always written one way. A names.txt in the user's settings replaces the defaults."""
 import logging
-import os
-import sys
 from pathlib import Path
+
+from .settings import config_dir
 
 log = logging.getLogger(__name__)
 
+_HELP = "# One name per line, written exactly as it should be typed. Restart VibeKey to apply changes."
 DEFAULT_NAMES = ("scOS", "WhatsApp", "VibeKey", "GitHub", "YouTube")
 
 
 def names_file() -> Path:
-    if sys.platform == "win32":
-        return Path(os.environ["APPDATA"], "VibeKey", "names.txt")
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "vibekey", "names.txt")
+    return config_dir() / "names.txt"
 
 
 def load_names() -> tuple[str, ...]:
@@ -27,3 +26,43 @@ def load_names() -> tuple[str, ...]:
         return DEFAULT_NAMES
     lines = (line.strip() for line in text.splitlines())
     return tuple(line for line in lines if line and not line.startswith("#"))
+
+
+def create_names_file() -> Path:
+    """Start the user's file from the defaults, unless there is one already."""
+    path = names_file()
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join([_HELP, *DEFAULT_NAMES, ""]), encoding="utf-8")
+    return path
+
+
+def add(name: str) -> str:
+    """Add a name, or change its spelling if only the capitals differ."""
+    name = " ".join(name.split())
+    if not name or name.startswith("#") or not any(map(str.isalnum, name)):
+        raise ValueError("a name needs at least one letter or number, and can't start with #")
+    path = create_names_file()
+    _write(path, [*_lines_without(path, name), name])
+    return name
+
+
+def remove(name: str) -> str:
+    path = create_names_file()
+    kept = _lines_without(path, name)
+    if len(kept) == len(_lines(path)):
+        raise ValueError(f"{name} is not in the list")
+    _write(path, kept)
+    return name
+
+
+def _lines(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8-sig").splitlines()
+
+
+def _lines_without(path: Path, name: str) -> list[str]:
+    return [line for line in _lines(path) if line.strip().casefold() != name.strip().casefold()]
+
+
+def _write(path: Path, lines: list[str]) -> None:
+    path.write_text("\n".join([*lines, ""]), encoding="utf-8")

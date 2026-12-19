@@ -25,21 +25,24 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 CloseApplications=no
+ChangesEnvironment=yes
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 
 [Messages]
-UninstalledAll=%1 was removed. Your names and stats are kept in %%APPDATA%%\VibeKey. Delete that folder to remove them too.
+UninstalledAll=%1 was removed. Your settings, names and stats are kept in %%APPDATA%%\VibeKey. Delete that folder to remove them too.
 
 [Tasks]
 Name: startup; Description: "Start VibeKey when I sign in"
+Name: commandline; Description: "Add the vibekey command to new terminals"
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "dist\VibeKey\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "packaging\vibekey.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\VibeKey"; Filename: "{app}\VibeKey.exe"
@@ -47,6 +50,8 @@ Name: "{autoprograms}\VibeKey"; Filename: "{app}\VibeKey.exe"
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VibeKey"; \
   ValueData: """{app}\VibeKey.exe"""; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{code:PathWithCommand}"; \
+  Tasks: commandline
 
 [Run]
 Filename: "{app}\VibeKey.exe"; Description: "Start VibeKey now"; Flags: postinstall nowait skipifsilent
@@ -55,10 +60,47 @@ Filename: "{app}\VibeKey.exe"; Description: "Start VibeKey now"; Flags: postinst
 Filename: "{app}\VibeKey.exe"; Parameters: "--stop"; RunOnceId: "StopVibeKey"
 
 [UninstallDelete]
-; The speech model, NVIDIA libraries and logs. The user's names and stats in {userappdata}\VibeKey are kept.
+; The speech model, NVIDIA libraries and logs. The user's settings, names and stats in {userappdata}\VibeKey are kept.
 Type: filesandordirs; Name: "{localappdata}\VibeKey"
 
 [Code]
+function UserPath: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Result) then
+    Result := '';
+end;
+
+{ The user's PATH without our folder. Every other entry is left exactly as it is. }
+function PathWithoutCommand: String;
+var
+  Folder: String;
+  Start: Integer;
+begin
+  Folder := ';' + ExpandConstant('{app}\bin') + ';';
+  Result := ';' + UserPath + ';';
+  Start := Pos(Lowercase(Folder), Lowercase(Result));
+  if Start = 0 then
+    Result := UserPath
+  else begin
+    Delete(Result, Start, Length(Folder) - 1);
+    Result := Copy(Result, 2, Length(Result) - 2);
+  end;
+end;
+
+function PathWithCommand(Param: String): String;
+begin
+  Result := PathWithoutCommand;
+  if (Result <> '') and (Result[Length(Result)] <> ';') then
+    Result := Result + ';';
+  Result := Result + ExpandConstant('{app}\bin');
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usUninstall) and (PathWithoutCommand <> UserPath) then
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   App: String;

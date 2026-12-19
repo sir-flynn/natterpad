@@ -4,6 +4,7 @@ import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import NamedTuple
 
 import ctranslate2
@@ -15,6 +16,7 @@ from huggingface_hub.errors import LocalEntryNotFoundError
 from tqdm import tqdm
 
 from ..config import PINNED_MODEL, PINNED_REVISION, SAMPLE_RATE, WHISPER_LANGUAGE
+from ..settings import chosen
 from .cuda import enable_cuda
 from .paths import MODELS_DIR
 
@@ -23,6 +25,7 @@ log = logging.getLogger(__name__)
 Report = Callable[[str, int, int], None]  # what is downloading, bytes done, bytes in total
 _CPU_THREADS = min(8, max(4, (os.cpu_count() or 4) // 2))  # more than CTranslate2 uses by default
 _FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
+_NEEDED = ("config.json", "model.bin", "tokenizer.json")
 
 
 @dataclass(frozen=True)
@@ -44,24 +47,24 @@ class Loaded(NamedTuple):
 
 
 def load_model(report: Report) -> Loaded:
-    device = os.environ.get("VIBEKEY_DEVICE", "auto")
+    device = chosen("device")
     gpu_failed = False
     if device != "cpu" and ctranslate2.get_cuda_device_count() > 0:
         try:
             enable_cuda(lambda done, total: report("NVIDIA libraries", done, total))
-            return Loaded(_load(_customised(_GPU, os.environ.get("VIBEKEY_COMPUTE")), report), gpu_failed)
+            return Loaded(_load(_customised(_GPU, chosen("compute")), report), gpu_failed)
         except Exception:  # an old GPU or driver, too little memory, no network
             log.exception("the GPU cannot be used; using the CPU")
             gpu_failed = True
-    compute = os.environ.get("VIBEKEY_COMPUTE") if device == "cpu" else None  # it was meant for the GPU
+    compute = chosen("compute") if device == "cpu" else None  # it was meant for the GPU
     return Loaded(_load(_customised(_CPU, compute), report), gpu_failed)
 
 
 def _customised(setup: Setup, compute: str | None) -> Setup:
-    """Apply the user's choice of compute type, and of model from VIBEKEY_MODEL."""
+    """Apply the user's choice of compute type, and of model."""
     if compute:
         setup = replace(setup, compute=compute)
-    if name := os.environ.get("VIBEKEY_MODEL"):
+    if name := chosen("model"):
         setup = replace(setup, repo=MODEL_REPOS.get(name, name), revision=None)
     return setup
 
@@ -78,11 +81,15 @@ def _fetch(setup: Setup, report: Report) -> str:
     """The model's folder. The network is used only when the model is not there yet."""
     options = {"revision": setup.revision, "cache_dir": MODELS_DIR, "allow_patterns": _FILES}
     try:
-        return snapshot_download(setup.repo, local_files_only=True, **options)
+        folder = snapshot_download(setup.repo, local_files_only=True, **options)
+        if all(Path(folder, name).exists() for name in _NEEDED):
+            return folder
+        log.info("the last download did not finish")
     except LocalEntryNotFoundError:
-        log.info("downloading %s", setup.repo)
-        bar = _progress_bar(lambda done, total: report("speech model", done, total))
-        return snapshot_download(setup.repo, tqdm_class=bar, **options)
+        pass
+    log.info("downloading %s", setup.repo)
+    bar = _progress_bar(lambda done, total: report("speech model", done, total))
+    return snapshot_download(setup.repo, tqdm_class=bar, **options)
 
 
 def _progress_bar(report: Callable[[int, int], None]) -> type[tqdm]:

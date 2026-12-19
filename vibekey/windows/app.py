@@ -11,7 +11,7 @@ from .instance import Instance, stop_running
 from .logs import start_logging
 from .self_test import run_self_test
 from .tray import Tray
-from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, user32
+from .winapi import MB_ICONINFORMATION, MB_SETFOREGROUND, SEM_NOGPFAULTERRORBOX, kernel32, user32
 
 
 def _arguments() -> argparse.Namespace:
@@ -43,6 +43,7 @@ class App:
 
 
 def main() -> None:
+    kernel32.SetErrorMode(SEM_NOGPFAULTERRORBOX)  # a crash report could hold dictated words
     arguments = _arguments()
     if arguments.stop:
         sys.exit(0 if stop_running() else 1)

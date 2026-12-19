@@ -8,6 +8,7 @@ import numpy as np
 import sounddevice as sd
 
 from ..config import SAMPLE_RATE
+from ..settings import keys
 from ..transcriber import Transcriber
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
@@ -19,7 +20,7 @@ log = logging.getLogger(__name__)
 def run_self_test(wav: str, expected: str) -> int:
     """Returns the process exit code. The log says what passed."""
     try:
-        KeyboardHook(KeyFilter(lambda _action: None)).start()
+        KeyboardHook(KeyFilter(lambda _action: None, *keys())).start()
         log.info("self-test: keyboard hook installed, %d audio devices", len(sd.query_devices()))
         transcriber = Transcriber(load_model(_log_download).model)
         audio = _read_wav(wav)

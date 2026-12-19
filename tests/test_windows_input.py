@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from vibekey.dictation import Dictation
 from vibekey.recording import Recording
 from vibekey.windows.focus import WindowsFocus, window_under_pointer
-from vibekey.windows.key_filter import VK_F13, Action, KeyFilter
+from vibekey.windows.key_filter import Action, KeyFilter
 from vibekey.windows.keyboard_hook import KeyboardHook
 from vibekey.windows.model import MODEL_REPOS
 from vibekey.windows.phrase_watch import ClickFilter
@@ -134,9 +134,9 @@ class ClickFilterTest(unittest.TestCase):
 class HookTest(unittest.TestCase):
     def test_f13_is_seen_and_injected_keys_are_not(self):
         seen, ignored = queue.Queue(), queue.Queue()
-        KeyboardHook(KeyFilter(ignored.put)).start()
-        KeyboardHook(KeyFilter(seen.put), ignore_injected=False).start()
-        _send(_tap(VK_F13, 0x64))
+        KeyboardHook(KeyFilter(ignored.put, "F13", "F14")).start()
+        KeyboardHook(KeyFilter(seen.put, "F13", "F14"), ignore_injected=False).start()
+        _send(_tap(0x7C, 0x64))
         self.assertEqual([seen.get(timeout=2), seen.get(timeout=2)], [Action.PRESS, Action.RELEASE])
         self.assertTrue(ignored.empty())
 

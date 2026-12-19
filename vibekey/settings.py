@@ -1,0 +1,164 @@
+"""The user's settings, saved as JSON next to their names. VIBEKEY_ environment variables win."""
+import json
+import logging
+import os
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+WINDOWS = sys.platform == "win32"
+# Keys that can be given a job. Windows can't tell which keyboard sent a key, so there
+# it has to be one that is not needed for typing.
+KEYS = (*(f"F{number}" for number in range(1, 25)), "Pause", "ScrollLock", "Insert",
+        *(() if WINDOWS else ("Escape", "PrintScreen")))
+NO_KEY = "none"
+
+
+def config_dir() -> Path:
+    if WINDOWS:
+        return Path(os.environ["APPDATA"], "VibeKey")
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "vibekey")
+
+
+def settings_file() -> Path:
+    return config_dir() / "settings.json"
+
+
+def _one_of(*choices: str) -> Callable[[str], str]:
+    def parse(value: str) -> str:
+        for choice in choices:
+            if value.casefold() == choice.casefold():
+                return choice
+        raise ValueError(f"choose one of: {', '.join(choices)}")
+    return parse
+
+
+def _key(*extra: str) -> Callable[[str], str]:
+    def parse(value: str) -> str:
+        try:
+            return _one_of(*KEYS, *extra)(value)
+        except ValueError:
+            raise ValueError(f"choose F1 to F24, {', '.join([*KEYS[24:], *extra])}") from None
+    return parse
+
+
+def _text(value: str) -> str:
+    if not value.strip() or not value.isprintable():
+        raise ValueError("it can't be empty")
+    return value.strip()
+
+
+def _switch(value: str) -> str:
+    if value.casefold() in {"1", "on", "yes", "true"}:
+        return "on"
+    if value.casefold() in {"0", "off", "no", "false"}:
+        return "off"
+    raise ValueError("choose on or off")
+
+
+@dataclass(frozen=True)
+class Setting:
+    default: str
+    parse: Callable[[str], str]
+    help: str
+
+    @staticmethod
+    def variable(name: str) -> str:
+        return "VIBEKEY_" + name.upper().replace("-", "_")
+
+
+AUTOMATIC = "automatic"
+SETTINGS = {
+    "talk-key": Setting("F13", _key(), "hold this key to dictate"),
+    "cancel-key": Setting("F14", _key(NO_KEY), "press this key to delete the previous word"),
+    "correction": Setting("on", _switch, "check each phrase again when the key is released"),
+    "stats": Setting("on", _switch, "count words and time, never what was said"),
+    "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
+    "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),
+    "compute": Setting(AUTOMATIC, _text, "CTranslate2 compute type, such as int8"),
+}
+
+
+def get(name: str) -> str:
+    """The value in force: from the environment, then the settings file, then the default."""
+    return _environment(name) or _usable(name, saved().get(name)) or SETTINGS[name].default
+
+
+def chosen(name: str) -> str | None:
+    """The value in force, or None when it is left to VibeKey."""
+    value = get(name)
+    return None if value == AUTOMATIC else value
+
+
+def is_on(name: str) -> bool:
+    return get(name) == "on"
+
+
+def keys() -> tuple[str, str]:
+    """The talk key and the cancel key. Never the same one."""
+    talk, cancel = get("talk-key"), get("cancel-key")
+    if talk == cancel:
+        log.warning("talk-key and cancel-key are both %s; ignoring cancel-key", talk)
+        return talk, NO_KEY
+    return talk, cancel
+
+
+def overridden(name: str) -> bool:
+    return _environment(name) is not None
+
+
+def saved() -> dict[str, str]:
+    try:
+        data = json.loads(settings_file().read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as err:
+        log.warning("cannot read %s (%s); using the defaults", settings_file(), type(err).__name__)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def change(name: str, value: str) -> str:
+    """Check and save one setting. Raises ValueError with advice when the value is no good."""
+    value = SETTINGS[name].parse(value)
+    data = {**saved(), name: value}
+    talk, cancel = (data.get(key, SETTINGS[key].default) for key in ("talk-key", "cancel-key"))
+    if talk == cancel:
+        raise ValueError(f"{talk} is already used by the other key")
+    _save(data)
+    return value
+
+
+def reset(name: str | None = None) -> None:
+    """Put one setting, or all of them, back to the default."""
+    if name is None:
+        _save({})
+        return
+    data = saved()
+    data.pop(name, None)
+    _save(data)
+
+
+def _environment(name: str) -> str | None:
+    return _usable(name, os.environ.get(Setting.variable(name)))
+
+
+def _usable(name: str, value: object) -> str | None:
+    if value is None or value == "":
+        return None
+    try:
+        return SETTINGS[name].parse(str(value))
+    except ValueError as err:
+        log.warning("ignoring %s=%r: %s", name, value, err)
+        return None
+
+
+def _save(data: dict[str, str]) -> None:
+    path = settings_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)

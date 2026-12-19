@@ -30,7 +30,6 @@ COMMIT_LAG = 0.5
 PARTIAL_CONTEXT = 1.0
 
 # Lifetime counts for `vibekey stats`. Numbers only.
-STATS_ENABLED = os.environ.get("VIBEKEY_STATS", "1") != "0"
 if sys.platform == "win32":
     STATS_FILE = Path(os.environ["APPDATA"], "VibeKey", "stats.json")
 else:

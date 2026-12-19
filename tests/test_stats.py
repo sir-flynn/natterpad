@@ -45,7 +45,7 @@ class StatsTest(unittest.TestCase):
 
     def test_silence_and_opting_out_are_not_counted(self):
         self.record(" ")
-        with mock.patch("vibekey.stats.STATS_ENABLED", False):
+        with mock.patch.dict("os.environ", VIBEKEY_STATS="0"):
             self.record("Hello. ")
         self.assertFalse(self.path.exists())
 

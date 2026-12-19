@@ -115,11 +115,16 @@ class Dictation:
         with self._lock:
             return bool(self._live)
 
-    def disturb(self) -> None:
-        """Another key is about to reach the window, so typed text can no longer be edited safely."""
+    def disturb(self, add_space: bool = False) -> None:
+        """Another key is about to reach the window, so typed text can no longer be edited safely.
+
+        add_space still ends the phrase with a space, for keys that rarely move the cursor.
+        """
         with self._typing:
             for rec in self._phrases():
-                rec.disturbed = rec.disturbed or not self._elsewhere(rec)
+                if not self._elsewhere(rec):
+                    rec.disturbed = True
+                    rec.add_space = add_space
 
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""
@@ -137,7 +142,8 @@ class Dictation:
             live = rec.text.rstrip() + " " if rec.text.strip() else ""
             self._away(rec)  # notes keys used in another window as not being for this phrase
             if rec.disturbed:
-                live = rec.text
+                live = live if rec.add_space else rec.text
+                rec.text = live
             elif self.stale(rec):
                 log.warning("review finished too late; keeping the live text")
                 rec.text = live

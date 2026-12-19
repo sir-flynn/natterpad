@@ -1,17 +1,17 @@
 """Loads the Whisper model, by default on an NVIDIA GPU."""
 import logging
-import os
 
 from faster_whisper import WhisperModel
 
 from ..config import PINNED_MODEL, PINNED_REVISION
+from ..settings import chosen
 
 log = logging.getLogger(__name__)
 
-_MODEL = os.environ.get("VIBEKEY_MODEL", PINNED_MODEL)
+_MODEL = chosen("model") or PINNED_MODEL
 _REVISION = PINNED_REVISION if _MODEL == PINNED_MODEL else None
-_DEVICE = os.environ.get("VIBEKEY_DEVICE", "cuda")
-_COMPUTE = os.environ.get("VIBEKEY_COMPUTE", "int8_float16")
+_DEVICE = chosen("device") or "cuda"
+_COMPUTE = chosen("compute") or ("int8" if _DEVICE == "cpu" else "int8_float16")
 
 
 def load_model() -> WhisperModel:

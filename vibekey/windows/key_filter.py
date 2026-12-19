@@ -2,8 +2,10 @@
 from collections.abc import Callable
 from enum import Enum, auto
 
-VK_F13 = 0x7C
-VK_F14 = 0x7D
+from ..settings import NO_KEY
+
+_CODES = {"Pause": 0x13, "ScrollLock": 0x91, "Insert": 0x2D, NO_KEY: None,
+          **{f"F{number}": 0x6F + number for number in range(1, 25)}}
 VK_TAB = 0x09
 VK_ESCAPE = 0x1B
 # Shift, Ctrl, Alt and the Windows keys, also as their left and right versions.
@@ -35,19 +37,21 @@ class _HeldKey:
 
 
 class KeyFilter:
-    """F13 is push-to-talk and F14 deletes one word. Other keys are only noted, never kept."""
+    """One key is push-to-talk and one deletes a word. Other keys are only noted, never kept."""
 
-    def __init__(self, emit: Callable[[Action], None]) -> None:
+    def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str) -> None:
         self._emit = emit
+        self._talk_code = _CODES[talk_key]
+        self._cancel_code = _CODES[cancel_key]
         self._talk = _HeldKey()
         self._cancel = _HeldKey()
 
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False) -> bool:
         """Returns True when the event must not reach the focused window."""
-        if vk == VK_F13:
+        if vk == self._talk_code:
             self._handle_talk(down, time_ms)
             return True
-        if vk == VK_F14:
+        if vk == self._cancel_code:
             if not down:
                 self._cancel.held = False
             elif self._cancel.down(time_ms):
