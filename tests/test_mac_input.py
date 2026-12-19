@@ -162,9 +162,9 @@ class KeysTest(unittest.TestCase):
                 NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
 
     def test_hot_keys_are_taken_and_others_are_not(self):
+        self.run_events()  # an app takes the focus when it first runs
         boxes = TextBoxes()
         self.addCleanup(boxes.close)
-        pump(2)
         boxes.focus("first")
         seen = []
         HotKeys(seen.append, "F13", "F14").register()
@@ -225,11 +225,12 @@ class TerminalTest(unittest.TestCase):
         typer.type("Café costs £5 now")
         typer.delete_word()
         pump(2)
-        self.assertEqual(received.read_bytes(), "Café costs £5 now".encode() + b"\x7f" * len("now"))
+        expected = "Café costs £5 now".encode() + b"\x7f" * len("now")
+        self.assertEqual(received.read_bytes(), expected)
         typer.forget()
         typer.delete_word()
         pump(1)
-        print("Terminal's answer to Option+Delete:", received.read_bytes()[-3:])
+        self.assertEqual(received.read_bytes(), expected + b"\x7f", "Terminal takes Option+Delete as one character")
 
 
 if __name__ == "__main__":

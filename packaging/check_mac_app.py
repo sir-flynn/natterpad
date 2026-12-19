@@ -27,7 +27,7 @@ DATA = Path.home() / "Library/Application Support/VibeKey"
 LOG = Path.home() / "Library/Logs/VibeKey/vibekey.log"
 CRASHES = Path.home() / "Library/Logs/DiagnosticReports"
 SPEECH = "The quick brown fox jumps over the lazy dog"
-_TCC = "Library/Application Support/com.apple.TCC/TCC.db"
+_TCC = "/Library/Application Support/com.apple.TCC/TCC.db"
 # The requirement of some other program, as left behind by an older build of VibeKey.
 _OLD_BUILD = "X'fade0c000000003000000001000000060000000200000012636f6d2e6170706c652e5465726d696e616c000000000003'"
 
@@ -61,12 +61,11 @@ def running() -> bool:
     return bool(run("pgrep", "-x", "VibeKey"))
 
 
-def permission(service: str, everyone: bool, requirement: str = "NULL") -> None:
-    database = Path("/" if everyone else Path.home(), _TCC)
+def permission(service: str, requirement: str = "NULL") -> None:
     statement = ("INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, "
                  f"csreq, indirect_object_identifier, flags) VALUES ('kTCCService{service}', '{IDENTIFIER}', 0, 2, 4, 1, "
                  f"{requirement}, 'UNUSED', 0)")
-    check(run("sudo", "sqlite3", database, statement) == "", f"{service} is allowed")
+    check(run("sudo", "sqlite3", _TCC, statement) == "", f"{service} is allowed")
 
 
 def choose(item: str) -> str:
@@ -121,21 +120,22 @@ def self_test(speech: Path) -> None:
 
 
 def grant_permissions() -> None:
-    permission("Accessibility", everyone=True, requirement=_OLD_BUILD)
+    permission("Accessibility", requirement=_OLD_BUILD)
     run("open", APP)
     check(wait_until(lambda: logged("waiting for the Microphone permission")), "it asks for the microphone")
     pump(3)
     screenshot("asks-for-microphone")
     names = choose("")
     check("Allow Microphone…" in names and "Allow Accessibility…" in names, f"the menu shows what is missing: {names}")
-    permission("Microphone", everyone=False)
+    print(run("osascript", "-e", 'tell application "System Events" to tell process "UserNotificationCenter" '
+              'to click button "Allow" of window 1'))
     check(wait_until(lambda: logged("waiting for the Accessibility permission")), "it asks to control the Mac")
     pump(3)
     screenshot("asks-for-accessibility")
-    rows = run("sudo", "sqlite3", f"/{_TCC}", "SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
+    rows = run("sudo", "sqlite3", _TCC, "SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
                f"AND client='{IDENTIFIER}'")
     check(rows != "2", "the entry left by an older build is replaced")
-    permission("Accessibility", everyone=True)
+    permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready"), 120), "it becomes ready without being restarted")
 
 
