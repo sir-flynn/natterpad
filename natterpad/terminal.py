@@ -11,9 +11,9 @@ _STDOUT = -11
 
 
 class _Style(Enum):
-    """The artwork's amber and teal, in shades that show on dark and light backgrounds."""
-    HEADING = "1;38;5;37"
-    BAR = "38;5;214"
+    """The artwork's colours. A mark brings its own background and a bar is never text, so both show on any."""
+    MARK = "1;38;5;235;48;5;221"
+    BAR = "38;5;64"
     STRONG = "1"
     QUIET = "2"
 
@@ -24,8 +24,9 @@ class Pen:
     def __init__(self, colour: bool) -> None:
         self._colour = colour
 
-    def heading(self, text: str) -> str:
-        return self._paint(text, _Style.HEADING)
+    def mark(self, text: str) -> str:
+        """Highlighted, as corrected words are in the pop-up."""
+        return self._paint(text, _Style.MARK)
 
     def bar(self, text: str) -> str:
         return self._paint(text, _Style.BAR)

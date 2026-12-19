@@ -65,9 +65,10 @@ def _show_settings() -> None:
     print()
     for name, item in settings.SETTINGS.items():
         value = settings.get(name)
-        shown = f"{value:<12}" if value == item.default else pen.bar(f"{value:<12}")
+        shown = value if value == item.default else pen.mark(value)
+        gap = " " * (12 - len(value))
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
-        print(f"  {pen.heading(f'{name:<14}')}{shown}{pen.quiet(item.help + source)}")
+        print(f"  {pen.strong(f'{name:<14}')}{shown}{gap}{pen.quiet(item.help + source)}")
     print("\n  Change one with: natterpad settings set talk-key F15\n")
 
 

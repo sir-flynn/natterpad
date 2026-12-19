@@ -10,10 +10,11 @@ if sys.platform != "win32":
 
 import tkinter
 
-from PIL import ImageGrab
+from PIL import ImageColor, ImageGrab
 
 from natterpad.changes import mark_changes
 from natterpad.battery import Battery
+from natterpad.palette import POND, STRIPE, THROAT, TOAD
 from natterpad.popup import View, card, plain
 from natterpad.windows.battery import ask
 from natterpad.windows.popup import LayeredPopup
@@ -56,7 +57,7 @@ class LayeredPopupTest(unittest.TestCase):
         self.assertNotEqual(user32.WindowFromPoint(middle), self.popup.handle)
         picture = ImageGrab.grab((area.left, area.top, area.right, area.bottom), include_layered_windows=True)
         colours = {colour for _, colour in picture.convert("RGB").getcolors(1 << 20)}
-        self.assertTrue({(0x12, 0x34, 0x3B), (0xFF, 0xC1, 0x45)} <= colours)
+        self.assertTrue({ImageColor.getrgb(colour) for colour in (POND, TOAD, THROAT, STRIPE)} <= colours)
 
     def test_hides_by_itself_or_when_told(self):
         self.popup.show(View((plain("Hello"),), 0.3))

@@ -125,7 +125,7 @@ class _Delegate(NSObject):
 
 def _image(look: Look) -> NSImage:
     data = io.BytesIO()
-    draw_icon(*look.value).save(data, "PNG")
+    draw_icon(look).save(data, "PNG")
     image = NSImage.alloc().initWithData_(NSData.dataWithData_(data.getvalue()))
     image.setSize_((_ICON_POINTS, _ICON_POINTS))
     return image

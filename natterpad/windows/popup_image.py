@@ -2,21 +2,22 @@
 from PIL import Image, ImageDraw, ImageFont
 
 from ..battery import Battery
-from ..battery_monitor import WARN_AT
-from ..desktop.icon import AMBER, TEAL, draw_icon
+from ..palette import POND, QUIET, STRIPE, THROAT, TOAD
 from ..popup import Card, View
+from .throat import PUFFED, RESTING, draw_throat
 
-_WHITE, _QUIET, _LOW, _CHARGING = "#edf5f7", "#8ba3a7", "#ff6b5e", "#7bd88f"
-_WIDTH, _PADDING, _KEY, _GAP, _FONT, _LINE, _RADIUS = 680, 16, 40, 16, 19, 27, 16  # at 100% scaling
-_BATTERY_SPACE, _BETWEEN = 22, 8
+_WIDTH, _PADDING, _TEXT_LEFT, _FONT, _LINE, _RADIUS = 680, 18, 110, 19, 27, 26  # at 100% scaling
+_BULGE, _INSET = 8, 4  # how far the throat stands out, to the left and above and below
+_BORDER, _BETWEEN = 2, 4
 
 
 def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float) -> Image.Image:
     """Every phrase on its own panel, the newest at the top and the battery on the oldest."""
     font = ImageFont.truetype(font_path, round(_FONT * scale))
-    oldest, *newer = view.cards
-    panels = [*(_draw_card(card, None, font, scale) for card in reversed(newer)),
-              _draw_card(oldest, battery, font, scale)]
+    newest = len(view.cards) - 1  # the only one that can still be heard
+    panels = [_draw_card(card, None if index else battery, index == newest, index == newest and not view.seconds,
+                         font, scale)
+              for index, card in reversed(list(enumerate(view.cards)))]
     gap = round(_BETWEEN * scale)
     image = Image.new("RGBA", (panels[0].width, sum(panel.height + gap for panel in panels) - gap))
     top = 0
@@ -26,48 +27,33 @@ def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float
     return image
 
 
-def _draw_card(card: Card, battery: Battery | None, font: ImageFont.FreeTypeFont, scale: float) -> Image.Image:
+def _draw_card(card: Card, battery: Battery | None, newest: bool, heard: bool, font: ImageFont.FreeTypeFont,
+               scale: float) -> Image.Image:
     def px(size: float) -> int:
         return round(size * scale)
 
-    left = _PADDING + _KEY + _GAP
-    lines = _wrap(card, font, px(_WIDTH - left - _PADDING))
+    fill, edge = (POND, TOAD) if newest else (TOAD, POND)
+    lines = _wrap(card, font, px(_WIDTH - _TEXT_LEFT - _PADDING))
     text_height = len(lines) * _LINE
-    height = max(_KEY + (_BATTERY_SPACE if battery else 0), text_height) + 2 * _PADDING
-    image = _panel(px(_WIDTH), px(height), px(_RADIUS))
-    key = draw_icon(AMBER, TEAL).resize((px(_KEY), px(_KEY)), Image.Resampling.LANCZOS)
-    image.alpha_composite(key, (px(_PADDING), px(_PADDING)))
-    if battery:
-        picture = _draw_battery(battery, scale)
-        image.alpha_composite(picture, (px(_PADDING + _KEY / 2) - picture.width // 2, px(_PADDING + _KEY + 8)))
+    across = PUFFED if heard else RESTING
+    height = max(across, text_height + 2 * _PADDING)
+    image = Image.new("RGBA", (px(_WIDTH), px(height)))
+    throat_left = (PUFFED - across) // 2
+    _draw_panel(image, (px(throat_left + _BULGE), px(_INSET)), px(_RADIUS), px(_BORDER), fill, edge)
+    throat = draw_throat(heard, battery, edge, scale)
+    image.alpha_composite(throat, (px(throat_left), (image.height - throat.height) // 2))
     draw = ImageDraw.Draw(image)
     top = (height - text_height) / 2
     for number, line in enumerate(lines):
-        x, middle = float(px(left)), px(top + (number + 0.5) * _LINE)
+        x, middle = float(px(_TEXT_LEFT)), px(top + (number + 0.5) * _LINE)
         for text, corrected in line:
             end = x + font.getlength(text)
             if corrected:
-                draw.rectangle((x, middle - px(_LINE / 2 - 1), end, middle + px(_LINE / 2 - 2)), fill=AMBER)
-            colour = TEAL if corrected else _WHITE if card else _QUIET
+                draw.rectangle((x, middle - px(_LINE / 2 - 1), end, middle + px(_LINE / 2 - 2)), fill=STRIPE)
+            colour = POND if corrected else THROAT if card else QUIET
             draw.text((x, middle), text, font=font, fill=colour, anchor="lm")
             x = end
     return image
-
-
-def _draw_battery(battery: Battery, scale: float) -> Image.Image:
-    """An outline filled as far as the battery is. Red when nearly empty, green while charging."""
-    smooth = 4 * scale
-    image = Image.new("RGBA", (round(28 * smooth), round(14 * smooth)))
-    draw = ImageDraw.Draw(image)
-
-    def box(*sides: float) -> list[float]:
-        return [side * smooth for side in sides]
-
-    draw.rounded_rectangle(box(0, 0, 24.5, 13.5), radius=4 * smooth, outline=_QUIET, width=round(1.5 * smooth))
-    draw.rounded_rectangle(box(25.5, 4.5, 27.5, 9), radius=smooth, fill=_QUIET)
-    colour = _CHARGING if battery.charging else _LOW if battery.percent <= WARN_AT[-1] else _WHITE
-    draw.rounded_rectangle(box(3, 3, 3 + max(2, 18.5 * battery.percent / 100), 10.5), radius=1.5 * smooth, fill=colour)
-    return image.resize((round(28 * scale), round(14 * scale)), Image.Resampling.LANCZOS)
 
 
 def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[tuple[str, bool]]]:
@@ -86,10 +72,11 @@ def _wrap(card: Card, font: ImageFont.FreeTypeFont, width: int) -> list[list[tup
     return lines
 
 
-def _panel(width: int, height: int, radius: int) -> Image.Image:
+def _draw_panel(image: Image.Image, corner: tuple[int, int], radius: int, border: int, fill: str, edge: str) -> None:
+    """Fill the picture from this corner to the right, leaving the same space below as above."""
     smooth = 4
-    mask = Image.new("L", (width * smooth, height * smooth))
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius * smooth, fill=255)
-    panel = Image.new("RGBA", (width, height), TEAL)
-    panel.putalpha(mask.resize((width, height), Image.Resampling.LANCZOS))
-    return panel
+    size = (image.width - corner[0], image.height - 2 * corner[1])
+    panel = Image.new("RGBA", (size[0] * smooth, size[1] * smooth))
+    ImageDraw.Draw(panel).rounded_rectangle((0, 0, panel.width - 1, panel.height - 1), radius * smooth, fill=fill,
+                                            outline=edge, width=border * smooth)
+    image.alpha_composite(panel.resize(size, Image.Resampling.LANCZOS), corner)

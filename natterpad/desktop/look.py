@@ -1,16 +1,14 @@
 """How the icon near the clock shows each state."""
-from enum import Enum
+from enum import Enum, auto
 from typing import Protocol
-
-from .icon import AMBER, TEAL
 
 
 class Look(Enum):
-    """The key's colour, the microphone's, and whether it is crossed out."""
-    BUSY = ("#6b7280", "#ffffff", False)
-    READY = (AMBER, TEAL, False)
-    LISTENING = ("#dc2626", "#ffffff", False)
-    PROBLEM = ("#ffffff", "#b91c1c", True)
+    """What the toad is doing: asleep, awake, calling, or wearing a warning."""
+    BUSY = auto()
+    READY = auto()
+    LISTENING = auto()
+    PROBLEM = auto()
 
 
 class Status(Protocol):

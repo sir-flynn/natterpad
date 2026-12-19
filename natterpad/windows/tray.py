@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 class Tray:
     def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
         self._lock = threading.RLock()
-        self._images = {look: draw_icon(*look.value) for look in Look}
+        self._images = {look: draw_icon(look) for look in Look}
         self._shown = (Look.BUSY, "Starting")
         self._battery: Battery | None = None
         self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
