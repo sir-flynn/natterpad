@@ -1,0 +1,41 @@
+name: Probe
+on:
+  push:
+    branches: [updates]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.13"
+          enable-cache: false
+      - run: uv sync
+      - run: |
+          cat > probe.py <<'P'
+          import ssl, sys, urllib.request
+          print(getattr(sys, "frozen", False), ssl.OPENSSL_VERSION, ssl.get_default_verify_paths(), ssl.create_default_context().cert_store_stats())
+          for url in ("https://github.com/", "https://localhost:8443/"):
+              try:
+                  print(url, urllib.request.urlopen(url, timeout=10).status)
+              except Exception as err:
+                  print(url, repr(err))
+          P
+          ls -la /etc/ssl
+          uv run python packaging/practice_release.py prepare "$RUNNER_TEMP/practice"
+          mkdir "$RUNNER_TEMP/practice/www"
+          sudo sh -c "cat '$RUNNER_TEMP/practice/certificate.pem' >> /etc/ssl/cert.pem"
+          .venv/bin/python -m tests.fake_github "$RUNNER_TEMP/practice/www" 8443 "$RUNNER_TEMP/practice/certificate.pem" &
+          sleep 3
+          openssl x509 -in "$RUNNER_TEMP/practice/certificate.pem" -noout -text | tail -30
+          uv run python probe.py
+          uv run pyinstaller --noconfirm probe.py > /dev/null 2>&1
+          dist/probe/probe
