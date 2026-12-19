@@ -6,7 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .config import MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
+from .config import MAX_RECORDING_SECONDS, TAIL_SECONDS
 from .cuts import Cut
 
 

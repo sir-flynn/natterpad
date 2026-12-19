@@ -1,7 +1,6 @@
 import os
 import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from vibekey.cleanup import _spelling_pattern, spell_names
