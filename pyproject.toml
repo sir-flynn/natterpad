@@ -18,13 +18,20 @@ dependencies = [
     "evdev==2.0.0; sys_platform == 'linux'",
     "nvidia-cublas-cu12==12.9.3.13; sys_platform == 'linux'",
     "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'linux'",
-    "pillow==13.0.0; sys_platform == 'win32'",
+    "pillow==13.0.0; sys_platform == 'win32' or sys_platform == 'darwin'",
     "pystray==0.19.5; sys_platform == 'win32'",
-    "sounddevice==0.5.6; sys_platform == 'win32'",
+    "sounddevice==0.5.6; sys_platform == 'win32' or sys_platform == 'darwin'",
+    "pyobjc-framework-applicationservices==13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-avfoundation==13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-servicemanagement==13.1; sys_platform == 'darwin'",
 ]
 
 [dependency-groups]
-dev = ["pyinstaller==6.22.3; sys_platform == 'win32'"]
+dev = ["pyinstaller==6.22.3; sys_platform == 'win32' or sys_platform == 'darwin'"]
 
 [tool.uv]
-environments = ["sys_platform == 'linux'", "sys_platform == 'win32'"]
+environments = [
+    "sys_platform == 'linux'",
+    "sys_platform == 'win32'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",  # ONNX Runtime has no Intel Mac build
+]
