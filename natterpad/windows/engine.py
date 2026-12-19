@@ -26,8 +26,8 @@ _LOST_RELEASE_SECONDS = 1.5  # Windows repeats a held key more often than this
 
 
 class WindowsEngine(Engine):
-    def __init__(self, tray: Tray, on_fatal: Callable[[], None], on_ready: Callable[[Sessions], None]) -> None:
-        super().__init__(tray, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal, on_ready)
+    def __init__(self, tray: Tray, on_fatal: Callable[[], None], on_sessions: Callable[[Sessions], None]) -> None:
+        super().__init__(tray, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal, on_sessions)
         self._press_window = ""
         self._show_battery = tray.show_battery
 

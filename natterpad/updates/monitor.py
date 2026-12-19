@@ -41,10 +41,10 @@ class UpdateMonitor:
         return True
 
     def _run(self) -> None:
-        time.sleep(_START_DELAY)
         told = load().told
         if told and told > CURRENT and is_on("updates"):
             self._found(told, False)
+        time.sleep(_START_DELAY)
         while True:
             try:
                 self.look()

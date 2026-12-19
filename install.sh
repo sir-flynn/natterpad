@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Installs the udev rule (sudo) and enables the natterpad user service.
+# With --no-start, which updates use, the service is left running, stopped or turned off, as it is.
 set -euo pipefail
 root="$(dirname "$(readlink -f "$0")")"
 cd "$root"
@@ -21,7 +22,9 @@ else
   ln -sfn "$root/run.sh" "$link"
 fi
 systemctl --user daemon-reload
-systemctl --user enable --now natterpad.service
+if [[ ${1:-} != --no-start ]]; then
+  systemctl --user enable --now natterpad.service
+fi
 if [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]]; then
   gnome/install.sh
 fi

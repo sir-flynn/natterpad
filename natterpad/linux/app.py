@@ -26,7 +26,7 @@ from .keypad import Keypad, find_keyboard
 from .model import load_model
 from .old_name import claim_old_instance
 from .popup import HelperPopup
-from .quiet import serve
+from .quiet_server import serve
 from .recorder import start_recording
 from .typer import Typer
 from .update_notice import tell

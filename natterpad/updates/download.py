@@ -1,6 +1,8 @@
 """Downloads from GitHub: HTTPS only, from known hosts, with limits on size and time."""
 import hashlib
+import queue
 import ssl
+import threading
 import time
 from collections.abc import Callable, Iterator
 from http.client import HTTPException
@@ -16,6 +18,8 @@ from .errors import Missing, Unreachable, UpdateError
 from .manifest import Installer
 
 _CHUNK = 1 << 16
+_WAITING = 4  # pieces that were read but not yet used
+_POLL = 0.5
 _STALLED_SECONDS = 20.0
 _SMALL_FILE_SECONDS = 60.0
 _INSTALLER_SECONDS = 3 * 3600.0
@@ -42,23 +46,54 @@ def _context() -> ssl.SSLContext:
 
 
 def _chunks(url: str, seconds: float) -> Iterator[bytes]:
-    _check(url)
-    opener = build_opener(_KnownHosts, HTTPSHandler(context=_context()))
-    opener.addheaders = [("User-Agent", "Natterpad")]  # or Python would send its version
+    """Reads in a thread, so that the time limit holds even for a server that sends its headers a letter at a time."""
+    pieces: queue.Queue[bytes | Exception] = queue.Queue(_WAITING)
+    given_up = threading.Event()
+    threading.Thread(target=_read, args=(url, pieces, given_up), name="download", daemon=True).start()
     deadline = time.monotonic() + seconds
     try:
+        while (left := deadline - time.monotonic()) > 0:
+            try:
+                piece = pieces.get(timeout=left)
+            except queue.Empty:
+                break
+            if isinstance(piece, Exception):
+                raise piece
+            if not piece:
+                return
+            yield piece
+        raise Unreachable("The download took too long.")
+    finally:
+        given_up.set()
+
+
+def _read(url: str, pieces: queue.Queue, given_up: threading.Event) -> None:
+    """Ends with an empty piece, or with what went wrong."""
+    def pass_on(piece: bytes | Exception) -> bool:
+        while not given_up.is_set():
+            try:
+                pieces.put(piece, timeout=_POLL)
+                return True
+            except queue.Full:
+                continue
+        return False
+
+    try:
+        _check(url)
+        opener = build_opener(_KnownHosts, HTTPSHandler(context=_context()))
+        opener.addheaders = [("User-Agent", "Natterpad")]  # or Python would send its version
         with opener.open(url, timeout=_STALLED_SECONDS) as response:
-            while chunk := response.read1(_CHUNK):
-                yield chunk
-                if time.monotonic() > deadline:
-                    raise Unreachable("The download took too long.")
+            while (chunk := response.read1(_CHUNK)) and pass_on(chunk):
+                pass
+        pass_on(b"")
     except HTTPError as err:
         err.close()
-        if err.code == 404:
-            raise Missing("GitHub doesn't have that file.") from None
-        raise Unreachable(f"GitHub answered with error {err.code}.") from None
-    except (OSError, HTTPException) as err:
-        raise Unreachable("GitHub could not be reached.") from err
+        pass_on(Missing("GitHub doesn't have that file.") if err.code == 404
+                else Unreachable(f"GitHub answered with error {err.code}."))
+    except (OSError, HTTPException):
+        pass_on(Unreachable("GitHub could not be reached."))
+    except Exception as err:
+        pass_on(err)
 
 
 def fetch_small(url: str, largest: int) -> bytes:

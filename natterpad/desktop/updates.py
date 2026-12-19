@@ -40,15 +40,31 @@ class Updates:
         self._menu = menu
         self._prepare = prepare
         self._clean_up = clean_up
+        self._sessions: Sessions | None = None  # until dictation works, which a bad release may prevent
+        self._replacing = False
         self._available: Version | None = None
+        self._pausing = threading.Lock()  # guards the first two fields
         self._installing = threading.Lock()  # also held while old downloads are deleted
 
-    def start(self, sessions: Sessions) -> None:
-        """Called once, when dictation is ready. Running from source, there is no app to replace."""
-        self._sessions = sessions
+    def start(self) -> None:
+        """Called before dictation starts, so that a version where it doesn't work can still be replaced.
+
+        Running from source, there is no app to replace.
+        """
         if getattr(sys, "frozen", False):
-            UpdateMonitor(sessions.wait_until_idle, self._found).start()
+            UpdateMonitor(self._wait_until_idle, self._found).start()
             threading.Thread(target=self._delete_old, name="clean-up", daemon=True).start()
+
+    def use(self, sessions: Sessions) -> None:
+        """Phrases can start from now on, and updates have to wait for them."""
+        with self._pausing:
+            self._sessions = sessions
+            if self._replacing:
+                sessions.pause()
+
+    def _wait_until_idle(self) -> None:
+        if self._sessions:
+            self._sessions.wait_until_idle()
 
     def _delete_old(self) -> None:
         time.sleep(_INSTALLER_DONE)
@@ -79,7 +95,7 @@ class Updates:
                 return
             log.info("updating to %s", release.version)
             self._menu.show_update(release.version, f"Downloading {release.version}…")
-            with self._prepare(release, self._sessions.wait_until_idle) as replace:
+            with self._prepare(release, self._wait_until_idle) as replace:
                 self._menu.show_update(release.version, f"Installing {release.version}…")
                 self._replace(replace)
         except UpdateError as err:
@@ -93,9 +109,17 @@ class Updates:
             self._installing.release()
 
     def _replace(self, replace: Callable[[], None]) -> None:
-        while not self._sessions.pause():
+        while not self._pause():
             time.sleep(_POLL)
         try:
             replace()
         finally:
-            self._sessions.resume()
+            with self._pausing:
+                self._replacing = False
+                if self._sessions:
+                    self._sessions.resume()
+
+    def _pause(self) -> bool:
+        with self._pausing:
+            self._replacing = self._sessions is None or self._sessions.pause()
+            return self._replacing

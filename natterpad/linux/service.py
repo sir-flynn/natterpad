@@ -4,12 +4,12 @@ import time
 from pathlib import Path
 
 from ..settings import config_dir
+from ..updates.errors import UpdateError
 from .quiet import running_version
 
 _UNIT = config_dir().parent / "systemd/user/natterpad.service"
 _POLL = 0.5
 _SETTLE = 5.0  # it opens the keypad just after it first answers
-_LONGEST_START = 1800.0  # a release may need a new speech model, which is a large download
 
 
 def is_installed(folder: Path) -> bool:
@@ -23,15 +23,13 @@ def is_running() -> bool:
 
 def restart() -> None:
     _systemctl("daemon-reload")
-    result = _systemctl("restart", "natterpad")
-    if result.returncode:
-        raise OSError(result.stderr.strip() or "the natterpad service could not be restarted")
+    _systemctl("restart", "natterpad")
 
 
-def starts(version: str) -> bool:
+def starts(version: str, seconds: float) -> bool:
     """Whether the service that was just restarted gets ready as this version, and stays up."""
     crashes = _show("NRestarts")
-    deadline = time.monotonic() + _LONGEST_START
+    deadline = time.monotonic() + seconds
     ready_at = None
     while time.monotonic() < deadline:
         if _show("NRestarts") != crashes or not is_running():
@@ -45,8 +43,14 @@ def starts(version: str) -> bool:
 
 
 def _show(name: str) -> str:
-    return _systemctl("show", "natterpad", "--value", f"--property={name}").stdout.strip()
+    value = _systemctl("show", "natterpad", "--value", f"--property={name}").strip()
+    if not value:
+        raise UpdateError("systemctl --user doesn't say how the natterpad service is")
+    return value
 
 
-def _systemctl(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["systemctl", "--user", *arguments], capture_output=True, text=True)
+def _systemctl(*arguments: str) -> str:
+    result = subprocess.run(["systemctl", "--user", *arguments], capture_output=True, text=True)
+    if result.returncode:
+        raise UpdateError(f"systemctl --user {arguments[0]} failed: {result.stderr.strip()}")
+    return result.stdout

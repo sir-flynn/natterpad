@@ -49,7 +49,8 @@ def sign(payload: bytes, key: SigningKey) -> bytes:
 def read(data: bytes) -> Release:
     """Raises UpdateError unless one of the keys in this copy signed exactly this."""
     if not trust.PUBLIC_KEYS:
-        raise UpdateError("This copy of Natterpad has no key to check updates with, so it can't update itself.")
+        raise UpdateError("This copy of Natterpad has no key to check updates with, so it can't update itself. "
+                          f"To update by hand, see {trust.REPOSITORY}#updates")
     signature, _, payload = data.partition(b"\n")
     if not _SIGNATURE.fullmatch(signature) or not any(_signed(payload, signature, key) for key in trust.PUBLIC_KEYS):
         raise UpdateError("The update isn't signed by Natterpad's key, so it was refused.")

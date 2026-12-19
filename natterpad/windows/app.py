@@ -31,7 +31,13 @@ class App:
         self._updates = Updates(self._tray, prepare, clean_up)
 
     def run(self) -> None:
-        self._tray.run(on_ready=WindowsEngine(self._tray, on_fatal=self.restart, on_ready=self._updates.start).run)
+        engine = WindowsEngine(self._tray, on_fatal=self.restart, on_sessions=self._updates.use)
+
+        def begin() -> None:
+            self._updates.start()
+            engine.run()
+
+        self._tray.run(on_ready=begin)
 
     def restart(self) -> None:
         start("--restarted")

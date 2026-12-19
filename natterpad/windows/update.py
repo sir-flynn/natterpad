@@ -41,8 +41,8 @@ def open_locked(path: Path) -> BinaryIO:
 
 
 def _run(installer: Path) -> None:
-    """The installer stops this process, and starts the new version when it is done."""
-    code = subprocess.run([str(installer), "/SILENT", "/NORESTART", "/CURRENTUSER", "/RELAUNCH=yes"],
+    """The installer stops this process, and starts the new version when it is done, or the old one if it fails."""
+    code = subprocess.run([str(installer), "/SILENT", "/NOCANCEL", "/NORESTART", "/CURRENTUSER", "/RELAUNCH=yes"],
                           cwd=installer.parent, env=fresh_environment()).returncode
     raise UpdateError(f"The installer stopped with code {code}.")
 

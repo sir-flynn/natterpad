@@ -40,7 +40,13 @@ class App:
             NSActivityUserInitiatedAllowingIdleSystemSleep, "Waiting for the talk key")
 
     def run(self) -> None:
-        self._menu.run(on_ready=MacEngine(self._menu, on_fatal=self.restart, on_ready=self._updates.start).run)
+        engine = MacEngine(self._menu, on_fatal=self.restart, on_sessions=self._updates.use)
+
+        def begin() -> None:
+            self._updates.start()
+            engine.run()
+
+        self._menu.run(on_ready=begin)
 
     def restart(self) -> None:
         start("--restarted")

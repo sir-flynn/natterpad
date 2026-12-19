@@ -1,5 +1,7 @@
 """Downloads, checks and swaps in a new version of the app."""
 import contextlib
+import ctypes
+import os
 import shutil
 import subprocess
 import tarfile
@@ -15,6 +17,7 @@ from .control import start
 from .paths import app_bundle
 
 _PREFIX = ".natterpad-update-"
+_RENAME_SWAP = 2  # from sys/stdio.h
 _PROGRAM = "Contents/MacOS/Natterpad"
 _FIRST_RUN_SECONDS = 180  # macOS looks through a new program before it first runs
 
@@ -54,21 +57,24 @@ def _check_it_runs(app: Path, version: str) -> None:
 
 
 def _replace(bundle: Path, new: Path, by_hand: str, quit_app: Callable[[], None]) -> None:
-    old = new.with_name("Old.app")
     try:
-        bundle.rename(old)
+        _swap(new, bundle)
     except OSError:
         raise UpdateError(by_hand) from None
     try:
-        new.rename(bundle)
         start("--restarted")
     except OSError:
-        if bundle.exists():
-            bundle.rename(new)
-        old.rename(bundle)
+        _swap(new, bundle)
         raise UpdateError(by_hand) from None
     shutil.rmtree(new.parent, ignore_errors=True)
     quit_app()
+
+
+def _swap(one: Path, other: Path) -> None:
+    """Both at once, so there is no moment without an app."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renamex_np(os.fsencode(one), os.fsencode(other), _RENAME_SWAP):
+        raise OSError(ctypes.get_errno(), "the two could not be swapped")
 
 
 def clean_up() -> None:
