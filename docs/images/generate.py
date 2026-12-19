@@ -133,7 +133,7 @@ MIC_Y = 216  # middle of the mic key, from the top of the keypad
 
 def bars(x0, x1, cy, seed, height, fill):
     """Voice strokes between x0 and x1. A pause is a run of dots."""
-    out, n, x = [], 0, x0
+    out = []
     step = 9
     count = max(1, int((x1 - x0) // step))
     for i in range(count):
