@@ -12,7 +12,7 @@ log = logging.getLogger(__name__)
 
 def tell(popup: HelperPopup, version: Version) -> None:
     text = (f"Natterpad {version} is available. To install it, run natterpad update in a terminal. "
-            f"What's new: {notes_url(version)}")
+            f"What's new: {notes_url(version).removeprefix('https://')}")
     log.info(text)
     if popup.start():
         popup.show(notice(text))
