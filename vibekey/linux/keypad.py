@@ -1,4 +1,4 @@
-"""Grabs the AU05 keyboard node. F13 is push-to-talk, F14 deletes one word,
+"""Grabs the AU05 keyboard node. One key is push-to-talk, one deletes a word,
 and every other key is passed through unchanged."""
 import logging
 from collections.abc import Callable
@@ -6,9 +6,18 @@ from collections.abc import Callable
 from evdev import InputDevice, UInput, list_devices
 from evdev import ecodes as e
 
-from .config import KEYBOARD_NAME, PRODUCT_ID, VENDOR_ID
+from ..settings import NO_KEY, keys
 
 log = logging.getLogger(__name__)
+
+_VENDOR_ID = 0xFFF1
+_PRODUCT_ID = 0x00DD
+_KEYBOARD_NAME = "AU05 AU05 Keyboard"
+
+
+_CODES = {"Pause": e.KEY_PAUSE, "ScrollLock": e.KEY_SCROLLLOCK, "Insert": e.KEY_INSERT,
+          "Escape": e.KEY_ESC, "PrintScreen": e.KEY_SYSRQ, NO_KEY: None,
+          **{f"F{number}": e.ecodes[f"KEY_F{number}"] for number in range(1, 25)}}
 
 
 def find_keyboard() -> InputDevice | None:
@@ -17,7 +26,7 @@ def find_keyboard() -> InputDevice | None:
             dev = InputDevice(path)
         except OSError:
             continue
-        if (dev.info.vendor, dev.info.product, dev.name) == (VENDOR_ID, PRODUCT_ID, KEYBOARD_NAME):
+        if (dev.info.vendor, dev.info.product, dev.name) == (_VENDOR_ID, _PRODUCT_ID, _KEYBOARD_NAME):
             return dev
         dev.close()
     return None
@@ -40,6 +49,7 @@ class Keypad:
         self._on_release = on_release
         self._on_cancel = on_cancel
         self._on_other = on_other
+        self._talk, self._cancel = (_CODES[key] for key in keys())
         self._ptt = False
         self._held: set[int] = set()
         dev.grab()
@@ -57,14 +67,14 @@ class Keypad:
 
     def _handle_key(self, code: int, value: int) -> bool:
         """Returns True if this key is consumed and must not reach the focused window."""
-        if code == e.KEY_F13:
+        if code == self._talk:
             if value == 1 and not self._ptt:
                 self._ptt = True
                 _safe(self._on_press)
             elif value == 0 and self._ptt:
                 self._end_ptt()
             return True
-        if code == e.KEY_F14:
+        if code == self._cancel:
             if value == 1:
                 _safe(self._on_cancel)
             return True

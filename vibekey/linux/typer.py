@@ -6,14 +6,10 @@ import time
 from evdev import UInput
 from evdev import ecodes as e
 
+from ..characters import NORMALISE
 from .focus import DesktopFocus, modifier_for_app
 
 log = logging.getLogger(__name__)
-
-_NORMALISE = str.maketrans({
-    "‘": "'", "’": "'", "“": '"', "”": '"',
-    "–": "-", "—": "-", "…": "...", "\n": " ", "\t": " ",
-})
 
 _PLAIN = {
     " ": e.KEY_SPACE, "-": e.KEY_MINUS, "=": e.KEY_EQUAL, "[": e.KEY_LEFTBRACE,
@@ -53,11 +49,11 @@ class Typer:
 
     def typeable(self, text: str) -> str:
         """The characters that will actually be sent, in order."""
-        return "".join(char for char in text.translate(_NORMALISE) if _keystroke(char))
+        return "".join(char for char in text.translate(NORMALISE) if _keystroke(char))
 
     def type(self, text: str) -> None:
         with self._lock:
-            for char in text.translate(_NORMALISE):
+            for char in text.translate(NORMALISE):
                 stroke = _keystroke(char)
                 if stroke:
                     self._tap(*stroke)

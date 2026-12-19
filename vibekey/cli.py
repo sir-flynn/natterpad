@@ -1,0 +1,94 @@
+"""The `vibekey` command: settings, names, stats and restart."""
+import argparse
+import logging
+import sys
+
+from . import names, report, settings
+
+if sys.platform == "win32":
+    from .windows.control import restart
+else:
+    from .linux.control import restart
+
+_APPLY = "Run `vibekey restart` to use it."
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="vibekey", description="Control VibeKey dictation.")
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+
+    options = commands.add_parser("settings", help="show or change settings, including the keys")
+    options.set_defaults(run=lambda _options: _show_settings())
+    actions = options.add_subparsers(metavar="ACTION")
+    setter = actions.add_parser("set", help="change a setting", epilog=_settings_help(),
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    setter.add_argument("name", choices=settings.SETTINGS, metavar="NAME")
+    setter.add_argument("value", metavar="VALUE")
+    setter.set_defaults(run=_set)
+    resetter = actions.add_parser("reset", help="put one setting, or all of them, back to the default")
+    resetter.add_argument("name", choices=settings.SETTINGS, metavar="NAME", nargs="?")
+    resetter.set_defaults(run=_reset)
+
+    options = commands.add_parser("names", help="show or change the names with a fixed spelling")
+    options.set_defaults(run=lambda _options: print("\n".join(names.load_names())))
+    actions = options.add_subparsers(metavar="ACTION")
+    for action, change, text in (("add", _add_name, "always spell a name this way"),
+                                 ("remove", _remove_name, "stop correcting a name")):
+        command = actions.add_parser(action, help=text)
+        command.add_argument("name", nargs="+")
+        command.set_defaults(run=change)
+
+    options = commands.add_parser("stats", help="show your dictation stats")
+    report.add_arguments(options)
+    options.set_defaults(run=report.run)
+
+    commands.add_parser("restart", help="restart VibeKey to use new settings").set_defaults(
+        run=lambda _options: restart())
+    return parser
+
+
+def _settings_help() -> str:
+    return "settings:\n" + "\n".join(f"  {name:<12}{item.help}" for name, item in settings.SETTINGS.items())
+
+
+def _show_settings() -> None:
+    for name, item in settings.SETTINGS.items():
+        source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
+        print(f"{name:<12}{settings.get(name):<12}{item.help}{source}")
+    print("\nChange one with `vibekey settings set NAME VALUE`, for example: vibekey settings set talk-key F15")
+
+
+def _set(options: argparse.Namespace) -> None:
+    value = settings.change(options.name, options.value)
+    print(f"{options.name} is now {value}. {_APPLY}")
+    if settings.overridden(options.name):
+        variable = settings.Setting.variable(options.name)
+        print(f"It has no effect while the environment variable {variable} is set.")
+
+
+def _reset(options: argparse.Namespace) -> None:
+    settings.reset(options.name)
+    print(f"{options.name or 'Every setting'} is back to the default. {_APPLY}")
+
+
+def _add_name(options: argparse.Namespace) -> None:
+    name = names.add(" ".join(options.name))
+    print(f"Added {name}. {_APPLY}")
+
+
+def _remove_name(options: argparse.Namespace) -> None:
+    name = names.remove(" ".join(options.name))
+    print(f"Removed {name}. {_APPLY}")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    options = _parser().parse_args()
+    try:
+        options.run(options)
+    except (OSError, ValueError) as err:
+        sys.exit(f"vibekey: {err}")
+
+
+if __name__ == "__main__":
+    main()

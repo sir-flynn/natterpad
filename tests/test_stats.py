@@ -1,5 +1,6 @@
 """Run with: uv run python -m unittest discover tests"""
 import json
+import sys
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -38,12 +39,13 @@ class StatsTest(unittest.TestCase):
         saved = self.path.read_text().lower()
         self.assertNotIn("zebra", saved)
         self.assertNotIn("marmalade", saved)
-        self.assertEqual(self.path.stat().st_mode & 0o077, 0)
+        if sys.platform != "win32":  # there the user's own folder is what keeps others out
+            self.assertEqual(self.path.stat().st_mode & 0o077, 0)
         self.assertLessEqual({item.name for item in self.path.parent.iterdir()}, {"stats.json", "stats.lock"})
 
     def test_silence_and_opting_out_are_not_counted(self):
         self.record(" ")
-        with mock.patch("vibekey.stats.STATS_ENABLED", False):
+        with mock.patch.dict("os.environ", VIBEKEY_STATS="0"):
             self.record("Hello. ")
         self.assertFalse(self.path.exists())
 

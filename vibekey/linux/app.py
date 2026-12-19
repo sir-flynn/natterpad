@@ -1,0 +1,76 @@
+"""Linux daemon: grabs the keypad and runs dictation until systemd stops it."""
+import fcntl
+import logging
+import os
+import queue
+import sys
+import threading
+import time
+from functools import partial
+from pathlib import Path
+from typing import TextIO
+
+from evdev import UInput
+
+from ..config import RESCAN_SECONDS, STALE_SECONDS
+from ..dictation import Dictation
+from ..transcriber import Transcriber
+from ..worker import dictation_worker
+from .focus import DesktopFocus
+from .keypad import Keypad, find_keyboard
+from .model import load_model
+from .recorder import start_recording
+from .typer import Typer
+
+log = logging.getLogger("vibekey")
+
+
+def wait_for_keyboard():
+    while not (dev := find_keyboard()):
+        time.sleep(RESCAN_SECONDS)
+    return dev
+
+
+def claim_instance() -> TextIO:
+    """Exit if VibeKey is already running. The lock lasts as long as the returned file is open."""
+    folder = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    lock = Path(folder, "vibekey.lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        sys.exit("VibeKey is already running. Stop it first with: systemctl --user stop vibekey")
+    return lock
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    _lock = claim_instance()  # held until the process ends
+    jobs: queue.Queue = queue.Queue()
+    model = load_model()
+    session = Dictation(jobs, Typer(), DesktopFocus(), start_recording,
+                        STALE_SECONDS[model.model.device])
+    worker = threading.Thread(target=dictation_worker, daemon=True,
+                              args=(jobs, Transcriber(model), session, partial(os._exit, 1)))
+    worker.start()
+    dev = wait_for_keyboard()
+    passthrough = UInput.from_device(dev, name="vibekey-passthrough")
+    log.info("dictation ready")
+    while True:
+        dev = dev or wait_for_keyboard()
+        keypad = None
+        try:
+            keypad = Keypad(dev, passthrough, session.press, session.release, session.cancel,
+                            session.disturb)
+            log.info("attached to %s", dev.path)
+            keypad.run()
+        except OSError as err:
+            log.warning("keypad lost: %s", err)
+        finally:
+            if keypad:
+                keypad.close()
+            else:
+                dev.close()
+            session.release()
+        dev = None
+        time.sleep(RESCAN_SECONDS)

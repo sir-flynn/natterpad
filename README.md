@@ -1,13 +1,13 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Linux Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
+  <img src="docs/images/hero-light.svg" width="830" alt="VibeKey Dictation: offline push-to-talk voice typing. A drawing of a small keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak.">
 </picture>
 </p>
 
-# VibeKey Linux Dictation
+# VibeKey Dictation
 
-**Offline push-to-talk voice typing for Linux, using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
+**Offline push-to-talk voice typing for Linux and [Windows](#install-on-windows), using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
 Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
@@ -15,7 +15,7 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
-  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation on Linux. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
 </picture>
 </p>
 
@@ -27,14 +27,16 @@ Hold the mic key and talk. Words appear in the focused window as you speak, whet
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
-- **Leaves your other keyboards alone.** Only the keypad is captured.
+- **Leaves your other keyboards alone.** Only the keypad is captured on Linux, and only F13 and F14 on Windows.
 
 ## Requirements
+
+These are for Linux. [Windows](#install-on-windows) needs only the keypad.
 
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
-- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#configuration), but much more slowly.
+- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#settings), but much more slowly.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
 - Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
@@ -61,7 +63,7 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 | Knob clockwise | Right | Moves the cursor right |
 | Knob anticlockwise | Left | Moves the cursor left |
 
-Only F13 and F14 are special. Any other key you program is passed through unchanged.
+Only F13 and F14 are special, and you can [choose other keys](#settings). Any other key you program is passed through unchanged.
 
 ## Install on Linux
 
@@ -80,6 +82,70 @@ The first start downloads the speech model (about 1.6 GB) from Hugging Face. Wat
 journalctl --user -u vibekey -f
 ```
 
+## Install on Windows
+
+For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
+
+1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
+2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Setup`.
+3. Run `VibeKey-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
+4. Wait for the tray icon near the clock to turn amber. The first start downloads what your computer needs:
+
+| | With an NVIDIA GPU | Without |
+| --- | --- | --- |
+| Speech model | `large-v3-turbo`, 1.6 GB | `small.en`, 0.5 GB, less accurate but faster |
+| NVIDIA libraries | 1.2 GB, or 1.8 GB on disk | none |
+
+If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
+
+**Tray icon:** grey is starting, amber is ready, red is listening and a crossed-out microphone is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+
+**Settings:** choose **Settings** from the tray icon, or use the [`vibekey` command](#settings) in a new terminal. VibeKey starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `vibekey settings set model base.en`.
+
+**Limits:**
+
+- It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
+- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
+- If Windows misses the moment you let go of the mic key, the icon stays red. Press and release the key again to stop. Recording always ends after 10 minutes.
+- In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
+
+**Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
+
+**Uninstall:** use Windows Settings > Apps. This also deletes the models, NVIDIA libraries and log, but keeps your settings, names and stats. To remove those too, delete `%APPDATA%\VibeKey`.
+
+## Settings
+
+The `vibekey` command works the same on Linux and Windows:
+
+```bash
+vibekey settings                        # show every setting
+vibekey settings set talk-key F15       # change one
+vibekey settings reset talk-key         # back to the default
+vibekey names add "WhatsApp"            # always spell a name this way
+vibekey names remove "WhatsApp"
+vibekey restart                         # use the changes
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `talk-key` | `F13` | Hold to dictate |
+| `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
+| `correction` | `on` | Check each phrase again when the key is released |
+| `stats` | `on` | Count words and time |
+| `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
+| `model` | `automatic` | faster-whisper model name or Hugging Face repo |
+| `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+
+**Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
+
+**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. Set the keypad to send the same key in Ulanzi Studio.
+
+On Linux, `automatic` means an NVIDIA GPU, so run `vibekey settings set device cpu` if you don't have one.
+
+Environment variables such as `VIBEKEY_MODEL` or `VIBEKEY_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit vibekey`; `vibekey settings` can't see variables set there.
+
+If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
+
 ## Your stats
 
 ```bash
@@ -89,48 +155,23 @@ vibekey stats --json    # the saved counts, for scripts
 vibekey stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json`. Set `VIBEKEY_STATS=0` to turn them off.
-
-If the command isn't found, add `~/.local/bin` to your `PATH`.
-
-## Configuration
-
-**Names:** add them to `SPELLINGS` in `vibekey/config.py`.
-
-**Model and device:** run `systemctl --user edit vibekey` and set any of these variables:
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `VIBEKEY_MODEL` | pinned `large-v3-turbo` | faster-whisper model name or Hugging Face repo |
-| `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
-| `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
-| `VIBEKEY_STATS` | `1` | `0` stops counting usage |
-| `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
-
-For example, to run on the CPU:
-
-```ini
-[Service]
-Environment=VIBEKEY_DEVICE=cpu VIBEKEY_COMPUTE=int8
-```
-
-Restart to apply any change:
-
-```bash
-systemctl --user restart vibekey
-```
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/vibekey/stats.json` or `%APPDATA%\VibeKey\stats.json`. To stop counting, run `vibekey settings set stats off`.
 
 ## Troubleshooting
 
 - **Keys do nothing:** replug the dongle, or log out and back in, so the new permissions apply.
 - **`AU05 microphone not present` in the log:** check that the dongle's microphone appears in your sound settings.
-- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/focus.py`.
+- **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/linux/focus.py`.
 
 ## FAQ
 
 ### Does the Ulanzi Vibe Key work on Linux?
 
 Yes. Linux sees it as a USB keyboard and microphone. This project adds hold-to-talk dictation. You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
+
+### Does it work on Windows?
+
+Yes, there is [an installer](#install-on-windows) for Windows 10 and 11. It hasn't been tried with a real keypad yet.
 
 ### Does it work offline?
 
@@ -146,7 +187,7 @@ Yes. It types like a normal keyboard, so it works wherever you can type.
 
 ### Can I use it without an NVIDIA GPU?
 
-Yes, on the [CPU](#configuration), but words appear much more slowly. AMD and Intel GPUs are not supported.
+Yes, on the [CPU](#settings), but words appear much more slowly. AMD and Intel GPUs are not supported.
 
 ### Can I use another microphone or keypad?
 
@@ -156,22 +197,23 @@ Not at the moment. It looks for the AU05 specifically.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
-- The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
+- The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses and nothing goes into the other window. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed, plus a space. For the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
-- It can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
-- Window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Enter early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells vibekey when they were last used but not what was pressed.
+- On Linux it can't tell if you press Enter, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
+- On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
+- On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).
 
-## Uninstall
+## Uninstall on Linux
 
 ```bash
 systemctl --user disable --now vibekey
 rm -r ~/.config/systemd/user/vibekey.service*
 rm ~/.local/bin/vibekey
-rm -r ~/.local/state/vibekey  # your stats
+rm -r ~/.local/state/vibekey ~/.config/vibekey  # your stats, names and settings
 sudo rm /etc/udev/rules.d/70-vibekey.rules
 ```
 
@@ -183,6 +225,8 @@ Then delete this folder and restart the computer, which removes the remaining ke
 ./run.sh                                  # run in the foreground (stop the service first)
 uv run python -m unittest discover tests  # run the tests
 ```
+
+On Windows, `uv run python -m vibekey` runs it from source. [CI](.github/workflows/ci.yml) builds the installer with PyInstaller and Inno Setup.
 
 Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth trying.
 

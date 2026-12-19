@@ -4,17 +4,27 @@ Repository = "https://github.com/sir-flynn/vibekey-linux-dictation"
 [project]
 name = "vibekey"
 version = "0.1.0"
-description = "Offline push-to-talk voice typing for Linux with the Ulanzi Vibe Key (AU05) and Whisper"
+description = "Offline push-to-talk voice typing for Linux and Windows with the Ulanzi Vibe Key (AU05) and Whisper"
 readme = "README.md"
 license = "MIT"
-keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "ulanzi", "vibekey"]
+keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "windows", "ulanzi", "vibekey"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faster-whisper==1.2.1",
     "ctranslate2==4.8.5",
-    "evdev",
-    "filelock",
-    "numpy",
-    "nvidia-cublas-cu12",
-    "nvidia-cudnn-cu12==9.*",
+    "filelock==4.7.0",
+    "huggingface-hub==2.4.0",
+    "numpy==2.5.4",
+    "evdev==2.0.0; sys_platform == 'linux'",
+    "nvidia-cublas-cu12==12.9.3.13; sys_platform == 'linux'",
+    "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'linux'",
+    "pillow==13.0.0; sys_platform == 'win32'",
+    "pystray==0.19.5; sys_platform == 'win32'",
+    "sounddevice==0.5.6; sys_platform == 'win32'",
 ]
+
+[dependency-groups]
+dev = ["pyinstaller==6.22.3; sys_platform == 'win32'"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'", "sys_platform == 'win32'"]

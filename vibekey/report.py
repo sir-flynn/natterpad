@@ -108,12 +108,13 @@ def _confirmed() -> bool:
         return False
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="vibekey stats", description="Show your dictation stats.")
+def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--wpm", type=_positive, help="set your typing speed, which is then remembered")
     parser.add_argument("--json", action="store_true", help="print the saved counts")
     parser.add_argument("--reset", action="store_true", help="delete every saved count")
-    options = parser.parse_args()
+
+
+def run(options: argparse.Namespace) -> None:
     if options.reset:
         if _confirmed():
             stats.reset()
@@ -123,10 +124,6 @@ def main() -> None:
         if options.wpm:
             stats.remember_wpm(options.wpm)
         data = stats.load()
-        print(json.dumps(data, indent=2) if options.json else render(data, date.today()))
     except ValueError:
-        parser.exit(1, f"The stats file is damaged: {STATS_FILE}\n")
-
-
-if __name__ == "__main__":
-    main()
+        raise ValueError(f"the stats file is damaged: {STATS_FILE}") from None
+    print(json.dumps(data, indent=2) if options.json else render(data, date.today()))

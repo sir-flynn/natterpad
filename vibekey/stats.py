@@ -7,7 +7,8 @@ from pathlib import Path
 
 from filelock import FileLock
 
-from .config import STATS_ENABLED, STATS_FILE
+from .config import STATS_FILE
+from .settings import is_on
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ def record_phrase(screen: str, seconds: float, spoken: int, fillers: int, retype
                   path: Path = STATS_FILE, now: datetime | None = None) -> None:
     """Add one finished phrase to today's counts. A problem here must never stop dictation."""
     words = len(screen.split())
-    if not STATS_ENABLED or not words:
+    if not words or not is_on("stats"):
         return
     now = now or datetime.now()
     phrase = {

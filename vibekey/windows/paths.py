@@ -1,0 +1,9 @@
+"""Where the installed app keeps its files. The uninstaller deletes DATA_DIR."""
+import os
+from pathlib import Path
+
+DATA_DIR = Path(os.environ["LOCALAPPDATA"], "VibeKey")
+MODELS_DIR = DATA_DIR / "models"
+CUDA_DIR = DATA_DIR / "cuda"
+REPORT_FILE = DATA_DIR / "stats.txt"  # what the tray menu shows
+LOG_FILE = DATA_DIR / "logs" / "vibekey.log"

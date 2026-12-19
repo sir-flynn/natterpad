@@ -1,0 +1,105 @@
+"""The tray icon: shows the status, opens the settings, names and log, restarts and quits."""
+import logging
+import os
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
+from datetime import date
+from enum import Enum
+from pathlib import Path
+
+import pystray
+
+from ..config import STATS_FILE
+from ..names import create_names_file
+from ..report import render
+from ..stats import load
+from .environment import fresh_environment
+from .icon import AMBER, TEAL, draw_icon
+from .paths import LOG_FILE, REPORT_FILE
+
+log = logging.getLogger(__name__)
+
+
+class Look(Enum):
+    """The icon for each state: the key's colour, the microphone's, and whether it is crossed out."""
+    BUSY = ("#6b7280", "#ffffff", False)
+    READY = (AMBER, TEAL, False)
+    LISTENING = ("#dc2626", "#ffffff", False)
+    PROBLEM = ("#ffffff", "#b91c1c", True)
+
+
+class Tray:
+    def __init__(self, on_restart: Callable[[], None], on_quit: Callable[[], None]) -> None:
+        self._lock = threading.RLock()
+        self._images = {look: draw_icon(*look.value) for look in Look}
+        self._shown = (Look.BUSY, "Starting")
+        self._icon = pystray.Icon("VibeKey", self._images[Look.BUSY], "VibeKey: Starting", pystray.Menu(
+            pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Stats", lambda: _show_stats()),
+            pystray.MenuItem("Settings", lambda: _open_settings()),
+            pystray.MenuItem("Edit names", lambda: os.startfile(create_names_file())),
+            pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
+            pystray.MenuItem("Restart", lambda: on_restart()),
+            pystray.MenuItem("Quit", lambda: on_quit()),
+        ))
+
+    def run(self, on_ready: Callable[[], None]) -> None:
+        """Blocks for ever. on_ready runs on its own thread once the icon exists."""
+        def setup(icon: pystray.Icon) -> None:
+            icon.visible = True
+            on_ready()
+
+        self._icon.run(setup)
+
+    def hide(self) -> None:
+        """Windows leaves a dead icon behind unless it is removed before the process ends."""
+        self._icon.visible = False
+
+    def show_progress(self, text: str) -> None:
+        """Changes only the tooltip, because refreshing the menu closes it."""
+        title = f"VibeKey: {text}"
+        if title != self._icon.title:
+            self._icon.title = title
+
+    def show(self, look: Look, text: str, notify: bool = False) -> None:
+        """Never raises: a trouble with the icon must not leave a recording running."""
+        with self._lock:
+            if (look, text) == self._shown:
+                return
+            changed = look != self._shown[0]
+            self._shown = (look, text)
+            try:
+                if changed:
+                    self._icon.icon = self._images[look]
+                self._icon.title = f"VibeKey: {text}"
+                self._icon.update_menu()
+                if notify:
+                    self._icon.notify(text, "VibeKey")
+            except Exception:
+                log.exception("could not update the tray icon")
+
+    def finish_listening(self, text: str) -> None:
+        """Leaves a problem on show until the next key press."""
+        if self._shown[0] is Look.LISTENING:
+            self.show(Look.READY, text)
+
+
+def _show_stats() -> None:
+    try:
+        report = render(load(), date.today())
+    except ValueError:
+        report = f"The stats file is damaged: {STATS_FILE}"
+    REPORT_FILE.write_text(report, encoding="utf-8")
+    os.startfile(REPORT_FILE)
+
+
+def _open_settings() -> None:
+    """A console showing the settings, ready for the commands that change them."""
+    command = Path(sys.executable).with_name("bin") / "vibekey.cmd"
+    console = Path(os.environ["SystemRoot"], "System32", "cmd.exe")  # not whichever cmd is found first
+    subprocess.Popen(f'"{console}" /k ""{command}" settings"', executable=str(console), cwd=Path.home(),
+                     creationflags=subprocess.CREATE_NEW_CONSOLE,
+                     env={**fresh_environment(), "PATH": f"{command.parent};{os.environ['PATH']}"})
