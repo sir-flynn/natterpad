@@ -1,7 +1,10 @@
+[project.urls]
+Repository = "https://github.com/sir-flynn/vibekey-linux-dictation"
+
 [project]
 name = "vibekey"
 version = "0.1.0"
-description = "Push-to-talk dictation for the Ulanzi AU05 VibeKey on Linux"
+description = "Offline push-to-talk voice typing for Linux with the Ulanzi Vibe Key (AU05) and Whisper"
 readme = "README.md"
 license = "MIT"
 keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "ulanzi", "vibekey"]

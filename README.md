@@ -1,8 +1,8 @@
-# vibekey
+# VibeKey Linux Dictation
 
-Private push-to-talk dictation for Linux, using the [Ulanzi AU05 VibeKey](https://www.ulanzi.com/) keypad.
+**Offline push-to-talk voice typing for Linux, using the [Ulanzi Vibe Key (AU05)](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018) keypad and Whisper speech-to-text.**
 
-Hold the mic key and talk. Words appear in the focused window as you speak. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
+Hold the mic key and talk. Words appear in the focused window as you speak, whether that is a terminal, a code editor, a browser or a chat with an AI assistant. Release the key and the phrase is checked once more, with only the changed ending retyped. Speech is transcribed on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your audio never leaves it.
 
 ## Features
 
@@ -14,7 +14,7 @@ Hold the mic key and talk. Words appear in the focused window as you speak. Rele
 
 ## Requirements
 
-- The Ulanzi AU05 VibeKey with its USB dongle. Other keypads and microphones are not supported.
+- The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
 - An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#configuration), but much more slowly.
@@ -24,7 +24,7 @@ Hold the mic key and talk. Words appear in the focused window as you speak. Rele
 
 Dictation is in English only.
 
-## Set up the keypad
+## Set up the Ulanzi Vibe Key
 
 Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. Program each control as a single key with no modifiers, then sync it to the keypad.
 
@@ -39,11 +39,11 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 
 Only F13 and F14 are special. Any other key you program is passed through unchanged.
 
-## Install
+## Install on Linux
 
 ```bash
-git clone https://github.com/@OWNER@/vibekey.git
-cd vibekey
+git clone https://github.com/sir-flynn/vibekey-linux-dictation.git
+cd vibekey-linux-dictation
 uv sync
 ./install.sh
 ```
@@ -87,6 +87,32 @@ systemctl --user restart vibekey
 - **Keys do nothing:** replug the dongle, or log out and back in, so the new permissions apply.
 - **`AU05 microphone not present` in the log:** check that the dongle's microphone appears in your sound settings.
 - **Cancel doesn't delete a word:** it sends Alt+Backspace to terminals and Ctrl+Backspace to other apps. If your terminal isn't recognised, add its name to `_TERMINALS` in `vibekey/focus.py`.
+
+## FAQ
+
+### Does the Ulanzi Vibe Key work on Linux?
+
+Yes. Linux sees it as a USB keyboard and microphone. This project adds hold-to-talk dictation. You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
+
+### Does it work offline?
+
+Yes, once the speech model has downloaded. There is no account, API key or subscription.
+
+### Does it work on Wayland?
+
+Yes, it was developed on GNOME with Wayland. It types through a kernel-level virtual keyboard (uinput) and doesn't rely on X11.
+
+### Can I dictate to Claude Code, ChatGPT or my code editor?
+
+Yes. It types like a normal keyboard, so it works wherever you can type.
+
+### Can I use it without an NVIDIA GPU?
+
+Yes, on the [CPU](#configuration), but words appear much more slowly. AMD and Intel GPUs are not supported.
+
+### Can I use another microphone or keypad?
+
+Not at the moment. It looks for the AU05 specifically.
 
 ## Privacy and security
 
