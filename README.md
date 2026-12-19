@@ -96,7 +96,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 | Speech model | `large-v3-turbo`, 1.6 GB | `small.en`, 0.5 GB, less accurate but faster |
 | NVIDIA libraries | 1.2 GB, or 1.8 GB on disk | none |
 
-If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took about 3 seconds.
+If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
 **Tray icon:** grey is starting, green is ready, red is listening and amber is a problem. Right-click it for the status, your stats, your names list, the log, Restart and Quit. Restart after changing the names.
 
