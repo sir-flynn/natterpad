@@ -1,16 +1,15 @@
 """Push-to-talk audio capture from the AU05 microphone via PipeWire."""
 import logging
-import os
 import re
 import signal
-import stat
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 
 import numpy as np
 
-from .config import MIC_NODE_PATTERN, RUNTIME_DIR, SAMPLE_RATE
+from .config import MAX_RECORDING_SECONDS, MIC_NODE_PATTERN, SAMPLE_RATE, TAIL_SECONDS
 from .cuts import Cut
 
 log = logging.getLogger(__name__)
@@ -23,27 +22,22 @@ def find_mic_node() -> str | None:
     return match.group(1) if match else None
 
 
-def secure_runtime_dir() -> None:
-    RUNTIME_DIR.mkdir(mode=0o700, exist_ok=True)
-    st = RUNTIME_DIR.lstat()
-    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
-        raise RuntimeError(f"unsafe runtime dir {RUNTIME_DIR}")
-
-
 class Recording:
     """One push-to-talk utterance. Raw PCM is readable while the key is still held."""
 
     def __init__(self, node: str) -> None:
         self.released_at = 0.0
-        self.generation = 0
         self.screen = ""
         self.cuts: list[Cut] = []
+        self.window: str | None = None  # focused when the key was pressed
+        self.disturbed = False  # another key may have moved the cursor or sent the text
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()
         self._buf = bytearray()
         self._buf_lock = threading.Lock()
         self._stop_lock = threading.Lock()
+        self._release_lock = threading.Lock()
         self._proc = subprocess.Popen(
             ["pw-record", "--target", node, "-P", "{ node.dont-fallback = true }",
              "--rate", str(SAMPLE_RATE), "--channels", "1", "--format", "s16",
@@ -52,6 +46,14 @@ class Recording:
         )
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
+        self._limit = self._after(MAX_RECORDING_SECONDS, self.release)
+
+    @staticmethod
+    def _after(seconds: float, action: Callable[[], None]) -> threading.Timer:
+        timer = threading.Timer(seconds, action)
+        timer.daemon = True
+        timer.start()
+        return timer
 
     def _read(self) -> None:
         stream = self._proc.stdout
@@ -85,8 +87,14 @@ class Recording:
         self._released.wait(timeout)
 
     def release(self) -> None:
-        self.released_at = time.monotonic()
-        self._released.set()
+        """End the utterance. The microphone closes after the tail, however busy the worker is."""
+        with self._release_lock:
+            if self.released:
+                return
+            self.released_at = time.monotonic()
+            self._released.set()
+        self._limit.cancel()
+        self._after(TAIL_SECONDS, self.stop)
 
     def stop(self) -> None:
         with self._stop_lock:

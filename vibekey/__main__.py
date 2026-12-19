@@ -13,8 +13,9 @@ from .config import (
     STALE_SECONDS, TAIL_SECONDS,
 )
 from .cuts import add_cut, remove_cuts
+from .focus import focused_window
 from .keypad import Keypad, find_keyboard
-from .recorder import Recording, secure_runtime_dir, start_recording
+from .recorder import Recording, start_recording
 from .transcriber import Transcriber
 from .typer import Typer, typeable
 
@@ -41,7 +42,6 @@ class Dictation:
         self._typer = typer
         self._lock = threading.Lock()
         self._rec: Recording | None = None
-        self._generation = 0
         self._live: list[Recording] = []
         self._screen = ""
 
@@ -56,10 +56,10 @@ class Dictation:
             if self._rec is not None:
                 rec.abort()
                 return
-            rec.generation = self._generation
             self._rec = rec
             self._live.append(rec)
             self._jobs.put(rec)
+        rec.window = focused_window()
 
     def release(self) -> None:
         with self._lock:
@@ -81,26 +81,45 @@ class Dictation:
                         rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
                         break
 
-    def current(self, generation: int) -> bool:
+    def disturb(self) -> None:
+        """Another key is about to reach the window, so typed text can no longer be edited safely."""
         with self._lock:
-            return generation == self._generation
+            for rec in self._live:
+                rec.disturbed = True
 
     def type_owned(self, rec: Recording, text: str) -> bool:
         """Add newly heard words to this utterance."""
         with self._lock:
-            if rec.generation != self._generation:
-                return False
-            return self._edit(rec, typeable(append_words(rec.screen, text)))
+            target = typeable(append_words(rec.screen, text))
+            if not target.startswith(rec.screen) and not self._can_delete(rec):
+                target = typeable(f"{rec.screen} {text}")
+            return self._edit(rec, target)
 
     def settle(self, rec: Recording, reviewed: str) -> bool:
         """Turn this utterance into the full-phrase review, then leave one trailing space."""
         with self._lock:
-            if rec.generation != self._generation:
-                return False
             shown = typeable(reviewed).strip()
             shown = remove_cuts(shown, rec.screen, rec.cuts) if shown else rec.screen.strip()
             rec.cuts = []
-            return self._edit(rec, shown + " " if shown else "")
+            target = shown + " " if shown else ""
+            if rec.disturbed or not (target.startswith(rec.screen) or self._same_window(rec)):
+                log.info("keeping the live text; the cursor or window may have changed")
+                return False
+            if self.stale(rec):
+                target = rec.screen.rstrip() + " "
+            return self._edit(rec, target)
+
+    def _can_delete(self, rec: Recording) -> bool:
+        """False when Backspace could land somewhere other than this utterance."""
+        return not rec.disturbed and not self.stale(rec) and self._same_window(rec)
+
+    @staticmethod
+    def stale(rec: Recording) -> bool:
+        return bool(rec.released_at) and time.monotonic() - rec.released_at > STALE_SECONDS
+
+    @staticmethod
+    def _same_window(rec: Recording) -> bool:
+        return rec.window is None or focused_window() in {None, rec.window}
 
     def _edit(self, rec: Recording, target: str) -> bool:
         """Retype only what differs after the shared start. The caller holds the lock."""
@@ -121,12 +140,13 @@ class Dictation:
 
     def revert(self, rec: Recording) -> None:
         with self._lock:
-            self._edit(rec, "")
+            if rec.screen and self._can_delete(rec):
+                self._edit(rec, "")
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
               committed_until: float, final: bool) -> float:
-    if rec.released_at and time.monotonic() - rec.released_at > STALE_SECONDS:
+    if session.stale(rec):
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
@@ -148,7 +168,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         seen = count
         committed_until = _type_new(rec, session, transcriber, committed_until, final)
 
-    while not rec.aborted and session.current(rec.generation):
+    while not rec.aborted:
         if not rec.released:
             rec.wait(PARTIAL_INTERVAL)
             pump(False)
@@ -159,14 +179,14 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             pump(False)
             continue
         rec.stop()
-        if rec.aborted or not session.current(rec.generation):
+        if rec.aborted:
             return False
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
             session.revert(rec)
             return False
         pump(True)
         reviewed = transcriber.review(rec.samples())
-        return session.settle(rec, reviewed) and session.current(rec.generation)
+        return session.settle(rec, reviewed)
     return False
 
 
@@ -195,7 +215,6 @@ def wait_for_keyboard():
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    secure_runtime_dir()
     jobs: queue.Queue = queue.Queue()
     typer = Typer()
     session = Dictation(jobs, typer)
@@ -209,7 +228,8 @@ def main() -> None:
         dev = dev or wait_for_keyboard()
         keypad = None
         try:
-            keypad = Keypad(dev, passthrough, session.press, session.release, session.cancel)
+            keypad = Keypad(dev, passthrough, session.press, session.release, session.cancel,
+                            session.disturb)
             log.info("attached to %s", dev.path)
             keypad.run()
         except OSError as err:

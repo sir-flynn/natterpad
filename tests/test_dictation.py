@@ -1,7 +1,9 @@
 """Run with: uv run python -m unittest discover tests"""
 import queue
+import time
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from vibekey.__main__ import Dictation
 from vibekey.cleanup import append_words, spell_names
@@ -44,7 +46,7 @@ class EditTest(unittest.TestCase):
         self.rec = self.utterance()
 
     def utterance(self):
-        rec = SimpleNamespace(generation=0, screen="", cuts=[])
+        rec = SimpleNamespace(screen="", cuts=[], window=None, disturbed=False, released_at=0.0)
         self.session._live.append(rec)
         return rec
 
@@ -85,6 +87,28 @@ class EditTest(unittest.TestCase):
         self.session.type_owned(rec, "oops")
         self.session.revert(rec)
         self.assertEqual(self.typer.window, "One. ")
+
+    def test_other_key_stops_the_review_edit(self):
+        self.session.type_owned(self.rec, "Run the tests")
+        self.session.disturb()
+        self.session.settle(self.rec, "Run the test.")
+        self.session.type_owned(self.rec, "now")
+        self.assertEqual(self.typer.window, "Run the tests now")
+        self.assertEqual(self.typer.deleted, 0)
+
+    def test_changed_window_stops_the_review_edit(self):
+        self.rec.window = "first"
+        self.session.type_owned(self.rec, "Run the tests")
+        with mock.patch("vibekey.__main__.focused_window", return_value="second"):
+            self.session.settle(self.rec, "Run the test.")
+            self.session.revert(self.rec)
+        self.assertEqual(self.typer.deleted, 0)
+
+    def test_late_review_only_adds_the_space(self):
+        self.session.type_owned(self.rec, "Run the tests")
+        self.rec.released_at = time.monotonic() - 60
+        self.session.settle(self.rec, "Run the test.")
+        self.assertEqual(self.typer.window, "Run the tests ")
 
     def test_name_split_between_updates(self):
         self.session.type_owned(self.rec, "Open What's")

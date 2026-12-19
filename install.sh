@@ -3,6 +3,8 @@
 set -euo pipefail
 root="$(dirname "$(readlink -f "$0")")"
 cd "$root"
+# systemd and sed both give special meaning to other characters.
+[[ $root =~ ^[A-Za-z0-9/._+-]+$ ]] || { echo "Move this folder to a path without spaces or symbols: $root" >&2; exit 1; }
 sudo install -m 644 deploy/70-vibekey.rules /etc/udev/rules.d/70-vibekey.rules
 sudo udevadm control --reload
 sudo udevadm trigger --subsystem-match=input --action=change

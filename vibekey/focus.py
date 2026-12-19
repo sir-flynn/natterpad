@@ -1,4 +1,4 @@
-"""Which delete-word chord the focused window understands.
+"""The focused window, and which delete-word chord it understands.
 
 Terminals (VTE) turn Alt+Backspace into the readline/TUI kill-word sequence.
 GTK, Chromium, and Electron turn Ctrl+Backspace into delete-previous-word.
@@ -46,10 +46,20 @@ def modifier_for_app(name: str | None) -> str:
 
 def focused_app_name() -> str | None:
     """Application name of the window AT-SPI marks active, or None."""
+    return _lookup()[0]
+
+
+def focused_window() -> str | None:
+    """An identity for that window which stays the same when its title changes, or None."""
+    return _lookup()[1]
+
+
+def _lookup() -> tuple[str | None, str | None]:
     try:
         result = subprocess.run([_SYSTEM_PYTHON, "-I", str(_LOOKUP)], capture_output=True, text=True,
                                 timeout=_LOOKUP_SECONDS, check=True)
     except (OSError, subprocess.SubprocessError) as err:
         log.warning("focused window lookup failed: %s", err)
-        return None
-    return result.stdout.strip() or None
+        return None, None
+    name, _, identity = result.stdout.partition("\n")
+    return name.strip() or None, identity.strip() or None

@@ -10,6 +10,10 @@ Restart=always
 RestartSec=3
 Environment=PYTHONUNBUFFERED=1
 NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+LockPersonality=yes
+SystemCallArchitectures=native
 # PipeWire is a local socket. Internet is only for the first Whisper download.
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 

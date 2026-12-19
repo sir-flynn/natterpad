@@ -44,7 +44,7 @@ Only F13 and F14 are special. Any other key you program is passed through unchan
 ```bash
 git clone https://github.com/sir-flynn/vibekey-linux-dictation.git
 cd vibekey-linux-dictation
-uv sync
+uv sync --locked
 ./install.sh
 ```
 
@@ -64,7 +64,7 @@ journalctl --user -u vibekey -f
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `VIBEKEY_MODEL` | `large-v3-turbo` | faster-whisper model name |
+| `VIBEKEY_MODEL` | pinned `large-v3-turbo` | faster-whisper model name or Hugging Face repo |
 | `VIBEKEY_DEVICE` | `cuda` | `cuda` or `cpu` |
 | `VIBEKEY_COMPUTE` | `int8_float16` | CTranslate2 compute type |
 | `CUDA_VISIBLE_DEVICES` | not set | Which GPU to use, if you have several |
@@ -116,9 +116,22 @@ Not at the moment. It looks for the AU05 specifically.
 
 ## Privacy and security
 
-- Audio is held in memory while a phrase is transcribed and is never written to disk.
-- The network is used only to fetch the model and check it for updates with Hugging Face.
+- Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+- The network is used only to download the speech model from Hugging Face. The default model is pinned to one version.
+- Stay in the same window until the phrase has settled. The final correction is skipped if you press another key on the keypad or it can see that the window has changed. It can't see your other keyboards or mouse, so moving the cursor with those could make it edit the wrong text.
 - The udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
+
+Please report security problems [privately](SECURITY.md).
+
+## Uninstall
+
+```bash
+systemctl --user disable --now vibekey
+rm ~/.config/systemd/user/vibekey.service
+sudo rm /etc/udev/rules.d/70-vibekey.rules
+```
+
+Then delete this folder. The speech model is in `~/.cache/huggingface/hub`.
 
 ## Development
 

@@ -33,12 +33,13 @@ def _safe(callback: Callable[[], None]) -> None:
 class Keypad:
     def __init__(self, dev: InputDevice, passthrough: UInput,
                  on_press: Callable[[], None], on_release: Callable[[], None],
-                 on_cancel: Callable[[], None]) -> None:
+                 on_cancel: Callable[[], None], on_other: Callable[[], None]) -> None:
         self._dev = dev
         self._out = passthrough
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
+        self._on_other = on_other
         self._ptt = False
         self._held: set[int] = set()
         dev.grab()
@@ -49,6 +50,8 @@ class Keypad:
             if ev.type == e.EV_KEY and self._handle_key(ev.code, ev.value):
                 continue
             if ev.type == e.EV_KEY:
+                if ev.value:
+                    _safe(self._on_other)
                 (self._held.add if ev.value else self._held.discard)(ev.code)
             self._out.write_event(ev)
 
