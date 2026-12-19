@@ -1,6 +1,10 @@
 """Decisions shared by Windows and macOS, tested on every platform."""
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
+from vibekey.desktop import model
 from vibekey.desktop.devices import MICROPHONE, find_input
 from vibekey.desktop.phrase_watch import ClickFilter
 from vibekey.desktop.text import typeable
@@ -23,6 +27,20 @@ class MicrophoneTest(unittest.TestCase):
                                ("Speakers (AU05) [Loopback]", 2, 2), ("Microphone (2- AU05)", 2, 2))
         self.assertEqual(find_input(devices, 2, MICROPHONE), 4)
         self.assertIsNone(find_input(devices[:4], 2, MICROPHONE))
+
+
+class ModelTest(unittest.TestCase):
+    def test_an_unfinished_download_is_continued(self):
+        pinned = model.Setup("cpu", "int8", "someone/model", "abc")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(model, "snapshot_download") as fetch:
+            fetch.return_value = folder
+            for name in ("config.json", "model.bin", "vocabulary.txt"):
+                Path(folder, name).touch()
+            model._fetch(pinned, Path(folder), print)
+            self.assertEqual(fetch.call_count, 2, "the tokenizer is missing, so the network is used")
+            Path(folder, "tokenizer.json").touch()
+            model._fetch(pinned, Path(folder), print)
+            self.assertEqual(fetch.call_count, 3)
 
 
 class ClickFilterTest(unittest.TestCase):

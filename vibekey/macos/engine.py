@@ -75,7 +75,7 @@ class MacEngine(Engine):
             self._wait_for(permission)
         if self._focus.in_password_field():
             log.info("not recording in a password field")
-            self._status.show(Look.PROBLEM, "Not typing into a password field")
+            self._status.show(Look.PROBLEM, "The keyboard is protected, as in a password field")
             return None
         if not self._other_keys.ensure_running():
             self._on_fatal()

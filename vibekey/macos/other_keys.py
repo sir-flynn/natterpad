@@ -47,6 +47,7 @@ class OtherKeys:
         if kind in _DISABLED:
             if Quartz.CGPreflightListenEventAccess():
                 Quartz.CGEventTapEnable(self._tap, True)
+            self._on_key()  # one may have been missed
             return event
         code = Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode)
         flags = Quartz.CGEventGetFlags(event)

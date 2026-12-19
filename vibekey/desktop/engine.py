@@ -40,7 +40,6 @@ class Engine(ABC):
         self._typer = typer
         self._focus = focus
         self._pointer = pointer
-        self._press_window = ""
         self._held_at = 0.0
 
     @abstractmethod
@@ -53,6 +52,9 @@ class Engine(ABC):
     @abstractmethod
     def _release_missed(self) -> bool:
         """True when the talk key was let go where it could not be seen."""
+
+    def _before_press(self) -> None:
+        """Note anything that _release_missed needs."""
 
     def run(self) -> None:
         """Blocks for ever, acting on keys. Errors while starting are shown in the icon."""
@@ -94,7 +96,7 @@ class Engine(ABC):
     def _act(self, action: Action) -> None:
         match action:
             case Action.PRESS:
-                self._press_window = self._focus.window()
+                self._before_press()
                 self._session.press()
                 self._held_at = time.monotonic()
                 self._watch.wake()

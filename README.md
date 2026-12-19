@@ -117,7 +117,7 @@ If the GPU doesn't work, VibeKey uses the CPU instead. Words then lag behind you
 
 ## Install on a Mac
 
-For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26 with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
+For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26, not 14, with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/vibekey-linux-dictation/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `VibeKey-Mac`.
@@ -146,7 +146,8 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 - The talk and cancel keys are captured from every keyboard, because macOS doesn't say which one sent them. Print Screen, Scroll Lock and Pause on a PC keyboard count as F13, F14 and F15.
 - macOS can use F14 and F15 for screen brightness. VibeKey's keys come first while it runs, but Cancel may dim the screen when it doesn't.
 - It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `vibekey settings set model small.en`.
-- It doesn't listen or type while a password field is in use.
+- It doesn't type your words into password fields, and stops listening if you move to one. If it says the keyboard is protected when you are not in one, another app has left that protection on. Terminals are the exception: a password prompt there, such as `sudo`, looks like any other line, so don't dictate into it.
+- With Secure Keyboard Entry on in Terminal, phrases are typed but not corrected at the end.
 - In Apple's Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it deletes one character.
 
 **Uninstall:** turn off **Start at Login**, quit VibeKey and move it to the Bin. To remove its permissions, settings, names, stats, speech model and log too:
@@ -252,7 +253,8 @@ Not at the moment. It looks for the AU05 specifically.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through VibeKey so it can catch F13 and F14. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
 - On a Mac, VibeKey takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
-- The Mac's Accessibility permission would also let VibeKey control other apps, so install only a copy from this repository.
+- On a Mac, the Accessibility permission would also let VibeKey control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
+- On a Mac, if an app doesn't report its windows, VibeKey can't tell them apart, so typing doesn't pause when you switch between them.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes.
 
 Please report security problems [privately](SECURITY.md).

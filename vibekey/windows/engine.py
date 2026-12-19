@@ -21,12 +21,16 @@ _LOST_RELEASE_SECONDS = 1.5  # Windows repeats a held key more often than this
 class WindowsEngine(Engine):
     def __init__(self, status: Status, on_fatal: Callable[[], None]) -> None:
         super().__init__(status, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal)
+        self._press_window = ""
 
     def _load_model(self, report: Report) -> Loaded:
         return load_model(report)
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         KeyboardHook(KeyFilter(emit, *keys())).start()
+
+    def _before_press(self) -> None:
+        self._press_window = self._focus.window()
 
     def _release_missed(self) -> bool:
         """The lock screen, permission prompts and administrators' windows hide keys from the hook."""

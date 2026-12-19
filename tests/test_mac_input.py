@@ -7,6 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 if sys.platform != "darwin":
     raise unittest.SkipTest("Mac only")
@@ -20,12 +21,14 @@ import Quartz
 from AppKit import (
     NSApplication, NSApplicationActivationPolicyAccessory, NSEvent, NSEventTypeApplicationDefined, NSWorkspace,
 )
+from ApplicationServices import kAXErrorCannotComplete
 from PyObjCTools import AppHelper
 
 from tests.mac_desktop import TextBoxes, click, press, pump
 from vibekey.desktop.actions import Action
 from vibekey.desktop.engine import StartError
 from vibekey.dictation import Dictation
+from vibekey.macos import focus
 from vibekey.macos.carbon import is_secure_event_input_enabled
 from vibekey.macos.focus import MacFocus, MousePointer
 from vibekey.macos.hotkeys import HotKeys
@@ -95,6 +98,15 @@ class TypingTest(unittest.TestCase):
         self.assertEqual(second.partition(":")[0], first.partition(":")[0], "the same app")
         self.boxes.focus("first")
         self.assertEqual(self.focus.window(), first)
+
+    def test_a_busy_app_keeps_its_window(self):
+        window = self.focus.window()
+        with mock.patch.object(focus, "AXUIElementCopyAttributeValue", return_value=(kAXErrorCannotComplete, None)):
+            self.assertEqual(self.focus.window(), window)
+
+    def test_a_click_somewhere_unknown_counts(self):
+        with mock.patch.object(self.focus, "window_at", return_value=""):
+            self.assertEqual(MousePointer(self.focus).window(), self.focus.window())
 
     def test_clicks_and_the_window_under_the_pointer(self):
         pointer = MousePointer(self.focus)

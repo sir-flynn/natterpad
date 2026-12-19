@@ -28,6 +28,7 @@ DATA = Path.home() / "Library/Application Support/VibeKey"
 LOG = Path.home() / "Library/Logs/VibeKey/vibekey.log"
 CRASHES = Path.home() / "Library/Logs/DiagnosticReports"
 SPEECH = "The quick brown fox jumps over the lazy dog"
+LINK = Path("/usr/local/bin/vibekey")
 _TCC = "/Library/Application Support/com.apple.TCC/TCC.db"
 # The requirement of some other program, as left behind by an older build of VibeKey.
 _OLD_BUILD = "X'fade0c000000003000000001000000060000000200000012636f6d2e6170706c652e5465726d696e616c000000000003'"
@@ -106,7 +107,7 @@ def install(image: Path) -> None:
     run("open", mount / "VibeKey.app")
     pump(5)
     screenshot("opened-from-disk-image")
-    check(not logged("waiting for"), "it does not start from the disk image")
+    check(running() and not logged("waiting for"), "it does not start from the disk image")
     run("pkill", "-x", "VibeKey")
     run("hdiutil", "detach", "-force", mount)
     check(run("codesign", "--verify", "--deep", "--strict", APP) == "", "the signature is intact")
@@ -121,16 +122,17 @@ def refuse_injected_code() -> None:
     environment = {**os.environ, "DYLD_INSERT_LIBRARIES": str(library)}
     for program, expected in ((Path(sys.executable).resolve(), True), (APP / "Contents/MacOS/VibeKey", False),
                               (COMMAND, False)):
-        output = subprocess.run([program, "--help"], env=environment, capture_output=True, text=True).stdout
-        check("usage" in output and ("injected" in output) == expected, f"injected code in {program.name}: {expected}")
+        result = subprocess.run([program, "--help"], env=environment, capture_output=True, text=True)
+        print(program.name, result.returncode, result.stdout[:300], result.stderr[-1500:], sep="\n")
+        check("usage" in result.stdout and ("injected" in result.stdout) == expected,
+              f"{program.name} {'runs' if expected else 'refuses'} injected code")
 
 
 def check_command() -> None:
-    link = Path("/usr/local/bin/vibekey")
-    run("sudo", "mkdir", "-p", link.parent)
-    run("sudo", "ln", "-sfn", COMMAND, link)
-    check("No stats yet" in run(link, "stats"), "the vibekey command runs through its link")
-    check("F20" in run(link, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
+    run("sudo", "mkdir", "-p", LINK.parent)
+    run("sudo", "ln", "-sfn", COMMAND, LINK)
+    check("No stats yet" in run(LINK, "stats"), "the vibekey command runs through its link")
+    check("F20" in run(LINK, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
 
 
 def self_test(speech: Path) -> None:
@@ -155,7 +157,7 @@ def grant_permissions() -> None:
     screenshot("asks-for-accessibility")
     rows = edit_permissions("SELECT auth_value FROM access WHERE service='kTCCServiceAccessibility' "
                             f"AND client='{IDENTIFIER}'")
-    check(rows != "2", "the entry left by an older build is replaced")
+    check(rows in ("", "0"), "the entry left by an older build is replaced")
     permission("Accessibility")
     check(wait_until(lambda: logged("dictation ready"), 60), "it restarts itself and becomes ready")
     screenshot("ready")
@@ -224,7 +226,7 @@ def use_menu() -> None:
     check(run("pgrep", "-x", "Terminal"), "Settings opens a terminal")
     run("pkill", "-x", "Terminal")
     print(run(COMMAND, "settings", "set", "talk-key", "F15"))
-    print(run(COMMAND, "restart"))
+    print(run(LINK, "restart"))
     check(wait_until(lambda: logged("dictation ready", 3), 60), "the restart command works")
     choose("Restart")
     check(wait_until(lambda: logged("dictation ready", 4), 60), "Restart in the menu works")
