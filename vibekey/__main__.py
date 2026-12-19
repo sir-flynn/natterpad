@@ -59,6 +59,11 @@ class Dictation:
             self._rec = rec
             self._live.append(rec)
             self._jobs.put(rec)
+        threading.Thread(target=self._note_window, args=(rec,), daemon=True).start()
+
+    @staticmethod
+    def _note_window(rec: Recording) -> None:
+        """Runs off the keypad thread, so a slow lookup cannot delay the key release."""
         rec.window = focused_window()
 
     def release(self) -> None:
@@ -106,7 +111,8 @@ class Dictation:
                 log.info("keeping the live text; the cursor or window may have changed")
                 return False
             if self.stale(rec):
-                target = rec.screen.rstrip() + " "
+                log.warning("review finished too late; keeping the live text")
+                target = rec.screen.rstrip() + " " if rec.screen else ""
             return self._edit(rec, target)
 
     def _can_delete(self, rec: Recording) -> bool:

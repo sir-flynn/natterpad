@@ -109,6 +109,10 @@ class EditTest(unittest.TestCase):
         self.rec.released_at = time.monotonic() - 60
         self.session.settle(self.rec, "Run the test.")
         self.assertEqual(self.typer.window, "Run the tests ")
+        late = self.utterance()
+        late.released_at = self.rec.released_at
+        self.session.settle(late, "Nothing was typed live.")
+        self.assertEqual(self.typer.window, "Run the tests ")
 
     def test_name_split_between_updates(self):
         self.session.type_owned(self.rec, "Open What's")

@@ -23,7 +23,7 @@ WHISPER_LANGUAGE = "en"
 
 RESCAN_SECONDS = 2.0
 TAIL_SECONDS = 0.25
-STALE_SECONDS = 10.0
+STALE_SECONDS = 10.0 if WHISPER_DEVICE == "cuda" else 60.0  # later than this, text is not typed
 MAX_FAILURES = 3
 
 # While the mic key is held, transcribe often and type words whose end is this

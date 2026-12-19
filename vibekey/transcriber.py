@@ -132,7 +132,9 @@ def _load_model() -> WhisperModel:
     try:
         return WhisperModel(WHISPER_MODEL, local_files_only=True, **options)
     except (OSError, RuntimeError) as err:
-        log.info("no usable local copy of the model (%s); downloading it", type(err).__name__)
+        if isinstance(err, RuntimeError) and "model.bin" not in str(err):
+            raise  # a GPU problem, which a download cannot fix
+        log.info("no usable local copy of the model; downloading it (%s)", err)
         return WhisperModel(WHISPER_MODEL, **options)
 
 
