@@ -54,6 +54,7 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             mark = ","
         if cap_next:
             body = _capitalize(body)
+        body = _fix_brand(body)
         bare = re.sub(r"[^a-z0-9']", "", body.lower())
         previous = re.sub(r"[^a-z0-9']", "", pieces[-1].lower()) if pieces else ""
         if previous == bare and bare:
@@ -131,6 +132,11 @@ def _sentence_case(text: str) -> bool:
     return len(text) >= 2 and text[0].isupper() and text[1].islower()
 
 
+def _fix_brand(text: str) -> str:
+    """Spoken 'SCOS' is the scOS brand, whatever case Whisper gives it."""
+    return re.sub(r"(?i)(?<![A-Za-z])s\.?c\.?o\.?s(?![A-Za-z])", "scOS", text)
+
+
 def _capitalize(text: str) -> str:
     for index, char in enumerate(text):
         if char.isalpha():
@@ -152,7 +158,7 @@ def select_new_words(words: list[tuple[float, float, str]], committed_until: flo
             continue
         if not final and end > limit:
             continue
-        chosen.append(stripped)
+        chosen.append(_fix_brand(stripped))
         last_end = max(last_end, end)
     if not chosen:
         return "", committed_until
