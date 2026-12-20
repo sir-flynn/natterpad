@@ -31,7 +31,9 @@ class UsualVoiceTest(unittest.TestCase):
     def test_a_damaged_file_means_starting_again(self):
         self.path.parent.mkdir()
         for text in ("", "[]", "{}", '{"height": 1}', '{"height": "x", "loudness": 1}', "null",
-                     '{"height": NaN, "loudness": 1}', '{"height": 1e999, "loudness": 1}', "[" * 100_000):
+                     '{"height": NaN, "loudness": -20}', '{"height": 2, "loudness": NaN}', '{"height": 1e999, "loudness": -20}',
+                     "[" * 100_000, '{"height": 1' + "0" * 400 + ', "loudness": -20}', '{"height": 90, "loudness": -20}',
+                     '{"height": 2, "loudness": 5}'):
             self.path.write_text(text)
             with self.subTest(text[:40]):
                 self.assertIsNone(load(self.path))

@@ -4,7 +4,6 @@ Two numbers, and never any sound or words.
 """
 import json
 import logging
-import math
 import os
 from pathlib import Path
 from typing import NamedTuple
@@ -15,6 +14,7 @@ log = logging.getLogger(__name__)
 
 VOICE_FILE = STATS_FILE.with_name("voice.json")
 _MOVED = 0.5  # semitones or dB; a smaller change isn't worth saving
+_HIGHEST, _QUIETEST = 36, -100  # anything beyond these is no voice
 
 
 class Usual(NamedTuple):
@@ -29,10 +29,10 @@ def load(path: Path) -> Usual | None:
         usual = Usual(float(data["height"]), float(data["loudness"]))
     except FileNotFoundError:
         return None
-    except (OSError, ValueError, TypeError, KeyError, RecursionError) as err:
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError) as err:
         log.warning("the usual voice could not be read: %s", type(err).__name__)
         return None
-    return usual if all(map(math.isfinite, usual)) else None
+    return usual if abs(usual.height) <= _HIGHEST and _QUIETEST <= usual.loudness <= 0 else None
 
 
 def save(usual: Usual, saved: Usual | None, path: Path) -> Usual | None:
