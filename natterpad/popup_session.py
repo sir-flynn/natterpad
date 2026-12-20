@@ -20,6 +20,7 @@ _LEVEL_SECONDS = 0.1  # between looks at how loud the voice is
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
 _CHANGING = 1.0  # while the user changes app, none of them may report a window for about this long
+_JUST_USED = 2.0  # nobody changes app without a key or the mouse, shortly before
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
 _UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
 _WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]"),)
@@ -199,8 +200,13 @@ class PopupDictation(Dictation):
         return None
 
     def _look_again(self, pressed: float) -> str:
-        """The window that is reported a moment after none was. Empty if there is none, or if the user
-        may have done anything since pressing the key, as it may then be another one."""
+        """The window that is reported a moment after none was, if the user was just changing app.
+
+        Otherwise empty, as it may be one that opened by itself, or that the user went to after pressing the key.
+        """
+        activity = self._focus.last_activity()
+        if activity is None or activity < pressed - _JUST_USED:
+            return ""
         while time.monotonic() < pressed + _CHANGING:
             time.sleep(_LOOKUP_GAP)
             window = self._focus.window()

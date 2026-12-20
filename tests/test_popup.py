@@ -412,6 +412,9 @@ class PopupSessionTest(unittest.TestCase):
         time.sleep(0.3)
         self.assertEqual(self.find_window_after_a_gap(None), "")
 
+    def test_a_window_that_opens_by_itself_is_not_taken_for_the_one_in_use(self):
+        self.assertEqual(self.find_window_after_a_gap(time.monotonic() - 10), "")
+
     def test_a_desktop_without_focus_is_not_asked_for_ever(self):
         self.screen.focused, self.screen.activity = "", time.monotonic() - 1
         began = time.monotonic()
