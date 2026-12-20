@@ -5,13 +5,15 @@ from enum import Enum, auto
 
 from .cleanup import drop_last_word
 
-_KEPT = 400  # characters before the cursor; only in memory
+_KEPT, _KEPT_AFTER = 400, 200  # characters in all, and how many of them after the cursor; only in memory
 _ENDINGS = (".", "?", "!", ":", "…")
 _CLOSERS = "\"')]”’"
 _FIRST_WORD = re.compile(r"A\b|[A-Z][a-z]+")
 _LAST_WORD = re.compile(r"\w+\W*$")  # most apps stop within "don't" and "half-way" too
 _NEXT_WORD = re.compile(r"\W*\w+|\W+$")
 _CLINGING = ".,;:!?…)]”’"  # no space comes before these
+_LEADING = re.compile(r"""[([{£$€/“‘-]$|(?:^|\s)["']$""")  # or after these
+_ABBREVIATION = re.compile(r"\.\w+\.$")  # such as p.m.
 
 
 class Move(Enum):
@@ -37,7 +39,9 @@ class Trail:
     def add(self, window: str | None, text: str, now: float) -> None:
         if window != self.window:
             self.forget()
-        self.window, self.at, self._text = window, now, (self._text + text)[-_KEPT:]
+        self.window, self.at = window, now
+        self._after = self._after[:_KEPT_AFTER]
+        self._text = (self._text + text)[len(self._after) - _KEPT:]
         self._joined = False
 
     def holds(self, window: str | None, activity: float | None, own_keys: float) -> bool:
@@ -59,11 +63,10 @@ class Trail:
             self._text = self._text[:word.start()]
             self._after = word.group() + self._after
             self._joined = False
-        elif move is Move.RIGHT:
-            if word := _NEXT_WORD.match(self._after):
-                self._text += word.group()
-                self._after = self._after[word.end():]
-                self._joined = False
+        elif move is Move.RIGHT and (word := _NEXT_WORD.match(self._after)):
+            self._text += word.group()
+            self._after = self._after[word.end():]
+            self._joined = False
         elif move is Move.BACKSPACE and self._text:
             self._note_dropped(self._text[-1])
             self._text = self._text[:-1]
@@ -76,7 +79,7 @@ class Trail:
     @property
     def needs_space(self) -> bool:
         """True right after a word."""
-        return bool(self._text) and not self._text[-1].isspace()
+        return bool(self._text) and not self._text[-1].isspace() and not _LEADING.search(self._text)
 
     @property
     def has_space(self) -> bool:
@@ -87,6 +90,8 @@ class Trail:
     def goes_on(self) -> bool:
         """True if the words after the cursor are the rest of a sentence, so nothing before them should end it."""
         following = self._after.lstrip()
+        if self._text.strip() and not self.unfinished:
+            return False  # a new sentence may start with a small letter too, as scOS does
         return bool(following) and (following[0].islower() or following[0] in _CLINGING
                                     or (self.unfinished and not self._joined))
 
@@ -122,4 +127,5 @@ def reopen(text: str, start: str) -> str:
 def without_stop(text: str) -> str:
     """The text without a full stop at its end. Other marks mean something, so they stay."""
     words = text.rstrip()
-    return words[:-1] + text[len(words):] if words.endswith(".") and not words.endswith("..") else text
+    kept = words.endswith("..") or _ABBREVIATION.search(words)
+    return words[:-1] + text[len(words):] if words.endswith(".") and not kept else text

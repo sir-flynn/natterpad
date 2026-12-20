@@ -47,6 +47,9 @@ class CursorTest(unittest.TestCase):
                 ("I agree. ", "lr", (True, True, True)),
                 ("I agree. ", "lrr", (False, False, False)),
                 ("I agree. ", "lrrrr", (False, False, False)),
+                ("I agree. scOS works. ", "ll", (False, False, False)),  # a sentence with a small first letter
+                ('He said "stop it". ', "ll", (True, True, False)),
+                ("It cost £5 now. ", "ll", (True, True, False)),
                 ("I don't agree. ", "lll", (True, True, False)),
                 ("I agree. ", "b", (False, False, True)),
                 ("I agree. ", "bb", (True, False, True)),
@@ -61,9 +64,26 @@ class CursorTest(unittest.TestCase):
         self.trail.follow(Move.RIGHT, 4.0)
         self.assertEqual((self.trail.unfinished, self.trail.goes_on, self.trail.has_space), (True, True, True))
 
+    def test_past_the_end_of_what_it_remembers(self):
+        self.after("I agree. ", "lrr")
+        self.assertEqual(self.trail.window, "1")
+        self.trail.follow(Move.RIGHT, 3.0)
+        self.assertIsNone(self.trail.window, "there may be other text there")
+
+    def test_never_more_than_it_says_is_remembered(self):
+        self.trail = Trail()
+        for _ in range(20):
+            self.trail.add("1", "some more words " * 20, 1.0)
+            for _ in range(20):  # fewer words than it remembers, or it would start again
+                self.trail.follow(Move.LEFT, 2.0)
+            self.assertLessEqual(len(self.trail._text + self.trail._after), 400)
+        self.trail.add("1", "new ", 3.0)
+        self.assertTrue(self.trail._text.endswith("new "))
+        self.assertTrue(self.trail.goes_on)
+
     def test_only_one_full_stop_goes(self):
         for text, expected in (("Here. ", "Here "), ("Here.", "Here"), ("Here? ", "Here? "), ("Well... ", "Well... "),
-                               ("One. Two. ", "One. Two "), ("", "")):
+                               ("One. Two. ", "One. Two "), ("At 5 p.m. ", "At 5 p.m. "), ("", "")):
             self.assertEqual(without_stop(text), expected)
 
 
