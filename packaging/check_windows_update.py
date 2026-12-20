@@ -183,6 +183,7 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     (APP / "update-unfinished").touch()
     for part in ("_internal", "NatterpadCommand.exe", "Natterpad.exe"):  # as if the power went during an install
         (APP / part).rename(waste / part)
+    (APP / "NatterpadCommand.exe").write_bytes(b"a new file that is already there")
     fail_halfway(download, old, 3)
 
     held: list[bool] = []

@@ -130,7 +130,10 @@ var
 begin
   Result := False;
   for Attempt := 1 to 100 do begin
-    DelTree(Path, True, True, True);
+    if FileExists(Path) then
+      DeleteFile(Path)
+    else
+      DelTree(Path, True, True, True);  { only for folders }
     Result := not (FileExists(Path) or DirExists(Path));
     if Result then
       Exit;
@@ -183,8 +186,9 @@ var
 begin
   Previous := AppFolder + '\previous';
   if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then begin
-    DeleteAll(AppFolder + '\' + Name);
-    if not MovePart(Previous, AppFolder, Name) then
+    if DeleteAll(AppFolder + '\' + Name) then
+      MovePart(Previous, AppFolder, Name);
+    if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then
       Log('Could not put back ' + Name);
   end;
 end;
@@ -239,7 +243,6 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   App: String;
   ExitCode, Attempt: Integer;
-  Ready: Boolean;
 begin
   Result := '';
   App := ExpandConstant('{app}\Natterpad.exe');
@@ -255,11 +258,10 @@ begin
   end;
   AppFolder := ExpandConstant('{app}');
   PutBack;  { if the last update was cut short }
-  Ready := not FileExists(Marker);  { or else the folder "previous" still holds the only good copy }
-  if Ready then
-    Ready := MoveAside;
-  if not Ready then begin
+  if not FileExists(Marker) then begin  { or else the folder "previous" still holds the only good copy }
+    if MoveAside then
+      Exit;
     PutBack;
-    Result := 'A file of Natterpad is in use by another program. Close that program, then try again.';
   end;
+  Result := 'A file of Natterpad is in use by another program. Close that program, then try again.';
 end;
