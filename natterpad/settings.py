@@ -85,13 +85,6 @@ def _minutes(value: str) -> str:
     return str(int(value))
 
 
-def _percent(value: str) -> str:
-    number = value.removesuffix("%")
-    if not number.isascii() or not number.isdigit() or not 1 <= int(number) <= 100:
-        raise ValueError("choose 1 to 100")
-    return str(int(number))
-
-
 @dataclass(frozen=True)
 class Setting:
     default: str
@@ -121,7 +114,7 @@ SETTINGS = {
 if not MACOS:  # the Mac app can't talk to the keypad yet
     SETTINGS["lights"] = Setting(UNCHANGED, _one_of("on", "keys", OFF, UNCHANGED),
                                  "on, off, or keys to light each key only when it is used")
-    SETTINGS["light-level"] = Setting("100", _percent, "brightness in percent, when lights is on")
+    SETTINGS["light-level"] = Setting("high", _one_of("low", "high"), "brightness when lights is on, low or high")
 if not WINDOWS and not MACOS:  # those take a whole phrase at once
     SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 

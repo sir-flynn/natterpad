@@ -32,6 +32,7 @@ class Recording:
         self.card: Card = ()  # what the pop-up shows of it
         self.ready_at = 0.0  # when it was corrected and next to be typed, if it is shown in the pop-up
         self.expires_at = 0.0  # when to stop waiting for its window, if it is shown in the pop-up
+        self.started_at = 0.0  # when its first word was typed, if it is shown in the pop-up
         self.typed_at = 0.0
         self.retyped = 0  # characters deleted by corrections
         self.cuts: list[Cut] = []

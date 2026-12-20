@@ -10,7 +10,7 @@ from natterpad.lights import Lights, LightSetter
 class FakeKeypad:
     """Answers as a real AU05 did."""
 
-    def __init__(self, mode=2, level=2):
+    def __init__(self, mode=2, level=21):
         self.mode, self.level = mode, level
         self.awake, self.obeys, self.asked, self.changes = True, True, 0, []
 
@@ -37,7 +37,7 @@ class LightsTest(unittest.TestCase):
         self.keypad, self.busy = FakeKeypad(), False
         self.setter = LightSetter(self.keypad.exchange, lambda: self.busy)
 
-    def choose(self, mode, level="100"):
+    def choose(self, mode, level="high"):
         patcher = mock.patch.dict(os.environ, NATTERPAD_LIGHTS=mode, NATTERPAD_LIGHT_LEVEL=level)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -48,15 +48,15 @@ class LightsTest(unittest.TestCase):
         self.assertEqual(self.keypad.asked, 0)
 
     def test_each_choice(self):
-        for mode, level, expected in (("on", "100", (1, 21)), ("on", "50", (1, 10)), ("on", "1", (1, 1)),
-                                      ("keys", "100", (2, 1)), ("off", "100", (0, 1))):
+        for mode, level, expected in (("on", "low", (1, 1)), ("on", "high", (1, 2)),
+                                      ("keys", "low", (2, 2)), ("off", "low", (0, 2))):
             with self.subTest(mode=mode, level=level):
                 self.choose(mode, level)
                 self.assertTrue(self.setter.apply())
                 self.assertEqual((self.keypad.mode, self.keypad.level), expected)
 
     def test_nothing_is_written_when_they_are_right_already(self):
-        self.keypad.mode, self.keypad.level = 1, 21
+        self.keypad.mode, self.keypad.level = 1, 2
         self.choose("on")
         self.assertTrue(self.setter.apply())
         self.assertEqual(self.keypad.changes, [])
@@ -103,12 +103,12 @@ class LightsTest(unittest.TestCase):
     def test_an_answer_to_something_else_is_not_mistaken_for_the_state(self):
         accepted = keypad_link.pack(bytes.fromhex("810b881401000100"))
         self.assertIsNone(lights._read(accepted))
-        self.assertEqual(lights._read(keypad_link.pack(bytes.fromhex("810b881100000115"))), Lights(1, 21))
+        self.assertEqual(lights._read(keypad_link.pack(bytes.fromhex("810b881100000102"))), Lights(1, 2))
 
-    def test_the_level_setting(self):
+    def test_a_level_that_leaves_them_dark_is_refused(self):
         parse = settings.SETTINGS["light-level"].parse
-        self.assertEqual([parse("1"), parse("50%"), parse("100")], ["1", "50", "100"])
-        for value in ("0", "101", "-5", "high", "%"):
+        self.assertEqual([parse("low"), parse("HIGH")], ["low", "high"])
+        for value in ("21", "100", "off"):
             self.assertRaises(ValueError, parse, value)
 
 

@@ -204,6 +204,9 @@ class PopupDictation(Dictation):
                 self._note_typed(rec)
             if not typed and time.monotonic() < rec.expires_at:
                 return False
+            if typed and rec.started_at:
+                log.info("typed %d characters in %.1fs, after waiting %.1fs", len(rec.screen),
+                         rec.typed_at - rec.started_at, rec.started_at - rec.ready_at)
             if not typed:
                 log.warning("gave up on a phrase whose window was not focused again")
         except Exception:
@@ -216,6 +219,7 @@ class PopupDictation(Dictation):
         return True
 
     def _type_next_word(self, rec: Recording) -> None:
+        rec.started_at = rec.started_at or time.monotonic()
         super()._type_next_word(rec)
         self._show()
 

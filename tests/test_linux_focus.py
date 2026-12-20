@@ -1,0 +1,39 @@
+"""Asking the desktop about the focused window."""
+import sys
+import unittest
+from unittest import mock
+
+if sys.platform != "linux":
+    raise unittest.SkipTest("Linux only")
+
+from natterpad.linux import focus
+
+
+class LookupTest(unittest.TestCase):
+    def setUp(self):
+        self.helper, self.now = focus._Helper(), 100.0
+        for patcher in (mock.patch.object(focus, "_helper", self.helper),
+                        mock.patch.object(focus.time, "monotonic", lambda: self.now)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.desktop = focus.DesktopFocus()
+
+    def answers(self, *answers):
+        return mock.patch.object(self.helper, "_exchange", side_effect=answers)
+
+    def test_questions_asked_together_share_a_lookup(self):
+        with self.answers(("ptyxis", "1:a", 99.0), ("code", "2:b", 100.0)) as exchange:
+            self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("1:a", 99.0))
+            self.assertEqual(exchange.call_count, 1)
+            self.now += focus._SAME_MOMENT
+            self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", 100.0))
+
+    def test_a_failed_lookup_is_not_shared(self):
+        with self.answers(TimeoutError("no answer"), ("code", "2:b", None)), \
+                self.assertLogs("natterpad.linux.focus", "WARNING"):
+            self.assertIsNone(self.desktop.window())
+            self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

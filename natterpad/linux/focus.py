@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 _SYSTEM_PYTHON = "/usr/bin/python3"
 _LOOKUP = Path(__file__).with_name("active_window.py")
 _LOOKUP_SECONDS = 1.0
+_SAME_MOMENT = 0.01  # questions asked together share one lookup, as each word needs more than one answer
 
 # AT-SPI application names that translate Ctrl+Backspace into a single
 # backspace, and Alt+Backspace into delete-word.
@@ -57,19 +58,29 @@ def modifier_for_app(name: str | None) -> str:
 
 
 class _Helper:
-    """Keeps the lookup process running, because starting it takes most of the time."""
+    """Keeps the lookup process running, because starting it takes most of the time.
+
+    An answer is the app's name, the window's identity, and when a key or the mouse was last used.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
+        self._answer: tuple[str, str, float | None] | None = None
+        self._answered_at = 0.0
 
     def ask(self) -> tuple[str | None, str | None, float | None]:
         with self._lock:
+            if self._answer and time.monotonic() - self._answered_at < _SAME_MOMENT:
+                return self._answer
             try:
-                return self._exchange()
+                self._answer = self._exchange()
+                self._answered_at = time.monotonic()
+                return self._answer
             except (OSError, ValueError) as err:
                 log.warning("focused window lookup failed: %s", err)
                 self._stop()
+                self._answer = None
                 return None, None, None
 
     def _exchange(self) -> tuple[str, str, float | None]:
@@ -83,7 +94,7 @@ class _Helper:
         if not ready:
             raise TimeoutError("no answer")
         name, identity, idle = json.loads(self._proc.stdout.readline())
-        return name, identity, idle
+        return name, identity, None if idle is None else time.monotonic() - idle
 
     def _stop(self) -> None:
         if self._proc is not None:
@@ -107,8 +118,7 @@ class DesktopFocus:
 
     def last_activity(self) -> float | None:
         """When any key or mouse was last used. Only GNOME reports this."""
-        idle = _helper.ask()[2]
-        return None if idle is None else time.monotonic() - idle
+        return _helper.ask()[2]
 
     def clicks_move_cursor(self) -> bool:
         """False in a terminal, where clicking to return leaves the cursor where it was."""

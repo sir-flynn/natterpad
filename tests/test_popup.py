@@ -83,7 +83,8 @@ class PopupSessionTest(unittest.TestCase):
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
                                disturbed=False, add_space=False, confirm=False, complete=False,
-                               away_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0, expires_at=0.0, card=(),
+                               away_at=0.0, started_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0,
+                               expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
 
