@@ -1,21 +1,24 @@
 """Local speech-to-text with faster-whisper."""
 import re
+from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
 from faster_whisper import WhisperModel
 
-from .cleanup import FALSE_STOP, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark
+from .cleanup import FALSE_STOP, SENTENCE_MARKS, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
 from .names import load_names
 from .prosody import laugh_span
+from .tone import Voice
 from .trail import opening
 
-# A short pause is a comma. A longer one ends the sentence with a full stop. Pitch is not used:
-# it was turning ordinary sentences into questions.
+# A short pause is a comma. A longer one ends the sentence, with a full stop unless the words or the voice
+# say otherwise.
 _COMMA_PAUSE = 0.32
+_BEFORE_WORD, _AFTER_WORD = 0.1, 0.15  # a word is heard for a little longer than Whisper says
 _SENTENCE_PAUSE = 0.5
 # Sensitive enough for whispers. Below a threshold of 0.2, it also lets hums and breaths through, which
 # Whisper turns into "Thank you." Once speech has begun, only near certainty that it has ended stops it.
@@ -23,14 +26,20 @@ _SPEECH_FILTER = {"threshold": 0.2, "neg_threshold": 0.01, "speech_pad_ms": 400,
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
 _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
+_EndMark = Callable[[str, str, float, float], str]
+
 
 def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray | None = None,
-                      sample_rate: int = SAMPLE_RATE) -> str:
-    """Rebuild one phrase from word timings, pauses, and (when given) the recording."""
+                      sample_rate: int = SAMPLE_RATE, end_mark: _EndMark | None = None) -> str:
+    """Rebuild one phrase from word timings, pauses, and (when given) the recording.
+
+    end_mark may change the mark of a sentence, given its words, that mark, its start and its end.
+    """
     tokens = drop_disfluencies(_prepare(words, audio, sample_rate))
     pieces: list[str] = []
     cap_next = True
     lower_next = False
+    first, began = 0, 0.0  # where the sentence starts in pieces and in the recording
     for index, (start, end, raw) in enumerate(tokens):
         gap = tokens[index + 1][0] - end if index + 1 < len(tokens) else float("inf")
         text = raw.strip()
@@ -53,6 +62,9 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             mark = ","
         if cap_next:
             body = capitalize(body)
+            first, began = len(pieces), start
+        if end_mark and mark in SENTENCE_MARKS:
+            mark = end_mark(" ".join([*pieces[first:], body]), mark, began, min(end + _AFTER_WORD, end + gap))
         pieces.append(body + mark)
         if mark in {".", "?", "!", "..."}:
             cap_next = True
@@ -137,6 +149,7 @@ class Review(NamedTuple):
 
 class Transcriber:
     def __init__(self, model: WhisperModel) -> None:
+        self._voice = Voice()
         self.use(model)
 
     def use(self, model: WhisperModel) -> None:
@@ -193,6 +206,11 @@ class Transcriber:
         for segment in segments:
             for word in segment.words or []:
                 words.append((word.start, word.end, word.word))
-        text = phrase_from_words(words, audio)
+
+        def end_mark(sentence: str, mark: str, start: float, end: float) -> str:
+            speech = audio[int(max(0.0, start - _BEFORE_WORD) * SAMPLE_RATE):int(end * SAMPLE_RATE)]
+            return self._voice.mark(sentence, mark, speech, SAMPLE_RATE)
+
+        text = phrase_from_words(words, audio, end_mark=end_mark)
         return Review(text, len(words), count_fillers(words),
                       opening(text, load_names(), self._model.hf_tokenizer.token_to_id))
