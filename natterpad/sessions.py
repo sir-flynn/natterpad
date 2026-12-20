@@ -6,6 +6,7 @@ from collections.abc import Callable
 from .dictation import Dictation
 from .popup_session import PopupDictation
 from .settings import get
+from .trail import Move
 
 _POLL = 0.1
 
@@ -80,5 +81,6 @@ class Sessions:
     def holds_enter(self) -> bool:
         return self.current.holds_enter()
 
-    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
-        self.current.disturb(add_space, send)
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None,
+                move: Move | None = None) -> None:
+        self.current.disturb(add_space, send, move)

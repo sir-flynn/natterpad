@@ -16,12 +16,13 @@ from evdev import ecodes as e
 from natterpad import dictation
 from natterpad.dictation import Dictation
 from natterpad.linux.keypad import Keypad
+from natterpad.trail import Move
 
 
 class DialTest(unittest.TestCase):
     def setUp(self):
         self.device, self.out = mock.Mock(), mock.Mock()
-        self.other = mock.Mock(side_effect=lambda send=None: send and send())
+        self.other = mock.Mock(side_effect=lambda send=None, move=None: send and send())
         self.keypad = Keypad(self.device, self.out, self.fail, self.fail, self.fail, self.other, self.fail)
 
     def send(self, setting, *keys):
@@ -43,6 +44,18 @@ class DialTest(unittest.TestCase):
             move = [(e.KEY_LEFTCTRL, 1), (arrow, 1), (arrow, 0), (e.KEY_LEFTCTRL, 0)]
             self.assertEqual(self.send("word", *[(arrow, 1), (arrow, 0)] * 2), move * 2)
         self.assertEqual(self.other.call_count, 4, "the cursor has moved each time")
+
+    def test_it_says_what_each_key_does_to_the_text(self):
+        for key, move in ((e.KEY_LEFT, Move.LEFT), (e.KEY_RIGHT, Move.RIGHT), (e.KEY_BACKSPACE, Move.BACKSPACE)):
+            self.send("word", (key, 1), (key, 0))
+            self.assertEqual(self.other.call_args.kwargs["move"], move)
+        self.other.reset_mock()
+        self.send("letter", (e.KEY_LEFT, 1), (e.KEY_LEFT, 0))
+        self.assertNotIn("move", self.other.call_args.kwargs)
+
+    def test_holding_the_dial_down_keeps_deleting(self):
+        click = [(e.KEY_BACKSPACE, 1), (e.KEY_BACKSPACE, 0)]
+        self.assertEqual(self.send("word", (e.KEY_BACKSPACE, 1), (e.KEY_BACKSPACE, 2), (e.KEY_BACKSPACE, 0)), click * 2)
 
     def test_by_a_letter(self):
         click = [(e.KEY_LEFT, 1), (e.KEY_LEFT, 0)]

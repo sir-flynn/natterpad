@@ -1,6 +1,6 @@
 import unittest
 
-from natterpad.trail import Trail, opening, reopen
+from natterpad.trail import Move, Trail, opening, reopen, without_stop
 
 # As in Whisper's own list of words: the commoner a word, the lower its number.
 _WORDS = {"Ġkeyboard": 10, "ĠKeyboard": 20, "ĠLondon": 11, "Ġlondon": 21, "ĠMonday": 12, "Ġthe": 1, "ĠThe": 2,
@@ -23,6 +23,48 @@ class OpeningTest(unittest.TestCase):
         self.assertEqual(reopen("It's fine. It is.", "it"), "it's fine. It is.")
         self.assertEqual(reopen("Was fine.", "it"), "Was fine.")
         self.assertEqual(reopen("Italy is big.", "it"), "Italy is big.")
+
+
+class CursorTest(unittest.TestCase):
+    """What the trail knows after the dial: whether a sentence is open before the cursor, and goes on after it."""
+
+    def after(self, text, moves):
+        self.trail = Trail()
+        self.trail.add("1", text, 1.0)
+        for letter in moves:
+            self.trail.follow({"l": Move.LEFT, "r": Move.RIGHT, "b": Move.BACKSPACE}[letter], 2.0)
+        return self.trail.unfinished, self.trail.goes_on, self.trail.needs_space
+
+    def test_where_the_next_phrase_lands(self):
+        for text, moves, expected in (
+                ("I agree with you. ", "", (False, False, False)),
+                ("I agree with you. ", "l", (True, True, False)),
+                ("I went to London. ", "l", (True, True, False)),  # a capital that is not a new sentence
+                ("I agree. Of course. ", "ll", (False, False, False)),  # between two sentences
+                ("I agree. Of course. ", "llbb", (True, False, True)),  # the first one was opened again
+                ("I agree. Of course. ", "lllr", (True, True, True)),  # before the full stop of the first one
+                ("I agree. Of course. ", "llr", (True, True, True)),
+                ("I agree. ", "lr", (True, True, True)),
+                ("I agree. ", "lrr", (False, False, False)),
+                ("I agree. ", "lrrrr", (False, False, False)),
+                ("I don't agree. ", "lll", (True, True, False)),
+                ("I agree. ", "b", (False, False, True)),
+                ("I agree. ", "bb", (True, False, True)),
+                ("I agree. ", "lll", (False, False, False))):  # further back than it remembers
+            with self.subTest(text, moves=moves):
+                self.assertEqual(self.after(text, moves), expected)
+
+    def test_words_put_in_come_before_the_rest(self):
+        self.after("I like toads. ", "l")
+        self.trail.add("1", "green ", 3.0)
+        self.assertTrue(self.trail.goes_on)
+        self.trail.follow(Move.RIGHT, 4.0)
+        self.assertEqual((self.trail.unfinished, self.trail.goes_on, self.trail.has_space), (True, True, True))
+
+    def test_only_one_full_stop_goes(self):
+        for text, expected in (("Here. ", "Here "), ("Here.", "Here"), ("Here? ", "Here? "), ("Well... ", "Well... "),
+                               ("One. Two. ", "One. Two "), ("", "")):
+            self.assertEqual(without_stop(text), expected)
 
 
 class TrailTest(unittest.TestCase):

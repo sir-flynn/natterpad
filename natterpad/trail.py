@@ -1,13 +1,24 @@
-"""What Natterpad typed last, to know whether the next phrase carries on the same sentence."""
+"""What Natterpad typed last and where the cursor is in it, to know how the next phrase fits in."""
 import re
 from collections.abc import Callable
+from enum import Enum, auto
 
 from .cleanup import drop_last_word
 
-_KEPT = 60  # characters; only in memory, and only the end matters
+_KEPT = 400  # characters before the cursor; only in memory
 _ENDINGS = (".", "?", "!", ":", "…")
 _CLOSERS = "\"')]”’"
 _FIRST_WORD = re.compile(r"A\b|[A-Z][a-z]+")
+_LAST_WORD = re.compile(r"\w+\W*$")  # most apps stop within "don't" and "half-way" too
+_NEXT_WORD = re.compile(r"\W*\w+|\W+$")
+_CLINGING = ".,;:!?…)]”’"  # no space comes before these
+
+
+class Move(Enum):
+    """What the keypad's own keys do to the cursor or the text before it."""
+    LEFT = auto()  # to the start of a word
+    RIGHT = auto()  # to the end of one
+    BACKSPACE = auto()
 
 
 class Trail:
@@ -19,11 +30,15 @@ class Trail:
     def forget(self) -> None:
         self.window: str | None = None
         self.at = 0.0  # when the last key was sent
-        self._text = ""
+        self._text = ""  # before the cursor
+        self._after = ""  # and after it
+        self._joined = False  # the end of a sentence before the cursor was deleted
 
     def add(self, window: str | None, text: str, now: float) -> None:
-        kept = self._text if window == self.window else ""
-        self.window, self.at, self._text = window, now, (kept + text)[-_KEPT:]
+        if window != self.window:
+            self.forget()
+        self.window, self.at, self._text = window, now, (self._text + text)[-_KEPT:]
+        self._joined = False
 
     def holds(self, window: str | None, activity: float | None, own_keys: float) -> bool:
         """True if nothing can have moved the cursor from where our typing left it in this window.
@@ -33,8 +48,47 @@ class Trail:
         return bool(window) and window == self.window and activity is not None and activity <= self.at + own_keys
 
     def drop_word(self, now: float) -> None:
-        self._text, _ = drop_last_word(self._text)
+        self._text, dropped = drop_last_word(self._text)
+        self._note_dropped(dropped)
         self.at = now
+
+    def follow(self, move: Move, now: float) -> None:
+        """Keep up with the cursor, or forget everything where that can't be done."""
+        self.at = now
+        if move is Move.LEFT and (word := _LAST_WORD.search(self._text)):
+            self._text = self._text[:word.start()]
+            self._after = word.group() + self._after
+            self._joined = False
+        elif move is Move.RIGHT:
+            if word := _NEXT_WORD.match(self._after):
+                self._text += word.group()
+                self._after = self._after[word.end():]
+                self._joined = False
+        elif move is Move.BACKSPACE and self._text:
+            self._note_dropped(self._text[-1])
+            self._text = self._text[:-1]
+        else:
+            self.forget()
+
+    def _note_dropped(self, text: str) -> None:
+        self._joined = self._joined or text.rstrip().rstrip(_CLOSERS).endswith(_ENDINGS)
+
+    @property
+    def needs_space(self) -> bool:
+        """True right after a word."""
+        return bool(self._text) and not self._text[-1].isspace()
+
+    @property
+    def has_space(self) -> bool:
+        """True if what comes after the cursor needs no space before it."""
+        return self._after[:1].isspace() or self._after[:1] in tuple(_CLINGING)
+
+    @property
+    def goes_on(self) -> bool:
+        """True if the words after the cursor are the rest of a sentence, so nothing before them should end it."""
+        following = self._after.lstrip()
+        return bool(following) and (following[0].islower() or following[0] in _CLINGING
+                                    or (self.unfinished and not self._joined))
 
     @property
     def unfinished(self) -> bool:
@@ -63,3 +117,9 @@ def reopen(text: str, start: str) -> str:
     """The text with this first word instead, if it is the same one."""
     end = len(start)
     return start + text[end:] if text[:end].lower() == start and not text[end:end + 1].isalnum() else text
+
+
+def without_stop(text: str) -> str:
+    """The text without a full stop at its end. Other marks mean something, so they stay."""
+    words = text.rstrip()
+    return words[:-1] + text[len(words):] if words.endswith(".") and not words.endswith("..") else text

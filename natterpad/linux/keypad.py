@@ -9,6 +9,7 @@ from evdev import InputDevice, UInput, list_devices
 from evdev import ecodes as e
 
 from ..settings import NO_KEY, get, keys
+from ..trail import Move
 
 log = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ _VENDOR_ID = 0xFFF1
 _PRODUCT_ID = 0x00DD
 _KEYBOARD_NAME = "AU05 AU05 Keyboard"
 _ENTER = (e.KEY_ENTER, e.KEY_KPENTER)
-_DIAL = (e.KEY_LEFT, e.KEY_RIGHT)  # what turning it sends
+_DIAL = {e.KEY_LEFT: Move.LEFT, e.KEY_RIGHT: Move.RIGHT}  # what turning it sends
 
 _CODES = {"Pause": e.KEY_PAUSE, "ScrollLock": e.KEY_SCROLLLOCK, "Insert": e.KEY_INSERT,
           "Escape": e.KEY_ESC, "PrintScreen": e.KEY_SYSRQ, NO_KEY: None,
@@ -54,7 +55,7 @@ class Keypad:
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
-        self._on_other = on_other  # takes send, a callback that presses the key between typed ones
+        self._on_other = on_other  # takes send, which presses the key between typed ones, and what that does
         self._on_confirm = on_confirm  # True if Enter will be sent later
         self._talk: int | None = None
         self._cancel: int | None = None
@@ -62,7 +63,7 @@ class Keypad:
         self._cancelling = False
         self._confirming: int | None = None  # an Enter key whose press was kept back
         self._held: set[int] = set()
-        self._turning: int | None = None  # an arrow key that was sent as a move by a word
+        self._replaced: int | None = None  # a key of the dial that was sent in another way
         dev.grab()
 
     def run(self) -> None:
@@ -98,17 +99,32 @@ class Keypad:
             if value == 0:
                 self._confirming = None
             return True
-        if code == self._turning and value == 0:
-            self._turning = None
+        if code == self._replaced and value == 0:
+            self._replaced = None
             return True
-        if code in _DIAL and value and not self._held and get("dial") == "word":
-            self._turning = code
-            _safe(partial(self._on_other, send=partial(self._move_by_word, code)))
+        if value and not self._held and self._use_dial(code):
+            self._replaced = code
             return True
         if code in _ENTER and value == 1 and not self._held and _safe(self._on_confirm):
             self._confirming = code
             return True
         return False
+
+    def _use_dial(self, code: int) -> bool:
+        """Send what turning or pressing the dial does as one whole click. False for any other key."""
+        if code in _DIAL and get("dial") == "word":
+            _safe(partial(self._on_other, send=partial(self._move_by_word, code), move=_DIAL[code]))
+        elif code == e.KEY_BACKSPACE:
+            _safe(partial(self._on_other, send=partial(self._click, code), move=Move.BACKSPACE))
+        else:
+            return False
+        return True
+
+    def _click(self, code: int) -> None:
+        try:
+            self._send(code, 1)
+        finally:
+            self._send(code, 0)
 
     def _move_by_word(self, arrow: int) -> None:
         try:

@@ -12,7 +12,7 @@ from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
 from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
 from .recording import Recording
-from .trail import Trail, reopen
+from .trail import Move, Trail, reopen, without_stop
 
 log = logging.getLogger(__name__)
 
@@ -116,20 +116,30 @@ class PopupDictation(Dictation):
             self._show()
 
     def _delete_word(self) -> None:
-        known = self._trail.holds(self._focus.window(), self._focus.last_activity(), OWN_KEYS)
+        known = self._knows_place()
         super()._delete_word()
         if known:
             self._trail.drop_word(time.monotonic())
         else:
             self._trail.forget()
 
-    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
-        def forget_and_send() -> None:
-            self._trail.forget()
+    def _knows_place(self) -> bool:
+        """True while the cursor is still where the trail says."""
+        return bool(self._trail.window) and self._trail.holds(self._focus.window(), self._focus.last_activity(),
+                                                              OWN_KEYS)
+
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None,
+                move: Move | None = None) -> None:
+        def send_and_follow() -> None:
+            known = move is not None and self._knows_place()
+            if not known:
+                self._trail.forget()
             if send:
                 send()
+            if known:
+                self._trail.follow(move, time.monotonic())
 
-        super().disturb(add_space, forget_and_send)
+        super().disturb(add_space, send_and_follow)
 
     def confirm(self) -> bool:
         held = super().confirm()
@@ -310,14 +320,29 @@ class PopupDictation(Dictation):
         activity = self._focus.last_activity()
         if not self._trail.holds(rec.window, activity, OWN_KEYS):
             self._trail.forget()
-        if not rec.screen and rec.opening and self._trail.unfinished:
-            rec.text = rec.fallback = reopen(rec.text, rec.opening)
-            rec.card = (rec.card[0]._replace(text=reopen(rec.card[0].text, rec.opening)), *rec.card[1:])
+        if not rec.screen:
+            self._fit_in(rec)
         before = len(rec.screen)
         super()._type_next_word(rec)
         if rec.window and activity is not None:  # otherwise it could never be used
             self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
         self._show()
+
+    def _fit_in(self, rec: Recording) -> None:
+        """Make the phrase part of the sentence that the cursor is in, if that is known."""
+        if rec.opening and self._trail.unfinished:
+            rec.text = reopen(rec.text, rec.opening)
+            rec.card = (rec.card[0]._replace(text=reopen(rec.card[0].text, rec.opening)), *rec.card[1:])
+        if self._trail.goes_on and rec.card:
+            rec.text = without_stop(rec.text)
+            rec.card = (*rec.card[:-1], rec.card[-1]._replace(text=without_stop(rec.card[-1].text)))
+        if self._trail.has_space:
+            rec.text = rec.text.rstrip()
+        rec.fallback = rec.text
+        if self._trail.needs_space:
+            self._typer.type(" ")
+            self._typed_at = time.monotonic()
+            self._trail.add(rec.window, " ", self._typed_at)
 
     def _note_typed(self, typed: Recording) -> None:
         """Phrases for this window may wait longer, as it was just in use. Nobody watched for the windows

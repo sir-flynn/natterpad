@@ -13,6 +13,7 @@ from natterpad.changes import count_changed, mark_changes
 from natterpad.cleanup import drop_last_word
 from natterpad.popup import LOUDEST, card, fade, loudness, plain, stack
 from natterpad.popup_session import PopupDictation
+from natterpad.trail import Move
 
 
 class FakeScreen:
@@ -524,6 +525,25 @@ class PopupSessionTest(unittest.TestCase):
         self.session.cancel()
         self.dictate("London.", "")
         self.assertEqual(self.screen.windows["first"], "Press the red one. The end is far London. ")
+
+    def test_a_phrase_put_in_with_the_dial_fits_the_sentence(self):
+        for moves, phrase, opening, typed in (
+                ([Move.LEFT], "For the monitor.", "for", "for the monitor "),
+                ([Move.LEFT], "Really?", "really", "really? "),
+                ([Move.LEFT] * 2 + [Move.BACKSPACE] * 2, "For the monitor.", "for", " for the monitor. "),
+                ([Move.LEFT] * 3 + [Move.RIGHT], "For the monitor.", "for", " for the monitor"),  # then comes its stop
+                ([Move.LEFT] * 2, "For the monitor.", "for", "For the monitor. "),
+                ([None, Move.LEFT], "For the monitor.", "for", "For the monitor. ")):  # some other key came first
+            with self.subTest(moves=moves, phrase=phrase):
+                self.session.finish_job(self.rec)
+                self.screen.activity = 0.0
+                self.session._trail.forget()
+                self.dictate("I agree. Of course.", "")
+                self.screen.windows["first"] = ""
+                for move in moves:
+                    self.session.disturb(send=lambda: None, move=move)
+                self.dictate(phrase, opening)
+                self.assertEqual(self.screen.windows["first"], typed)
 
     def test_words_before_a_click_are_not_carried_on(self):
         self.session.finish_job(self.rec)

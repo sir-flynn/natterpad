@@ -12,6 +12,7 @@ from .cleanup import append_words, drop_last_word
 from .config import RESUME_DELAY, RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .recording import Recording
+from .trail import Move
 
 log = logging.getLogger(__name__)
 
@@ -167,11 +168,13 @@ class Dictation:
                     other.cut_off = True
                     other.confirm = False
 
-    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None,
+                move: Move | None = None) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely.
 
         add_space still ends the phrase with a space, when the cursor can't have moved.
         send presses that key, if it must not be mixed up with keys that are being typed.
+        move is what the key does, where that is known. Only the pop-up has a use for it.
         """
         with self._typing:
             for rec in self._phrases():
