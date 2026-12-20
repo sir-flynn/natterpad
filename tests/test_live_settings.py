@@ -36,8 +36,8 @@ class LiveSettingsTest(SettingsCase):
 
     def test_a_bad_value_is_mentioned_once(self):
         settings.config_dir().mkdir(parents=True, exist_ok=True)
-        settings.settings_file().write_text('{"stats": "perhaps"}')
         with self.assertLogs("natterpad.settings", "WARNING") as logs:
+            settings.settings_file().write_text('{"stats": "perhaps"}')
             for _ in range(5):
                 self.assertTrue(settings.is_on("stats"))
         self.assertEqual(len(logs.output), 1)
@@ -45,8 +45,8 @@ class LiveSettingsTest(SettingsCase):
     def test_a_damaged_file_changes_nothing(self):
         settings.change("talk-key", "F15")
         self.assertEqual(settings.get("talk-key"), "F15")
-        settings.settings_file().write_text('{"talk-key": "F15",}')
-        with self.assertLogs("natterpad.settings", "WARNING"):
+        with self.assertLogs("natterpad.settings", "WARNING"):  # first, as a watcher left by another test may read it
+            settings.settings_file().write_text('{"talk-key": "F15",}')
             self.assertEqual(settings.get("talk-key"), "F15")
 
     @unittest.skipIf(sys.platform == "darwin", "no pop-up there yet")
