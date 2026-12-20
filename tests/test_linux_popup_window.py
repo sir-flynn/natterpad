@@ -74,9 +74,16 @@ class PopupWindowTest(unittest.TestCase):
         self.window.stdin.write(json.dumps(request) + "\n")
         time.sleep(0.06)
 
+    def wait_until_open(self):
+        deadline = time.monotonic() + 10
+        while not self.screen.popup():
+            self.assertLess(time.monotonic(), deadline, "it never opened")
+            time.sleep(0.01)
+
     def test_it_grows_upwards_while_a_phrase_is_spoken(self):
         places = []
-        self.show()
+        self.show("")
+        self.wait_until_open()
         time.sleep(0.3)  # until it has risen
         for count in range(len(_WORDS) + 1):
             self.show(" ".join(_WORDS[:count]))
