@@ -32,7 +32,8 @@ Filename: "{app}\Natterpad.exe"; Description: "Start Natterpad now"; Flags: post
 [Code]
 const
   KeypadHelp = 'https://github.com/sir-flynn/natterpad#set-up-the-ulanzi-vibe-key';
-  MaxWait = 128;  { gives up on a Windows that does not answer, after 2 minutes at most }
+  MaxWait = 128;  { gives up connecting to a Windows that does not answer, after 2 minutes at most }
+  Unseen = 700;  { milliseconds; a click sooner than this was meant for the page before }
 
 type
   TGraphics = (gUnknown, gNone, gNoDriver, gReady);
@@ -41,6 +42,10 @@ var
   Graphics: TGraphics;
   GraphicsName: String;
   GraphicsShown: Boolean;
+  ShownAt: DWORD;
+
+function GetTickCount: DWORD;
+  external 'GetTickCount@kernel32.dll stdcall';
 
 { Looks for NVIDIA's number, as Windows gives a card without its driver another name. }
 procedure FindGraphics;
@@ -105,7 +110,10 @@ begin
   end;
   if WillDownload then
     Result := Result + #13#10#13#10 + 'The first time it starts, Natterpad downloads ' + DownloadSize
-      + ' of speech recognition. After that it works offline.';
+      + ' of speech recognition. After that it works offline.'
+  else
+    Result := Result + #13#10#13#10
+      + 'You already have speech recognition. Natterpad downloads anything that is missing.';
 end;
 
 procedure GiveTitleRoom(Title, Text: TNewStaticText);
@@ -189,6 +197,13 @@ begin
   if CurPageID = wpSelectTasks then begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
     ShowGraphics;
+    ShownAt := GetTickCount;
   end else if CurPageID = wpFinished then
     ShowWhatIsNext;
+end;
+
+{ Looking for the graphics card can hold up the page, and a second click on Next would then land on Install. }
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := WizardSilent or (CurPageID <> wpSelectTasks) or (GetTickCount - ShownAt > Unseen);
 end;
