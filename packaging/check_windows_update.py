@@ -6,6 +6,7 @@ Run from the repository root: uv run python packaging/check_windows_update.py OL
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -183,8 +184,9 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     (APP / "update-unfinished").touch()
     for part in ("_internal", "NatterpadCommand.exe", "Natterpad.exe"):  # as if the power went during an install
         (APP / part).rename(waste / part)
-    for name in ("NatterpadCommand.exe", "Natterpad.exe", "previous/stray.txt"):
-        (APP / name).write_bytes(b"not a program")
+    for name in ("NatterpadCommand.exe", "Natterpad.exe"):  # without their other files, so they can't run
+        shutil.copy(waste / name, APP)
+    (waste / "stray.txt").touch()
     fail_halfway(download, old, 3)
 
     held: list[bool] = []

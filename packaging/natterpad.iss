@@ -57,9 +57,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\Excluded
 Filename: "{app}\Natterpad.exe"; Description: "Start Natterpad now"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\Natterpad.exe"; Parameters: "--restarted"; Flags: nowait; Check: StartAgain
 
-[UninstallRun]
-Filename: "{app}\Natterpad.exe"; Parameters: "--stop"; RunOnceId: "StopNatterpad"
-
 [UninstallDelete]
 ; What an interrupted update may have left.
 Type: filesandordirs; Name: "{app}\previous"
@@ -237,22 +234,31 @@ begin
     RemoveCommandFromPath;
 end;
 
+{ Only if it is running, as a damaged one would show an error and wait for an answer. }
+procedure StopApp;
+var
+  App: String;
+  ExitCode: Integer;
+begin
+  App := ExpandConstant('{app}\Natterpad.exe');
+  if CheckForMutexes('Local\NatterpadRunning') and FileExists(App) then
+    Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then
-    RemoveCommandFromPath;
+  if CurUninstallStep <> usUninstall then
+    Exit;
+  StopApp;
+  RemoveCommandFromPath;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  App: String;
-  ExitCode, Attempt: Integer;
+  Attempt: Integer;
 begin
   Result := '';
-  App := ExpandConstant('{app}\Natterpad.exe');
-  { Only if it is running, as one without its other files would show an error and wait for an answer. }
-  if CheckForMutexes('Local\NatterpadRunning') and FileExists(App) then
-    Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  StopApp;
   { The app itself may be damaged, so ask Windows whether it is still running. It may need a moment to end. }
   for Attempt := 1 to 50 do
     if CheckForMutexes('Local\NatterpadRunning') then
