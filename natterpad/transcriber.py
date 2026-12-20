@@ -1,12 +1,14 @@
 """Local speech-to-text with faster-whisper."""
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 import numpy as np
 from faster_whisper import WhisperModel
 
-from .cleanup import FALSE_STOP, SENTENCE_MARKS, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark
+from .cleanup import (
+    FALSE_STOP, SENTENCE_MARKS, Word, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark,
+)
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
@@ -23,6 +25,7 @@ _SENTENCE_PAUSE = 0.5
 # Sensitive enough for whispers. Below a threshold of 0.2, it also lets hums and breaths through, which
 # Whisper turns into "Thank you." Once speech has begun, only near certainty that it has ended stops it.
 _SPEECH_FILTER = {"threshold": 0.2, "neg_threshold": 0.01, "speech_pad_ms": 400, "min_speech_duration_ms": 80}
+_TYPED = 0.02  # a word that ends no later than this after the last typed one is that one
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
 _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
@@ -125,6 +128,21 @@ def _sentence_case(text: str) -> bool:
     return text == "A" or (len(text) >= 2 and text[0].isupper() and text[1].islower())
 
 
+def whole_words(pieces: Iterable[Word], typed_until: float = float("-inf")) -> list[Word]:
+    """Whisper splits "mid-sentence" and "1.5" in two. The second piece then has no space before it.
+
+    A first piece that has been typed already is left alone, and so is the second.
+    """
+    words: list[Word] = []
+    for start, end, text in pieces:
+        if words and text.strip() and not text[0].isspace() and words[-1][1] > typed_until + _TYPED:
+            first, _, before = words[-1]
+            words[-1] = first, end, before + text
+        else:
+            words.append((start, end, text))
+    return words
+
+
 def select_new_words(words: list[tuple[float, float, str]], committed_until: float,
                      duration: float, final: bool, lag: float = COMMIT_LAG) -> tuple[str, float]:
     """Words stable enough to type. Times are seconds in the whole utterance."""
@@ -133,7 +151,7 @@ def select_new_words(words: list[tuple[float, float, str]], committed_until: flo
     last_end = committed_until
     for start, end, text in words:
         stripped = text.strip()
-        if not stripped or end <= committed_until + 0.02 or start < committed_until - 0.2:
+        if not stripped or end <= committed_until + _TYPED or start < committed_until - 0.2:
             continue
         if not final and end > limit:
             continue
@@ -189,8 +207,8 @@ class Transcriber:
             temperature=0.0, vad_parameters=_SPEECH_FILTER,
         )
         for segment in segments:
-            for word in segment.words or []:
-                words.append((start + word.start, start + word.end, word.word))
+            pieces = ((start + word.start, start + word.end, word.word) for word in segment.words or [])
+            words += whole_words(pieces, committed_until)
         return select_new_words(words, committed_until, duration, final)
 
     def review(self, audio: np.ndarray) -> Review:
@@ -206,8 +224,7 @@ class Transcriber:
         )
         words: list[tuple[float, float, str]] = []
         for segment in segments:
-            for word in segment.words or []:
-                words.append((word.start, word.end, word.word))
+            words += whole_words((word.start, word.end, word.word) for word in segment.words or [])
 
         def end_mark(sentence: str, mark: str, start: float, end: float) -> str:
             speech = audio[int(max(0.0, start - _BEFORE_WORD) * SAMPLE_RATE):int(end * SAMPLE_RATE)]

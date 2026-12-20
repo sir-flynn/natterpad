@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from natterpad import worker
 from natterpad.cleanup import append_words, drop_last_word, spell_names
 from natterpad.dictation import Dictation
-from natterpad.transcriber import phrase_from_words, select_new_words
+from natterpad.transcriber import phrase_from_words, select_new_words, whole_words
 
 
 class FakeDesktop:
@@ -433,6 +433,22 @@ class EditTest(unittest.TestCase):
 
 
 class CleanupTest(unittest.TestCase):
+    def test_words_that_whisper_splits_are_whole_again(self):
+        for pieces, expected in (
+                ([" Adjust", " mid", "-sentence", "."], "Adjust mid-sentence."),
+                ([" Post", "-quantum", " and", "/or", " 1", ".5", " now."], "Post-quantum and/or 1.5 now."),
+                ([" Run", " -v", " -", " please."], "Run -v - please."),  # these had a space of their own
+                ([" The", " S", "-C", "-O", "-S", " monitor."], "The scOS monitor."),
+                (["No", " space", " first."], "No space first.")):
+            with self.subTest(expected):
+                spoken = [(0.1 * index, 0.1 * index + 0.1, piece) for index, piece in enumerate(pieces)]
+                self.assertEqual(phrase_from_words(whole_words(spoken)), expected)
+
+    def test_the_rest_of_a_word_still_comes_after_its_start_was_typed(self):
+        pieces = [(0.0, 0.5, " mid"), (0.5, 1.0, "-sentence")]
+        self.assertEqual(whole_words(pieces), [(0.0, 1.0, " mid-sentence")])
+        self.assertEqual(select_new_words(whole_words(pieces, 0.5), 0.5, 2.0, True), ("-sentence", 1.0))
+
     def test_names(self):
         self.assertEqual(spell_names("whatsapp's S.C.O.S and git hub"), "WhatsApp's scOS and GitHub")
         for spelled in ("S -C -O -S", "S, C, O, S", "S. C. O. S", "s c o s", "S -C, -O -S"):
