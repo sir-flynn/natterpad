@@ -6,6 +6,7 @@ import time
 import unittest
 from ctypes import wintypes
 from pathlib import Path
+from unittest import mock
 
 if sys.platform != "win32":
     raise unittest.SkipTest("Windows only")
@@ -18,6 +19,7 @@ from natterpad.battery import Battery, ask
 from natterpad.changes import mark_changes
 from natterpad.palette import POND, STRIPE, THROAT, TOAD
 from natterpad.popup import View, card, celebration, fade, plain
+from natterpad.windows import motion
 from natterpad.windows.keypad_link import exchange
 from natterpad.windows.popup import LayeredPopup
 from natterpad.windows.popup_image import draw_popup
@@ -72,6 +74,9 @@ class LayeredPopupTest(unittest.TestCase):
                                                      gone.crop((90, 0, *gone.size)).getcolors(1 << 20)})
 
     def test_hops_and_lands(self):
+        patcher = mock.patch.object(motion, "_wanted", return_value=True)  # a server has animations turned off
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.popup.show(View((plain("Hello"),)))
         self.pump(0.5)
         settled = self.area().top
