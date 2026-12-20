@@ -179,18 +179,21 @@ begin
     and MovePart(AppFolder, Previous, 'Natterpad.exe');
 end;
 
+{ True if this part of the old version is in the folder "previous". }
+function Waits(Name: String): Boolean;
+begin
+  Result := FileExists(AppFolder + '\previous\' + Name) or DirExists(AppFolder + '\previous\' + Name);
+end;
+
 { Each part that waits there replaces the new one. The others were never moved. }
 procedure PutBackPart(Name: String);
-var
-  Previous: String;
 begin
-  Previous := AppFolder + '\previous';
-  if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then begin
-    if DeleteAll(AppFolder + '\' + Name) then
-      MovePart(Previous, AppFolder, Name);
-    if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then
-      Log('Could not put back ' + Name);
-  end;
+  if not Waits(Name) then
+    Exit;
+  if DeleteAll(AppFolder + '\' + Name) then
+    MovePart(AppFolder + '\previous', AppFolder, Name);
+  if Waits(Name) then
+    Log('Could not put back ' + Name);
 end;
 
 procedure PutBack;
@@ -200,9 +203,10 @@ begin
   PutBackPart('_internal');
   PutBackPart('NatterpadCommand.exe');
   PutBackPart('Natterpad.exe');
-  RemoveDir(AppFolder + '\previous');  { only if it is empty }
-  if not DirExists(AppFolder + '\previous') then
-    DeleteFile(Marker);
+  if Waits('_internal') or Waits('NatterpadCommand.exe') or Waits('Natterpad.exe') then
+    Exit;
+  DeleteFile(Marker);
+  RemoveDir(AppFolder + '\previous');  { only if it is empty; anything else in it is waste }
 end;
 
 { The marker goes first, so that old files that can't be deleted yet are never put back. }
@@ -246,7 +250,8 @@ var
 begin
   Result := '';
   App := ExpandConstant('{app}\Natterpad.exe');
-  if FileExists(App) then
+  { Only if it is running, as one without its other files would show an error and wait for an answer. }
+  if CheckForMutexes('Local\NatterpadRunning') and FileExists(App) then
     Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
   { The app itself may be damaged, so ask Windows whether it is still running. It may need a moment to end. }
   for Attempt := 1 to 50 do
