@@ -135,6 +135,18 @@ class EditTest(unittest.TestCase):
             self.session.settle(self.rec, "", lambda: None)
         self.assertEqual(self.desktop.windows["first"], "Delete the old files ")
 
+    def test_enter_never_sends_a_phrase_without_the_lost_one_before_it(self):
+        later, elsewhere, unknown = self.utterance(), self.utterance("second"), self.utterance(None)
+        for rec in (later, elsewhere, unknown):
+            rec.confirm = True
+        self.session.lose_words(self.rec)
+        self.assertEqual([(rec.cut_off, rec.confirm) for rec in (later, elsewhere, unknown)],
+                         [(True, False), (False, True), (True, False)])
+        self.session.add_words(later, "and send it")
+        self.assertTrue(self.session.confirm())
+        self.session.settle(later, "", lambda: None)
+        self.assertEqual(self.desktop.windows["first"], "And send it ")
+
     def test_cancel_takes_back_confirm(self):
         self.session.add_words(self.rec, "run the tests")
         self.session.confirm()

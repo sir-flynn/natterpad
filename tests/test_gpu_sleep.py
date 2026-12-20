@@ -92,13 +92,14 @@ class GpuSleepTest(unittest.TestCase):
         self.transcriber.sleep()
         self.model.failures = 10_000
         jobs, told, sessions = queue.Queue(), queue.Queue(), mock.Mock()
+        session = sessions.current
         phrases = [phrase(released=True, confirm=True) for _ in range(worker.MAX_FAILURES + 1)]
         with self.assertLogs("natterpad.worker", "WARNING"):
             self.start(jobs, sessions, mock.Mock(), told.put)
             for rec in phrases:
                 jobs.put(rec)
                 self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
-                self.assertTrue(rec.cut_off, "Enter must not follow words that were lost")
+                session.lose_words.assert_called_with(rec)
         self.on_fatal.assert_not_called()
 
     def test_running_out_while_transcribing_is_the_same(self):
@@ -111,7 +112,6 @@ class GpuSleepTest(unittest.TestCase):
                 jobs.put(rec)
                 self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
         self.on_fatal.assert_not_called()
-        self.assertTrue(rec.cut_off, "Enter must not send part of a phrase")
         self.assertFalse(self.transcriber.awake)
 
     def test_any_other_failure_still_restarts_the_app(self):

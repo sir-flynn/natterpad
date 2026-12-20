@@ -65,6 +65,14 @@ def change_model(transcriber: Transcriber, sessions: Sessions, popup: HelperPopu
     return True
 
 
+def show_room(sessions: Sessions, popup: HelperPopup, advice: str | None) -> None:
+    """Whether the GPU has room for the model. No advice means that it has again."""
+    if advice:
+        popup.show(notice(advice))
+    elif not sessions.show_again():
+        popup.hide()
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash dump could hold dictated words
@@ -82,7 +90,7 @@ def main() -> None:
     watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, transcriber, session, partial(os._exit, 1), battery.phrase_done,
-                                    lambda advice: popup.show(notice(advice)) if advice else session.show_again()))
+                                    partial(show_room, session, popup)))
     worker.start()
     serve(session)
     UpdateMonitor(session.wait_until_idle, lambda version, news: news and tell(popup, version)).start()

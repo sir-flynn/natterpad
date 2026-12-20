@@ -145,8 +145,19 @@ class Dictation:
         """True while the key is held."""
         return self._rec is not None
 
-    def show_again(self) -> None:
-        """Put back what a notice has replaced. Here nothing is shown but the typed words."""
+    def show_again(self) -> bool:
+        """Put back what a notice has replaced. False if nothing was shown, as here words are only typed."""
+        return False
+
+    def lose_words(self, rec: Recording) -> None:
+        """Some of this phrase is lost, so Enter must send neither the rest nor what follows it in the same window."""
+        with self._typing:
+            phrases = self._phrases()
+            later = phrases[phrases.index(rec) + 1:] if rec in phrases else []
+            for other in (rec, *later):
+                if other is rec or not rec.window or other.window in {None, "", rec.window}:
+                    other.cut_off = True
+                    other.confirm = False
 
     def disturb(self, add_space: bool = False) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely.

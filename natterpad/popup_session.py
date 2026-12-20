@@ -31,7 +31,7 @@ def _shown(rec: Recording) -> Card:
     if rec.unplaced:
         return rec.card + _UNPLACED
     words = fade(rec.card, len(rec.text[len(rec.screen):].split())) if rec.screen else rec.card
-    return words + _ENTER if words and rec.confirm else words
+    return words + _ENTER if words and rec.confirm and not rec.cut_off else words
 
 
 class PopupDictation(Dictation):
@@ -144,8 +144,9 @@ class PopupDictation(Dictation):
         with self._lock:
             return [*(rec for rec, _ in self._finished), *self._live]
 
-    def show_again(self) -> None:
+    def show_again(self) -> bool:
         self._show()
+        return True
 
     def _show(self) -> None:
         """Draw every phrase in the queue."""

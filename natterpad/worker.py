@@ -35,7 +35,7 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
               committed_until: float, final: bool) -> float:
     if session.stale(rec):
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
-        rec.cut_off = True
+        session.lose_words(rec)
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
     if text:
@@ -83,7 +83,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
 
 def _keep_words(rec: Recording, session: Dictation) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
-    rec.cut_off = True
+    session.lose_words(rec)
     try:
         session.settle(rec, "", lambda: None)
     except Exception:

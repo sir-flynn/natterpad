@@ -58,8 +58,8 @@ class Sessions:
     def listening(self) -> bool:
         return self.current.listening
 
-    def show_again(self) -> None:
-        self.current.show_again()
+    def show_again(self) -> bool:
+        return self.current.show_again()
 
     def press(self) -> None:
         with self._lock:

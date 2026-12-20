@@ -173,6 +173,8 @@ class Engine(ABC):
             case Action.PRESS:
                 self._before_press()
                 self._session.press()
+                if self._session.listening:  # an earlier phrase may have changed the icon meanwhile
+                    self._status.show(Look.LISTENING, "Listening")
                 self._held_at = time.monotonic()
                 self._watch.wake()
             case Action.STILL_HELD:
