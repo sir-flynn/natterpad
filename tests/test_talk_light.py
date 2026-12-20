@@ -58,13 +58,13 @@ class TalkLightTest(unittest.TestCase):
         real = self.keypad.exchange
 
         def sleepy(report, read):
-            self.keypad.awake = self.keypad.asked not in (1, 2)
+            self.keypad.awake = self.keypad.asked not in (1, 2)  # after it was made bright
             return real(report, read)
 
         self.light = TalkLight(sleepy, self.listening)
         self.talk()
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
-        self.assertEqual(self.keypad.asked, 4)
+        self.assertEqual(self.keypad.asked, 5)
 
     def test_a_level_chosen_meanwhile_is_the_one_it_returns_to(self):
         real = self.keypad.exchange
@@ -77,6 +77,31 @@ class TalkLightTest(unittest.TestCase):
         self.looks = 3
         TalkLight(exchange, self.listening)._follow()
         self.assertEqual(self.levels(), [talk_light._BRIGHT, 1])
+
+    def test_a_keypad_that_never_confirms_is_not_changed_for_ever(self):
+        real = self.keypad.exchange
+        self.keypad.obeys = False
+        self.keypad.level = talk_light._BRIGHT
+
+        def silent(report, read):
+            before = len(self.keypad.changes)
+            answer = real(report, read)
+            return answer if len(self.keypad.changes) == before else None
+
+        self.light = TalkLight(silent, self.listening)
+        self.talk()
+        self.assertEqual(self.levels(), [talk_light._BRIGHT] + [_NORMAL] * talk_light._MOST_CHANGES)
+
+    def test_a_press_just_as_the_key_is_let_go_is_not_forgotten(self):
+        def listening():
+            held = self.listening()
+            if self.looks == -1:  # just found released
+                self.light.pressed()
+            return held
+
+        self.light = TalkLight(self.keypad.exchange, listening)
+        self.talk()
+        self.assertTrue(self.light._pressed.is_set())
 
     def test_without_access_it_gives_up(self):
         refused = mock.Mock(side_effect=PermissionError("no"))

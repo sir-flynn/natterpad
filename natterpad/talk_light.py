@@ -5,14 +5,15 @@ import time
 from collections.abc import Callable
 
 from .keypad_link import Exchange
-from .lights import ALL_ON, Lights, change_level, wanted
+from .lights import ALL_ON, ask, change_level, wanted
 from .settings import is_on
 
 log = logging.getLogger(__name__)
 
 _BRIGHT = 12  # far brighter than the two everyday levels, on a real keypad
 _POLL = 0.05
-_RETRY = 5.0  # for a keypad that fell asleep or was unplugged while its lights were bright
+_RETRY, _LONGEST_RETRY = 5.0, 60.0  # for a keypad that fell asleep or was unplugged while its lights were bright
+_MOST_CHANGES = 3  # to set them back once, as each may wear out the keypad's memory
 
 
 class TalkLight:
@@ -22,6 +23,7 @@ class TalkLight:
         self._exchange = exchange
         self._listening = listening
         self._pressed = threading.Event()
+        self._changes = 0
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="talk light", daemon=True).start()
@@ -44,22 +46,35 @@ class TalkLight:
         normal = wanted()
         if not is_on("talk-light") or normal is None or normal.mode != ALL_ON or not self._listening():
             return
-        self._set(_BRIGHT)  # even without an answer it may have worked, so they are always set back
+        self._try(lambda: change_level(self._exchange, _BRIGHT))  # may have worked even without an answer
+        self._changes = 0
+        retry = _RETRY
         while True:
+            self._pressed.clear()  # before looking at the key, so that a press after that is never forgotten
             while self._listening():
                 time.sleep(_POLL)
-            self._pressed.clear()
-            if self._set(self._normal_now(normal)):
+            if self._try(lambda: self._set_back((wanted() or normal).level)):
                 return
-            if self._pressed.wait(_RETRY) and self._listening():
-                self._set(_BRIGHT)
+            if self._pressed.wait(retry) and self._listening():
+                self._try(lambda: change_level(self._exchange, _BRIGHT))
+                self._changes = 0
+                retry = _RETRY
+            else:
+                retry = min(2 * retry, _LONGEST_RETRY)
 
-    def _normal_now(self, before: Lights) -> int:
-        return (wanted() or before).level
+    def _set_back(self, level: int) -> bool:
+        """False to try again. Asking first costs the keypad nothing."""
+        now = ask(self._exchange)
+        if now is None:
+            return False
+        if now.level == level or self._changes == _MOST_CHANGES:
+            return True
+        self._changes += 1
+        return change_level(self._exchange, level)
 
-    def _set(self, level: int) -> bool:
+    def _try(self, send: Callable[[], bool]) -> bool:
         try:
-            return change_level(self._exchange, level)
+            return send()
         except PermissionError:
             return True  # LightSetter says so, and trying again won't help
         except OSError as err:  # it was unplugged
