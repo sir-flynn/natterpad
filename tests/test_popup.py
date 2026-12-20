@@ -539,6 +539,15 @@ class PopupSessionTest(unittest.TestCase):
         self.dictate("Over there.", "over")
         self.assertTrue(self.screen.windows["first"].endswith("Over there. "))
 
+    def test_a_key_sent_between_words_finds_them_forgotten(self):
+        self.session.finish_job(self.rec)
+        self.screen.activity = 0.0
+        self.dictate("The end is near", "the")
+        self.assertTrue(self.session._trail.unfinished)
+        found = []
+        self.session.disturb(send=lambda: found.append(self.session._trail.unfinished))
+        self.assertEqual(found, [False])
+
     def test_old_words_are_forgotten(self):
         self.session.finish_job(self.rec)
         self.screen.activity = 0.0
