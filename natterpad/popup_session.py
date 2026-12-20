@@ -144,6 +144,9 @@ class PopupDictation(Dictation):
         with self._lock:
             return [*(rec for rec, _ in self._finished), *self._live]
 
+    def show_again(self) -> None:
+        self._show()
+
     def _show(self) -> None:
         """Draw every phrase in the queue."""
         with self._drawing:
@@ -205,7 +208,8 @@ class PopupDictation(Dictation):
             if not typed and time.monotonic() < rec.expires_at:
                 return False
             if typed and rec.started_at:
-                log.info("a phrase was typed in %.1fs, after waiting %.1fs",
+                # Whole seconds, so that this doesn't give away how long a short phrase was.
+                log.info("a phrase was typed in %.0fs, after waiting %.0fs",
                          rec.typed_at - rec.started_at, rec.started_at - rec.ready_at)
             if not typed:
                 log.warning("gave up on a phrase whose window was not focused again")

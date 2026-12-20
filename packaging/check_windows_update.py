@@ -114,8 +114,8 @@ def choose(letter: str) -> list[str]:
     check(wait_until(lambda: user32.FindWindowW("#32768", None), 20), "the menu opens")
     time.sleep(1)
     popup = user32.FindWindowW("#32768", None)
-    wait_until(lambda: menu_items(popup), 10)
-    names = menu_items(popup)
+    names: list[str] = []
+    wait_until(lambda: names.extend(menu_items(popup)) or names, 10)
     print("menu:", names, flush=True)
     user32.PostMessageW(popup, _CHARACTER, ord(letter), 0)
     return names

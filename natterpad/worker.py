@@ -23,6 +23,7 @@ _LAST_WORDS_SECONDS = 10.0  # for typing what was heard, before the process ends
 _IDLE_LOOK = 10.0  # between looks at whether the model has been idle for long enough
 _WAKE_SECONDS = 3.0  # after the key release; another app may be about to let go of the GPU memory
 _WAKE_RETRY = 0.25
+_TELL_AGAIN = 9.0  # just before the notice would go away
 
 
 def _out_of_memory(err: Exception) -> bool:
@@ -34,6 +35,7 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
               committed_until: float, final: bool) -> float:
     if session.stale(rec):
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
+        rec.cut_off = True
         return committed_until
     text, committed_until_next = transcriber.extend(rec.samples(), committed_until, final)
     if text:
@@ -81,7 +83,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
 
 def _keep_words(rec: Recording, session: Dictation) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
-    rec.confirm = False  # Enter was meant to send the whole phrase, and some of it is lost
+    rec.cut_off = True
     try:
         session.settle(rec, "", lambda: None)
     except Exception:
@@ -113,32 +115,37 @@ def _rest(transcriber: Transcriber) -> bool:
         return False
 
 
-def _wake(rec: Recording, transcriber: Transcriber, on_no_room: Callable[[str], None]) -> None:
+def _wake(rec: Recording, transcriber: Transcriber, on_room: Callable[[str | None], None]) -> None:
     """Keep trying while the user speaks and for a moment afterwards, as the phrase is being recorded meanwhile.
 
     The user is told in good time, so as not to speak for minutes in vain.
     """
-    tell_at: float | None = time.monotonic() + _WAKE_SECONDS
+    told = False
+    tell_at = time.monotonic() + _WAKE_SECONDS
     while True:
         try:
             transcriber.wake()
+            if told:
+                on_room(None)
             return
         except RuntimeError as err:
             now = time.monotonic()
             if not _out_of_memory(err) or rec.aborted or (rec.released and now - rec.released_at > _WAKE_SECONDS):
                 raise
-            if tell_at and now > tell_at:
-                on_no_room(NO_ROOM)
-                tell_at = None
+            if now > tell_at:
+                on_room(NO_ROOM)
+                told = True
+                tell_at = now + _TELL_AGAIN
             time.sleep(_WAKE_RETRY)
 
 
 def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sessions,
                      on_fatal: Callable[[], None], on_done: Callable[[], None],
-                     on_no_room: Callable[[str], None]) -> None:
+                     on_room: Callable[[str | None], None]) -> None:
     """Runs for ever. on_fatal must end the process, so it restarts with a fresh CUDA context.
 
-    on_done is called after each phrase, and on_no_room with advice when the GPU has no room for the model.
+    on_done is called after each phrase, and on_room with advice when the GPU has no room for the model.
+    If room is found after all, on_room is called with None.
     """
     failures = 0
     while True:
@@ -146,7 +153,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         session = sessions.current  # it can't change before this phrase is finished
         no_room = False
         try:
-            _wake(rec, transcriber, on_no_room)
+            _wake(rec, transcriber, on_room)
             stream_utterance(rec, session, transcriber)
             failures = 0
         except Exception as err:
@@ -166,4 +173,4 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
             on_done()
         if no_room:
             _rest(transcriber)  # whatever is left of it there, so that the next phrase starts afresh
-            on_no_room(NO_ROOM)
+            on_room(NO_ROOM)

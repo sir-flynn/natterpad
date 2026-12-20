@@ -106,7 +106,7 @@ class Engine(ABC):
                                   self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, self._transcriber, self._session, self._on_fatal,
-                               self._phrase_done, self._no_room)).start()
+                               self._phrase_done, self._show_room)).start()
         keys = values(KEY_SETTINGS)
         self._start_keys(self._actions.put)
         self._ready_text = _ready_text(model, gpu_failed)
@@ -158,8 +158,15 @@ class Engine(ABC):
     def _phrase_done(self) -> None:
         """Called after each phrase, when the keypad is awake."""
 
-    def _no_room(self, advice: str) -> None:
-        self._status.show(Look.PROBLEM, advice, notify=True)
+    def _show_room(self, advice: str | None) -> None:
+        """Whether the GPU has room for the model. No advice means that it has again."""
+        if advice:
+            self._status.show(Look.PROBLEM, advice, notify=True)
+            return
+        self._session.show_again()
+        self._status.show(Look.LISTENING, "Listening")
+        if not self._session.listening:  # looked at last, as the key may be let go meanwhile
+            self._status.finish_listening(self._ready_text)
 
     def _act(self, action: Action) -> None:
         match action:

@@ -82,7 +82,7 @@ def main() -> None:
     watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,
                               args=(jobs, transcriber, session, partial(os._exit, 1), battery.phrase_done,
-                                    lambda advice: popup.show(notice(advice))))
+                                    lambda advice: popup.show(notice(advice)) if advice else session.show_again()))
     worker.start()
     serve(session)
     UpdateMonitor(session.wait_until_idle, lambda version, news: news and tell(popup, version)).start()

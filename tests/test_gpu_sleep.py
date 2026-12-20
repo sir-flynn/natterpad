@@ -31,7 +31,7 @@ class FakeModel:
 
 def phrase(released=False, confirm=False):
     return SimpleNamespace(aborted=False, released=released, released_at=time.monotonic(), text="", confirm=confirm,
-                           stop=lambda: None)
+                           cut_off=False, stop=lambda: None)
 
 
 class GpuSleepTest(unittest.TestCase):
@@ -46,9 +46,9 @@ class GpuSleepTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def start(self, jobs, sessions, on_done, on_no_room):
+    def start(self, jobs, sessions, on_done, on_room):
         threading.Thread(target=worker.dictation_worker, daemon=True,
-                         args=(jobs, self.transcriber, sessions, self.on_fatal, on_done, on_no_room)).start()
+                         args=(jobs, self.transcriber, sessions, self.on_fatal, on_done, on_room)).start()
 
     def wait_for(self, condition):
         deadline = time.monotonic() + 5
@@ -82,9 +82,10 @@ class GpuSleepTest(unittest.TestCase):
         waiting.start()
         time.sleep(3 * worker._WAKE_SECONDS)
         self.assertTrue(waiting.is_alive())
-        self.assertEqual(told, [worker.NO_ROOM], "once, while there is still time to stop")
+        self.assertEqual(told, [worker.NO_ROOM], "while there is still time to stop")
         self.model.failures = 0
         waiting.join(5)
+        self.assertEqual(told, [worker.NO_ROOM, None], "the notice is taken back")
         self.assertTrue(self.transcriber.awake)
 
     def test_a_full_gpu_is_explained_and_never_restarts_the_app(self):
@@ -97,7 +98,7 @@ class GpuSleepTest(unittest.TestCase):
             for rec in phrases:
                 jobs.put(rec)
                 self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
-                self.assertFalse(rec.confirm, "Enter must not follow words that were lost")
+                self.assertTrue(rec.cut_off, "Enter must not follow words that were lost")
         self.on_fatal.assert_not_called()
 
     def test_running_out_while_transcribing_is_the_same(self):
@@ -110,7 +111,7 @@ class GpuSleepTest(unittest.TestCase):
                 jobs.put(rec)
                 self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
         self.on_fatal.assert_not_called()
-        self.assertFalse(rec.confirm, "Enter must not send part of a phrase")
+        self.assertTrue(rec.cut_off, "Enter must not send part of a phrase")
         self.assertFalse(self.transcriber.awake)
 
     def test_any_other_failure_still_restarts_the_app(self):

@@ -5,6 +5,7 @@ import time
 import unittest
 from types import SimpleNamespace
 
+from natterpad import worker
 from natterpad.cleanup import append_words, drop_last_word, spell_names
 from natterpad.dictation import Dictation
 from natterpad.transcriber import phrase_from_words, select_new_words
@@ -125,6 +126,15 @@ class EditTest(unittest.TestCase):
         time.sleep(0.03)  # that tick
         self.assertFalse(self.session.holds_enter())
 
+    def test_enter_never_sends_a_phrase_that_lost_its_end(self):
+        self.session.add_words(self.rec, "delete the old files")
+        self.assertTrue(self.session.confirm())
+        self.rec.released_at -= 11
+        with self.assertLogs("natterpad", "WARNING"):
+            worker._type_new(self.rec, self.session, None, 0.0, final=True)
+            self.session.settle(self.rec, "", lambda: None)
+        self.assertEqual(self.desktop.windows["first"], "Delete the old files ")
+
     def test_cancel_takes_back_confirm(self):
         self.session.add_words(self.rec, "run the tests")
         self.session.confirm()
@@ -134,7 +144,7 @@ class EditTest(unittest.TestCase):
 
     def utterance(self, window="first"):
         rec = SimpleNamespace(text="", fallback="", screen="", cuts=[], window=window, disturbed=False, add_space=False,
-                              confirm=False, complete=False, away_at=0.0, typed_at=0.0, retyped=0,
+                              confirm=False, cut_off=False, complete=False, away_at=0.0, typed_at=0.0, retyped=0,
                               released_at=time.monotonic())
         self.session._live.append(rec)
         return rec

@@ -54,6 +54,13 @@ class Sessions:
     def busy(self) -> bool:
         return self.current.busy
 
+    @property
+    def listening(self) -> bool:
+        return self.current.listening
+
+    def show_again(self) -> None:
+        self.current.show_again()
+
     def press(self) -> None:
         with self._lock:
             if self._paused:

@@ -42,6 +42,7 @@ class Recording:
         self.disturbed = False  # another key may have moved the cursor or sent the text
         self.add_space = False  # end it with a space all the same
         self.confirm = False  # press Enter once it has been typed
+        self.cut_off = False  # some of its words are lost, so Enter must not send the rest
         self.complete = False  # nothing more will be typed for it
         self._aborted = False
         self._stopped = False

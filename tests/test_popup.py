@@ -82,7 +82,7 @@ class PopupSessionTest(unittest.TestCase):
 
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
-                               disturbed=False, add_space=False, confirm=False, complete=False,
+                               disturbed=False, add_space=False, confirm=False, cut_off=False, complete=False,
                                away_at=0.0, started_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0,
                                expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
@@ -459,6 +459,22 @@ class PopupSessionTest(unittest.TestCase):
             self.assertTrue(done.wait(5))
             self.session.wait_until_typed(5)
         self.assertEqual(self.screen.windows["first"], "Keep these words ")
+
+    def test_enter_pressed_after_words_were_lost_does_not_send_the_rest(self):
+        self.session.add_words(self.rec, "delete the old files")
+        self.screen.focused = "second"  # so that it has to wait
+        worker._keep_words(self.rec, self.session)
+        self.rec.confirm = True
+        self.screen.focused = "first"
+        self.session.wait_until_typed(5)
+        self.assertEqual(self.screen.windows["first"], "Delete the old files ")
+
+    def test_the_phrase_is_shown_again_after_a_notice(self):
+        self.session.add_words(self.rec, "hello")
+        shown = self.screen.words
+        self.screen.hide()
+        self.session.show_again()
+        self.assertEqual(self.screen.words, shown)
 
     def test_given_up_or_too_short(self):
         self.session.add_words(self.rec, "oops")

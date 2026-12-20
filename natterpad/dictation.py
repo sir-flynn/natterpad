@@ -140,6 +140,14 @@ class Dictation:
         with self._lock:
             return bool(self._live)
 
+    @property
+    def listening(self) -> bool:
+        """True while the key is held."""
+        return self._rec is not None
+
+    def show_again(self) -> None:
+        """Put back what a notice has replaced. Here nothing is shown but the typed words."""
+
     def disturb(self, add_space: bool = False) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely.
 
@@ -229,6 +237,8 @@ class Dictation:
         while True:
             pause = _YIELD
             with self._typing:
+                if rec.cut_off:
+                    rec.confirm = False  # even if it was pressed after the words were lost
                 if rec.screen == rec.text and not (last and rec.confirm):
                     rec.complete = last
                     return True  # wherever the user is now
