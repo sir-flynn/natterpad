@@ -206,7 +206,9 @@ class KeysTest(unittest.TestCase):
         boxes = TextBoxes()
         self.addCleanup(boxes.close)
         seen = []
-        HotKeys(seen.append, "F13", "F14").register()
+        ours = HotKeys(seen.append, "F13", "F14")  # kept, as macOS goes on calling it
+        ours.register()
+        self.addCleanup(ours.unregister)
         tap = lambda code: (lambda: (press(code, True), press(code, False)))
         self.run_events(lambda: boxes.focus("first"),  # now, because an app takes the focus when it runs
                         tap(CODES["F13"]), tap(CODES["F14"]), tap(CODES["F15"]))

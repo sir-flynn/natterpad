@@ -122,6 +122,7 @@ class EditTest(unittest.TestCase):
         self.assertTrue(self.session.holds_enter())
         self.assertFalse(self.session.confirm())
         self.assertGreaterEqual(time.monotonic() - typed, 0.17, "0.2 s, less a tick of the Windows clock")
+        time.sleep(0.03)  # that tick
         self.assertFalse(self.session.holds_enter())
 
     def test_cancel_takes_back_confirm(self):

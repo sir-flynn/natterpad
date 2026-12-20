@@ -77,10 +77,12 @@ class GpuSleepTest(unittest.TestCase):
         self.transcriber.sleep()
         self.model.failures = 10_000
         rec = phrase()
-        waiting = threading.Thread(target=worker._wake, args=(rec, self.transcriber), daemon=True)
+        told = []
+        waiting = threading.Thread(target=worker._wake, args=(rec, self.transcriber, told.append), daemon=True)
         waiting.start()
         time.sleep(3 * worker._WAKE_SECONDS)
         self.assertTrue(waiting.is_alive())
+        self.assertEqual(told, [worker.NO_ROOM], "once, while there is still time to stop")
         self.model.failures = 0
         waiting.join(5)
         self.assertTrue(self.transcriber.awake)
@@ -97,6 +99,19 @@ class GpuSleepTest(unittest.TestCase):
                 self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
                 self.assertFalse(rec.confirm, "Enter must not follow words that were lost")
         self.on_fatal.assert_not_called()
+
+    def test_running_out_while_transcribing_is_the_same(self):
+        rec, jobs, told = phrase(released=True, confirm=True), queue.Queue(), queue.Queue()
+        rec.text = "send this unfinished"
+        full = mock.Mock(side_effect=RuntimeError("CUDA failed with error out of memory"))
+        with mock.patch.object(worker, "stream_utterance", full), self.assertLogs("natterpad.worker", "WARNING"):
+            self.start(jobs, mock.Mock(), mock.Mock(), told.put)
+            for _ in range(worker.MAX_FAILURES + 1):
+                jobs.put(rec)
+                self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
+        self.on_fatal.assert_not_called()
+        self.assertFalse(rec.confirm, "Enter must not send part of a phrase")
+        self.assertFalse(self.transcriber.awake)
 
     def test_any_other_failure_still_restarts_the_app(self):
         self.transcriber.sleep()

@@ -28,6 +28,11 @@ class LookupTest(unittest.TestCase):
             self.now += focus._SAME_MOMENT
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", 100.0))
 
+    def test_an_answer_that_was_on_its_way_when_asked_is_too_old(self):
+        with self.answers(("code", "2:b", None)):
+            self.helper._answer, self.helper._answered_at = ("ptyxis", "1:a", None), self.now + 0.3
+            self.assertEqual(self.desktop.window(), "2:b", "the first lookup ended while this one waited for it")
+
     def test_a_failed_lookup_is_not_shared(self):
         with self.answers(TimeoutError("no answer"), ("code", "2:b", None)), \
                 self.assertLogs("natterpad.linux.focus", "WARNING"):

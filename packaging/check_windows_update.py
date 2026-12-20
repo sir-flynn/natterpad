@@ -96,6 +96,17 @@ def tray_windows() -> list[int]:
     return found
 
 
+def menu_items(popup: int) -> list[str]:
+    """The names in an open menu. Empty for a moment while the app is changing it."""
+    menu = user32.SendMessageW(popup, _GET_MENU, 0, 0)
+    names = []
+    for index in range(user32.GetMenuItemCount(menu)):
+        name = ctypes.create_unicode_buffer(256)
+        user32.GetMenuStringW(menu, index, name, 256, _BY_POSITION)
+        names.append(name.value)
+    return names
+
+
 def choose(letter: str) -> list[str]:
     """Open the tray icon's menu and press the first letter of an item. Returns the names of every item."""
     for window in tray_windows():
@@ -103,12 +114,8 @@ def choose(letter: str) -> list[str]:
     check(wait_until(lambda: user32.FindWindowW("#32768", None), 20), "the menu opens")
     time.sleep(1)
     popup = user32.FindWindowW("#32768", None)
-    menu = user32.SendMessageW(popup, _GET_MENU, 0, 0)
-    names = []
-    for index in range(user32.GetMenuItemCount(menu)):
-        name = ctypes.create_unicode_buffer(256)
-        user32.GetMenuStringW(menu, index, name, 256, _BY_POSITION)
-        names.append(name.value)
+    wait_until(lambda: menu_items(popup), 10)
+    names = menu_items(popup)
     print("menu:", names, flush=True)
     user32.PostMessageW(popup, _CHARACTER, ord(letter), 0)
     return names

@@ -16,8 +16,8 @@ from .transcriber import Review, Transcriber
 
 log = logging.getLogger(__name__)
 
-NO_ROOM = ("The speech model could not be put back on the GPU. "
-           "Close an app that uses a lot of GPU memory, then try again.")
+NO_ROOM = ("There is too little free GPU memory for the speech model. "
+           "Close an app that uses a lot of it, then try again.")
 
 _LAST_WORDS_SECONDS = 10.0  # for typing what was heard, before the process ends
 _IDLE_LOOK = 10.0  # between looks at whether the model has been idle for long enough
@@ -25,8 +25,9 @@ _WAKE_SECONDS = 3.0  # after the key release; another app may be about to let go
 _WAKE_RETRY = 0.25
 
 
-class _NoRoom(Exception):
+def _out_of_memory(err: Exception) -> bool:
     """Other apps have filled the GPU, which starting again would not change."""
+    return isinstance(err, RuntimeError) and "out of memory" in str(err)
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
@@ -80,8 +81,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
 
 def _keep_words(rec: Recording, session: Dictation) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
-    if not rec.text.strip():
-        rec.confirm = False  # Enter was meant to send words that are lost
+    rec.confirm = False  # Enter was meant to send the whole phrase, and some of it is lost
     try:
         session.settle(rec, "", lambda: None)
     except Exception:
@@ -98,25 +98,38 @@ def _next_phrase(jobs: queue.Queue, transcriber: Transcriber) -> Recording:
             limit = gpu_sleep_seconds()
         if limit is None or time.monotonic() - idle_since < limit:
             continue
-        try:
-            if transcriber.sleep():
-                log.info("the speech model is asleep, and its GPU memory is free")
-        except Exception:
-            log.exception("the speech model could not leave the GPU")
+        if not _rest(transcriber):
             idle_since = time.monotonic()  # leave it for a while
 
 
-def _wake(rec: Recording, transcriber: Transcriber) -> None:
-    """Keep trying while the user speaks and for a moment afterwards, as the phrase is being recorded meanwhile."""
+def _rest(transcriber: Transcriber) -> bool:
+    """Free the GPU memory. False if that failed."""
+    try:
+        if transcriber.sleep():
+            log.info("the speech model is asleep, and its GPU memory is free")
+        return True
+    except Exception:
+        log.exception("the speech model could not leave the GPU")
+        return False
+
+
+def _wake(rec: Recording, transcriber: Transcriber, on_no_room: Callable[[str], None]) -> None:
+    """Keep trying while the user speaks and for a moment afterwards, as the phrase is being recorded meanwhile.
+
+    The user is told in good time, so as not to speak for minutes in vain.
+    """
+    tell_at: float | None = time.monotonic() + _WAKE_SECONDS
     while True:
         try:
             transcriber.wake()
             return
         except RuntimeError as err:
-            if "out of memory" not in str(err):
+            now = time.monotonic()
+            if not _out_of_memory(err) or rec.aborted or (rec.released and now - rec.released_at > _WAKE_SECONDS):
                 raise
-            if rec.aborted or (rec.released and time.monotonic() - rec.released_at > _WAKE_SECONDS):
-                raise _NoRoom from err
+            if tell_at and now > tell_at:
+                on_no_room(NO_ROOM)
+                tell_at = None
             time.sleep(_WAKE_RETRY)
 
 
@@ -125,22 +138,24 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
                      on_no_room: Callable[[str], None]) -> None:
     """Runs for ever. on_fatal must end the process, so it restarts with a fresh CUDA context.
 
-    on_done is called after each phrase, and on_no_room with advice if the model could not get back onto the GPU.
+    on_done is called after each phrase, and on_no_room with advice when the GPU has no room for the model.
     """
     failures = 0
     while True:
         rec = _next_phrase(jobs, transcriber)
         session = sessions.current  # it can't change before this phrase is finished
+        no_room = False
         try:
-            _wake(rec, transcriber)
+            _wake(rec, transcriber, on_no_room)
             stream_utterance(rec, session, transcriber)
             failures = 0
-        except _NoRoom:
-            log.warning("a phrase was lost, as the GPU has no room for the speech model")
-            _keep_words(rec, session)
-        except Exception:
-            failures += 1
-            log.exception("dictation failed (%d in a row)", failures)
+        except Exception as err:
+            no_room = _out_of_memory(err)
+            if no_room:
+                log.warning("words were lost, as the GPU has no room for the speech model")
+            else:
+                failures += 1
+                log.exception("dictation failed (%d in a row)", failures)
             _keep_words(rec, session)
             if failures >= MAX_FAILURES:
                 session.wait_until_typed(_LAST_WORDS_SECONDS)
@@ -149,5 +164,6 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
             rec.stop()
             session.finish_job(rec)
             on_done()
-        if not transcriber.awake:
+        if no_room:
+            _rest(transcriber)  # whatever is left of it there, so that the next phrase starts afresh
             on_no_room(NO_ROOM)

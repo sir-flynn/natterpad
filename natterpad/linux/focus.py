@@ -70,8 +70,9 @@ class _Helper:
         self._answered_at = 0.0
 
     def ask(self) -> tuple[str | None, str | None, float | None]:
+        asked_at = time.monotonic()
         with self._lock:
-            if self._answer and time.monotonic() - self._answered_at < _SAME_MOMENT:
+            if self._answer and 0 <= asked_at - self._answered_at < _SAME_MOMENT:  # not from before the question
                 return self._answer
             try:
                 self._answer = self._exchange()

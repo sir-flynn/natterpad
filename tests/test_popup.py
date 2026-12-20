@@ -445,7 +445,7 @@ class PopupSessionTest(unittest.TestCase):
 
     def test_words_survive_a_failed_transcription(self):
         def fail(*_args):
-            raise RuntimeError("out of memory")
+            raise RuntimeError("something else broke")
 
         self.session.add_words(self.rec, "keep these words")
         jobs = queue.Queue()
