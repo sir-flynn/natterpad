@@ -1,16 +1,16 @@
 """The README pictures of what dictation gives you. Used by generate.py.
 
-The figures are one person's first day with Natterpad, 19 December 2026, and everything that stands
+The figures are one person's first two days with Natterpad, 19 and 20 December 2026, and everything that stands
 for a figure is drawn to scale.
 """
 from drawing import (
     BOLD, KEY_INK, PLAIN, SPOKEN, TITLE, TYPED, bars, draw_toad, keypad, rect, svg, text, width, window,
 )
 
-WORDS = 2408
-TYPING_MINUTES = 36 + 36 / 60  # at their own typing speed
-TALKING_MINUTES = 17 + 29 / 60  # holding the mic key, pauses included
-TYPING_WPM, TALKING_WPM = 68, 138
+WORDS = 8069
+TYPING_MINUTES = 121 + 14 / 60  # at their own typing speed
+TALKING_MINUTES = 56 + 32 / 60  # holding the mic key, pauses included
+TYPING_WPM, TALKING_WPM = 68, 143
 LEFT, RIGHT = 40, 790
 
 
@@ -35,19 +35,19 @@ def time_back(c):
     minute = (RIGHT - LEFT) / TYPING_MINUTES
     talked = TALKING_MINUTES * minute
     gap = LEFT + talked
-    b = [text(LEFT, 72, "19 minutes back in one day", 50, TITLE, c["ink"]),
-         text(LEFT, 130, "Typing it: 36 min 36 s", 30, BOLD, c["ink"]),
+    b = [text(LEFT, 72, "65 minutes back in two days", 50, TITLE, c["ink"]),
+         text(LEFT, 130, "Typing it: 2 h 1 min 14 s", 30, BOLD, c["ink"]),
          _outlined(c, LEFT, 146, RIGHT - LEFT, 50, 8, c["cap"]),
-         text(LEFT, 250, "Saying it: 17 min 29 s", 30, BOLD, c["ink"]),
+         text(LEFT, 250, "Saying it: 56 min 32 s", 30, BOLD, c["ink"]),
          _outlined(c, LEFT, 266, talked, 72, 8, c["held"]),
          bars(LEFT + 10, gap - 8, 302, 3, 40, KEY_INK),
          f'<rect x="{gap + 6:.1f}" y="222" width="{RIGHT - gap - 6:.1f}" height="116" rx="8" fill="none" '
          f'stroke="{c["ink"]}" stroke-width="3" stroke-dasharray="9 8"/>',
          draw_toad(c, gap + 16, 238, 92, resting=True), _mug(c, gap + 122, 254),
-         text(gap + 206, 272, "19 min,", 30, BOLD, c["ink"]), text(gap + 206, 310, "yours again", 30, BOLD, c["ink"]),
-         _lines(c, 388, f"One person's first day: {WORDS:,} words, against",
+         text(gap + 206, 272, "65 min,", 30, BOLD, c["ink"]), text(gap + 206, 310, "yours again", 30, BOLD, c["ink"]),
+         _lines(c, 388, f"One person's first two days: {WORDS:,} words, against",
                 f"typing them at their own {TYPING_WPM} words a minute.")]
-    return svg(830, 452, "".join(b), "19 minutes back in one day: 17 min 29 s to say what takes 36 min 36 s to type", c=c)
+    return svg(830, 452, "".join(b), "65 minutes back in two days: 56 min 32 s to say what takes 2 h 1 min 14 s to type", c=c)
 
 
 def whisper(c):
@@ -80,8 +80,8 @@ def thought(c):
             if part > 0.02:
                 b.append(_outlined(c, LEFT + i * pitch, y + 16, (pitch - 8) * part, 44, 5, fill))
 
-    row(148, "Ten seconds of talking: 23 words", spoken, c["held"])
+    row(148, "Ten seconds of talking: about 24 words", spoken, c["held"])
     row(252, "Ten seconds of typing: about 11 words", typed, c["cap"])
-    b.append(_lines(c, 364, "One person's averages on their first day:",
+    b.append(_lines(c, 364, "One person's averages on their first two days:",
                     f"{TALKING_WPM} words a minute spoken, {TYPING_WPM} typed."))
-    return svg(830, 428, "".join(b), "Say it before it slips away: ten seconds is 23 words spoken or about 11 typed", c=c)
+    return svg(830, 428, "".join(b), "Say it before it slips away: ten seconds is about 24 words spoken or about 11 typed", c=c)
