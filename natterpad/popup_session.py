@@ -40,6 +40,22 @@ def _shown(rec: Recording) -> Card:
     return words
 
 
+def _why_waiting(pressed_in: str | None, now: str | None) -> str | None:
+    """None if this is where the key was pressed. For the log, so it names no app or window."""
+    if pressed_in == now:
+        return None
+    if pressed_in is None:
+        return "it is not known where the key was pressed"
+    if now is None:
+        return "the window in use could not be looked up"
+    if not pressed_in:
+        return "no app reported a window when the key was pressed"
+    if not now:
+        return "no app reports a window now"
+    app, separator, _ = pressed_in.partition(":")  # Windows gives only a number for the window
+    return f"another window{' of the same app' if separator and now.startswith(f'{app}:') else ''} is in use"
+
+
 class PopupDictation(Dictation):
     """Nothing reaches the window until the phrase is corrected, so nothing there is ever deleted.
 
@@ -231,16 +247,18 @@ class PopupDictation(Dictation):
         return True
 
     def _explain_wait(self, rec: Recording) -> None:
-        """Say in the pop-up, and once in the log, that another window is in use than when the key was pressed."""
-        now = self._focus.window()
-        elsewhere = None not in (now, rec.window) and now != rec.window
-        waiting = elsewhere and (rec.waiting or time.monotonic() - rec.ready_at > _TELL_AFTER)
+        """Say in the pop-up and the log why a phrase is not typed, unless that is over in a moment."""
+        why = _why_waiting(rec.window, self._focus.window())
+        if why is None:
+            rec.wait_began = 0.0
+        elif not rec.wait_began:
+            rec.wait_began = time.monotonic()
+        waiting = why is not None and time.monotonic() - rec.wait_began > _TELL_AFTER
         if waiting == rec.waiting:
             return
         rec.waiting = waiting
         if waiting:
-            log.info("a phrase is waiting, as %s", "another window is in use" if rec.window
-                     else "no app reported a window when the key was pressed")
+            log.info("a phrase is waiting, as %s", why)
         self._show()
 
     def _type_next_word(self, rec: Recording) -> None:

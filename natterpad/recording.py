@@ -38,7 +38,8 @@ class Recording:
         self.cuts: list[Cut] = []
         self.window: str | None = None  # focused when the key was pressed
         self.unplaced = False  # that could not be found out, so it will not be typed
-        self.waiting = False  # for the user to come back to its window, and the pop-up says so
+        self.wait_began = 0.0  # when it was first found waiting for the user to come back to its window
+        self.waiting = False  # for long enough that the pop-up says so
         self.away_at = 0.0  # last time another window was focused
         self.disturbed = False  # another key may have moved the cursor or sent the text
         self.add_space = False  # end it with a space all the same

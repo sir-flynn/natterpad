@@ -82,9 +82,9 @@ class PopupSessionTest(unittest.TestCase):
 
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
-                               waiting=False, disturbed=False, add_space=False, confirm=False, cut_off=False,
-                               complete=False, away_at=0.0, started_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0,
-                               expires_at=0.0, card=(),
+                               waiting=False, wait_began=0.0, disturbed=False, add_space=False, confirm=False,
+                               cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
+                               retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
 
@@ -420,13 +420,14 @@ class PopupSessionTest(unittest.TestCase):
         """Finish a phrase while another window is in use, and wait for the pop-up to say more than its words."""
         self.rec.window, self.screen.focused = pressed_in, "second"
         self.session.add_words(self.rec, "Run")
+        self.addCleanup(self.session.cancel)  # or it would go on waiting, and logging, during the next test
         with mock.patch.object(popup_session, "_TELL_AFTER", 0.2), self.assertLogs(popup_session.log, "INFO") as logs:
             self.session.settle(self.rec, "Run", lambda: None)
             self.session.finish_job(self.rec)
             self.assertEqual(self.screen.words, "Run")
             time.sleep(0.8)
         self.assertEqual(self.screen.windows["second"], "")
-        self.assertEqual(len(logs.output), 1)
+        self.assertEqual(len(logs.output), 1, logs.output)
         return logs.output[0]
 
     def test_the_user_is_told_which_window_a_phrase_waits_for(self):
@@ -442,6 +443,29 @@ class PopupSessionTest(unittest.TestCase):
     def test_the_user_is_told_when_no_window_was_reported_at_first(self):
         self.assertIn("no app reported a window", self.settle_elsewhere(""))
         self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
+
+    def test_the_user_is_told_when_every_lookup_failed_at_first(self):
+        self.assertIn("not known where the key was pressed", self.settle_elsewhere(None))
+        self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
+
+    def test_a_moment_elsewhere_is_not_mentioned_even_long_after_the_correction(self):
+        self.rec.window, self.rec.ready_at = "first", time.monotonic() - 30
+        self.screen.focused = "second"
+        with self.assertNoLogs(popup_session.log, "INFO"):
+            self.session._explain_wait(self.rec)
+            self.screen.focused = "first"
+            self.session._explain_wait(self.rec)
+        self.assertFalse(self.rec.waiting or self.rec.wait_began)
+
+    def test_the_log_tells_the_reasons_for_waiting_apart(self):
+        why = popup_session._why_waiting
+        for same in ("7:a", "", None):
+            self.assertIsNone(why(same, same))
+        self.assertEqual(why("7:a", "7:b"), "another window of the same app is in use")
+        self.assertEqual(why("7:a", "77:a"), "another window is in use")
+        self.assertEqual(why("7", "77"), "another window is in use")
+        self.assertEqual(why("7:a", ""), "no app reports a window now")
+        self.assertEqual(why("7:a", None), "the window in use could not be looked up")
 
     def test_waiting_phrases_give_up_on_their_own_minute(self):
         self.session.add_words(self.rec, "alpha")
