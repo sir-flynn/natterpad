@@ -247,17 +247,14 @@ class PopupDictation(Dictation):
         return True
 
     def _explain_wait(self, rec: Recording) -> None:
-        """Say in the pop-up and the log why a phrase is not typed, unless that is over in a moment."""
+        """Say in the pop-up and the log why a phrase is not typed, once that has lasted for a moment."""
         why = _why_waiting(rec.window, self._focus.window())
-        if why is None:
-            rec.wait_began = 0.0
-        elif not rec.wait_began:
-            rec.wait_began = time.monotonic()
-        waiting = why is not None and time.monotonic() - rec.wait_began > _TELL_AFTER
-        if waiting == rec.waiting:
+        if why != rec.wait_reason:
+            rec.wait_reason, rec.wait_began = why, time.monotonic()
+        if why == rec.waiting or (why and time.monotonic() - rec.wait_began <= _TELL_AFTER):
             return
-        rec.waiting = waiting
-        if waiting:
+        rec.waiting = why
+        if why:
             log.info("a phrase is waiting, as %s", why)
         self._show()
 

@@ -82,8 +82,8 @@ class PopupSessionTest(unittest.TestCase):
 
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
-                               waiting=False, wait_began=0.0, disturbed=False, add_space=False, confirm=False,
-                               cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
+                               waiting=None, wait_reason=None, wait_began=0.0, disturbed=False, add_space=False,
+                               confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
                                retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
@@ -455,7 +455,19 @@ class PopupSessionTest(unittest.TestCase):
             self.session._explain_wait(self.rec)
             self.screen.focused = "first"
             self.session._explain_wait(self.rec)
-        self.assertFalse(self.rec.waiting or self.rec.wait_began)
+        self.assertIsNone(self.rec.waiting)
+
+    def test_a_new_reason_for_waiting_is_logged_once_it_has_lasted(self):
+        self.rec.window, self.screen.focused = "first", "second"
+        with mock.patch.object(popup_session, "_TELL_AFTER", 0.05), self.assertLogs(popup_session.log, "INFO") as logs:
+            for focused in ("second", "", "second", ""):
+                self.screen.focused = focused
+                self.session._explain_wait(self.rec)
+                if focused != "second" or not self.rec.waiting:
+                    time.sleep(0.1)
+                    self.session._explain_wait(self.rec)
+        self.assertEqual([line.rpartition(", as ")[2] for line in logs.output],
+                         ["another window is in use", "no app reports a window now"])
 
     def test_the_log_tells_the_reasons_for_waiting_apart(self):
         why = popup_session._why_waiting
@@ -602,7 +614,7 @@ class ViewTest(unittest.TestCase):
 
     def test_fading_survives_characters_that_cannot_be_typed(self):
         phrase = SimpleNamespace(card=plain("It costs 5 or so."), text="It costs 5  or so. ", screen="It",
-                                 confirm=False, unplaced=False, waiting=False)
+                                 confirm=False, unplaced=False, waiting=None)
         self.assertEqual([piece.shown for piece in popup_session._shown(phrase) if piece.text.strip()],
                          [0.6, 1, 1, 1, 1])
 
