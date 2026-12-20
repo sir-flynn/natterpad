@@ -13,7 +13,7 @@ _LAST_WORD = re.compile(r"\w+\W*$")  # most apps stop within "don't" and "half-w
 _NEXT_WORD = re.compile(r"\W*\w+|\W+$")
 _CLINGING = ".,;:!?…)]”’"  # no space comes before these
 _LEADING = re.compile(r"""[([{£$€/“‘-]$|(?:^|\s)["']$""")  # or after these
-_ABBREVIATION = re.compile(r"\.\w+\.$")  # such as p.m.
+_ABBREVIATION = re.compile(r"\.[A-Za-z]\.$")  # such as p.m.
 
 
 class Move(Enum):
@@ -90,7 +90,7 @@ class Trail:
     def goes_on(self) -> bool:
         """True if the words after the cursor are the rest of a sentence, so nothing before them should end it."""
         following = self._after.lstrip()
-        if self._text.strip() and not self.unfinished:
+        if self._text.strip() and not self.unfinished and not self._text.rstrip().endswith(":"):
             return False  # a new sentence may start with a small letter too, as scOS does
         return bool(following) and (following[0].islower() or following[0] in _CLINGING
                                     or (self.unfinished and not self._joined))

@@ -49,6 +49,8 @@ class CursorTest(unittest.TestCase):
                 ("I agree. ", "lrrrr", (False, False, False)),
                 ("I agree. scOS works. ", "ll", (False, False, False)),  # a sentence with a small first letter
                 ('He said "stop it". ', "ll", (True, True, False)),
+                ("Note: this works. ", "ll", (False, True, False)),  # it may go on with either kind of letter
+                ("Note: This works. ", "ll", (False, False, False)),
                 ("It cost £5 now. ", "ll", (True, True, False)),
                 ("I don't agree. ", "lll", (True, True, False)),
                 ("I agree. ", "b", (False, False, True)),
@@ -83,7 +85,8 @@ class CursorTest(unittest.TestCase):
 
     def test_only_one_full_stop_goes(self):
         for text, expected in (("Here. ", "Here "), ("Here.", "Here"), ("Here? ", "Here? "), ("Well... ", "Well... "),
-                               ("One. Two. ", "One. Two "), ("At 5 p.m. ", "At 5 p.m. "), ("", "")):
+                               ("One. Two. ", "One. Two "), ("At 5 p.m. ", "At 5 p.m. "),
+                               ("Version 1.5. ", "Version 1.5 "), ("In README.md. ", "In README.md "), ("", "")):
             self.assertEqual(without_stop(text), expected)
 
 
