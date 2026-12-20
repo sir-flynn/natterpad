@@ -391,10 +391,32 @@ class PopupSessionTest(unittest.TestCase):
 
     def test_focus_is_looked_up_again_when_it_is_not_known(self):
         self.screen.activity = time.monotonic() - 1
-        for answers, expected in (([None, "first"], "first"), (["", "second"], ""), (["first"], "first")):
+        for answers, expected in (([None, "first"], "first"), (["", "second"], "second"), (["first"], "first")):
             with self.subTest(answers), mock.patch.object(self.screen, "window", iter(answers).__next__):
                 self.session._note_window(self.rec)
                 self.assertEqual(self.rec.window, expected)
+
+    def find_window_after_a_gap(self, activity):
+        """Press the key while no app reports a window, which one does a little later."""
+        self.screen.focused, self.screen.activity = "", activity
+        threading.Timer(0.25, setattr, (self.screen, "focused", "second")).start()
+        found = self.session._find_window()
+        self.screen.focused = "second"
+        return found
+
+    def test_the_window_is_found_if_none_is_reported_while_changing_app(self):
+        self.assertEqual(self.find_window_after_a_gap(time.monotonic() - 1), "second")
+
+    def test_the_window_after_a_gap_is_not_used_if_the_user_may_have_moved(self):
+        self.assertEqual(self.find_window_after_a_gap(time.monotonic() + 0.1), "")
+        time.sleep(0.3)
+        self.assertEqual(self.find_window_after_a_gap(None), "")
+
+    def test_a_desktop_without_focus_is_not_asked_for_ever(self):
+        self.screen.focused, self.screen.activity = "", time.monotonic() - 1
+        began = time.monotonic()
+        self.assertEqual(self.session._find_window(), "")
+        self.assertLess(time.monotonic() - began, 1.5)
 
     def test_a_late_answer_is_not_used_if_the_user_may_have_moved(self):
         for idle, expected in ((None, None), (-1, "second"), (0.05, None)):

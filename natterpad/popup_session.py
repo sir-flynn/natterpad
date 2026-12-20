@@ -19,6 +19,7 @@ _QUIET = 0.3  # no key or mouse for this long, so no shortcut is being pressed
 _LEVEL_SECONDS = 0.1  # between looks at how loud the voice is
 _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
+_CHANGING = 1.0  # while the user changes app, none of them may report a window for about this long
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
 _UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
 _WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]"),)
@@ -190,10 +191,25 @@ class PopupDictation(Dictation):
         pressed = time.monotonic()
         for attempt in range(_LOOKUPS):
             window = self._focus.window()
-            if window is not None:  # an empty answer stands, as a later one may be for another window
-                return None if self._may_have_moved(pressed, retried=attempt > 0) else window
+            if window is not None:
+                if self._may_have_moved(pressed, retried=attempt > 0):
+                    return None
+                return window or self._look_again(pressed)
             time.sleep(_LOOKUP_GAP)
         return None
+
+    def _look_again(self, pressed: float) -> str:
+        """The window that is reported a moment after none was. Empty if there is none, or if the user
+        may have done anything since pressing the key, as it may then be another one."""
+        while time.monotonic() < pressed + _CHANGING:
+            time.sleep(_LOOKUP_GAP)
+            window = self._focus.window()
+            activity = self._focus.last_activity()
+            if activity is None or activity > max(pressed, self._typed_at + OWN_KEYS):
+                return ""
+            if window:
+                return window
+        return ""
 
     def _may_have_moved(self, pressed: float, retried: bool) -> bool:
         """True if a slow answer may be about a window that the user went to after pressing the key."""
