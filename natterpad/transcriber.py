@@ -9,7 +9,9 @@ from .cleanup import FALSE_STOP, capitalize, count_fillers, drop_disfluencies, s
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
+from .names import load_names
 from .prosody import laugh_span
+from .trail import opening
 
 # A short pause is a comma. A longer one ends the sentence with a full stop. Pitch is not used:
 # it was turning ordinary sentences into questions.
@@ -130,6 +132,7 @@ class Review(NamedTuple):
     text: str
     spoken: int  # words heard, fillers included
     fillers: int
+    opening: str = ""  # its first word as written in the middle of a sentence, if that differs
 
 
 class Transcriber:
@@ -190,4 +193,6 @@ class Transcriber:
         for segment in segments:
             for word in segment.words or []:
                 words.append((word.start, word.end, word.word))
-        return Review(phrase_from_words(words, audio), len(words), count_fillers(words))
+        text = phrase_from_words(words, audio)
+        return Review(text, len(words), count_fillers(words),
+                      opening(text, load_names(), self._model.hf_tokenizer.token_to_id))

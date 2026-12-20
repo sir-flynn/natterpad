@@ -81,9 +81,9 @@ class PopupSessionTest(unittest.TestCase):
         self.rec = self.start()
 
     def utterance(self):
-        return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
-                               waiting=None, wait_reason=None, wait_began=0.0, disturbed=False, add_space=False,
-                               confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
+        return SimpleNamespace(text="", fallback="", opening="", screen="", cuts=[], window=self.screen.focused,
+                               unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False,
+                               add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
                                retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
@@ -503,6 +503,47 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(why("7", "77"), "another window is in use")
         self.assertEqual(why("7:a", ""), "no app reports a window now")
         self.assertEqual(why("7:a", None), "the window in use could not be looked up")
+
+    def dictate(self, text, opening):
+        """One more phrase in the window in use, on a desktop that says when a key or the mouse was last used."""
+        rec = self.start()
+        rec.opening = opening
+        self.session.add_words(rec, text)
+        self.assertTrue(self.settle(text, rec))
+
+    def test_a_phrase_carries_on_the_sentence_after_a_word_was_deleted(self):
+        self.screen.activity = 0.0
+        self.session.finish_job(self.rec)
+        self.dictate("Press the red one.", "press")
+        self.dictate("The end is near.", "the")
+        self.assertEqual(self.screen.windows["first"], "Press the red one. The end is near. ")
+        self.session.cancel()
+        self.dictate("Far away.", "far")
+        self.assertEqual(self.screen.windows["first"], "Press the red one. The end is far away. ")
+        self.session.cancel()
+        self.dictate("London.", "")
+        self.assertEqual(self.screen.windows["first"], "Press the red one. The end is far London. ")
+
+    def test_a_phrase_keeps_its_capital_if_the_cursor_may_have_moved(self):
+        self.session.finish_job(self.rec)
+        for used in ("key", "unknown", "keypad", "window"):
+            with self.subTest(used):
+                self.screen.activity, self.screen.focused = 0.0, "first"
+                self.screen.windows = {"first": "", "second": ""}
+                self.dictate("It is near.", "it")
+                self.session.cancel()
+                if used == "key":
+                    time.sleep(0.15)
+                    self.screen.activity = time.monotonic()
+                    time.sleep(0.35)
+                elif used == "unknown":
+                    self.screen.activity = None
+                elif used == "keypad":
+                    self.session.disturb()
+                else:
+                    self.screen.focused = "second"
+                self.dictate("Far away.", "far")
+                self.assertIn("Far away. ", self.screen.windows[self.screen.focused])
 
     def test_waiting_phrases_give_up_on_their_own_minute(self):
         self.session.add_words(self.rec, "alpha")

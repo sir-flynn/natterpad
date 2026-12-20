@@ -29,6 +29,7 @@ class Recording:
         self.text = ""  # what the phrase should show
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
+        self.opening = ""  # its first word as written in the middle of a sentence, if that differs
         self.card: Card = ()  # what the pop-up shows of it
         self.ready_at = 0.0  # when it was corrected and next to be typed, if it is shown in the pop-up
         self.expires_at = 0.0  # when to stop waiting for its window, if it is shown in the pop-up

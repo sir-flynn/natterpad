@@ -75,6 +75,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         pump(True)
         samples = rec.samples()
         review = transcriber.review(samples) if is_on("correction") else Review("", 0, 0)
+        rec.opening = review.opening
         seconds = len(samples) / SAMPLE_RATE
         session.settle(rec, review.text, lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers,
                                                                rec.retyped))

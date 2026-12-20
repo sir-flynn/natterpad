@@ -12,6 +12,7 @@ from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
 from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
 from .recording import Recording
+from .trail import Trail, reopen
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ class PopupDictation(Dictation):
         self._drawing = threading.Lock()  # so that the newest state is always the last one shown
         self._finished: list[_Finished] = []  # oldest first, guarded by self._lock
         self._more = threading.Event()
+        self._trail = Trail()
         threading.Thread(target=self._keep_typing, name="typing", daemon=True).start()
 
     def press(self) -> None:
@@ -108,9 +110,27 @@ class PopupDictation(Dictation):
                 rec.card = plain(rec.text)
                 rec.confirm = False
         if not held:
-            super().cancel()
+            self._delete_in_window()
         if self.busy:
             self._show()
+
+    def _delete_in_window(self) -> None:
+        known = self._at_trail(self._focus.window())
+        super().cancel()
+        if known:
+            self._trail.drop_word(time.monotonic())
+        else:
+            self._trail.forget()
+
+    def _at_trail(self, window: str | None) -> bool:
+        """True if nothing can have moved the cursor from where our typing left it in this window."""
+        activity = self._focus.last_activity()
+        return bool(window) and window == self._trail.window and (
+            activity is not None and activity <= self._trail.at + OWN_KEYS)
+
+    def disturb(self, add_space: bool = False) -> None:
+        self._trail.forget()
+        super().disturb(add_space)
 
     def confirm(self) -> bool:
         held = super().confirm()
@@ -282,7 +302,12 @@ class PopupDictation(Dictation):
 
     def _type_next_word(self, rec: Recording) -> None:
         rec.started_at = rec.started_at or time.monotonic()
+        if not rec.screen and rec.opening and self._trail.unfinished and self._at_trail(rec.window):
+            rec.text = rec.fallback = reopen(rec.text, rec.opening)
+            rec.card = (rec.card[0]._replace(text=reopen(rec.card[0].text, rec.opening)), *rec.card[1:])
+        before = len(rec.screen)
         super()._type_next_word(rec)
+        self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
         self._show()
 
     def _note_typed(self, typed: Recording) -> None:
