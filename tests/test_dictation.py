@@ -441,6 +441,8 @@ class CleanupTest(unittest.TestCase):
                 ([" The", " S", "-C", "-O", "-S", " monitor."], "The scOS monitor."),
                 ([" I", "-I", "-I", " think", " so."], "I think so."),
                 ([" The", "-the", " red", " one."], "The red one."),
+                ([" A", " win", "-win."], "A win-win."),
+                ([" Bye", "-bye,", " Sam."], "Bye-bye, Sam."),
                 ([" Um", "-", " we", " go."], "We go."),
                 ([" Uh", "-huh,", " yes."], "Uh-huh, yes."),
                 ([" It", " costs", " $5", ".50", " or", " 24", "/7."], "It costs $5.50 or 24/7."),

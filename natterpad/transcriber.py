@@ -30,6 +30,7 @@ _TYPED = 0.02  # a word that ends no later than this after the last typed one is
 _OVERLAP = 0.2  # and one that starts this much before its end has been typed too
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
 _ANSWER = re.compile(r"uh-(?:huh|uh|oh)", re.IGNORECASE)  # these mean something, unlike "uh"
+_DOUBLES = {"boo", "bye", "chop", "hush", "knock", "night", "tut", "win"}  # said twice, they are one word
 _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
 _EndMark = Callable[[str, str, float, float], str]
@@ -154,7 +155,8 @@ def whole_words(pieces: Iterable[Word], typed_until: float = float("-inf")) -> l
 def _belongs(before: str, piece: str) -> bool:
     if is_filler(before):
         return _ANSWER.fullmatch(before + piece.rstrip(".,?!")) is not None
-    return _is_laugh(before.rpartition("-")[2]) or not is_repeat(before, piece)
+    double = piece.startswith("-") and piece.strip("-.,?!").lower() in _DOUBLES
+    return double or _is_laugh(before.rpartition("-")[2]) or not is_repeat(before, piece)
 
 
 def select_new_words(words: list[tuple[float, float, str]], committed_until: float,

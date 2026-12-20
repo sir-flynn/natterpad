@@ -45,7 +45,8 @@ class TalkLightTest(unittest.TestCase):
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
 
     def test_left_alone_unless_chosen(self):
-        for choice in ({"talk": "off"}, {"lights": "keys"}, {"lights": "off"}, {"lights": "unchanged"}, {"level": "max"}):
+        for choice in ({"talk": "off"}, {"lights": "keys"}, {"lights": "off"}, {"lights": "unchanged"},
+                       {"level": "max"}):
             with self.subTest(choice):
                 self.choose(**choice)
                 self.talk()
@@ -59,13 +60,13 @@ class TalkLightTest(unittest.TestCase):
         real = self.keypad.exchange
 
         def sleepy(report, read):
-            self.keypad.awake = self.keypad.asked not in (1, 2)  # after it was made bright
+            self.keypad.awake = self.keypad.asked not in (2, 3)  # after it was made bright
             return real(report, read)
 
         self.light = TalkLight(sleepy, self.listening)
         self.talk()
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
-        self.assertEqual(self.keypad.asked, 5)
+        self.assertEqual(self.keypad.asked, 6)
 
     def test_a_level_chosen_meanwhile_is_the_one_it_returns_to(self):
         real = self.keypad.exchange
@@ -91,7 +92,7 @@ class TalkLightTest(unittest.TestCase):
 
         self.light = TalkLight(silent, self.listening)
         self.talk()
-        self.assertEqual(self.levels(), [talk_light._BRIGHT] + [_NORMAL] * talk_light._MOST_CHANGES)
+        self.assertEqual(self.levels(), [_NORMAL] * talk_light._MOST_CHANGES)
 
     def test_they_stay_bright_between_phrases(self):
         phrases = iter([3, 3, 0])  # looks that find the key held, for each phrase after the first one
@@ -109,6 +110,24 @@ class TalkLightTest(unittest.TestCase):
         self.talk()
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
         self.assertEqual(waits.count(False), 3, "all three phrases were followed")
+
+    def test_nothing_is_changed_back_once_they_were_turned_off(self):
+        real = self.keypad.exchange
+
+        def exchange(report, read):
+            answer = real(report, read)
+            if self.keypad.changes:
+                self.keypad.mode = 0
+            return answer
+
+        self.light = TalkLight(exchange, self.listening)
+        self.talk()
+        self.assertEqual(self.levels(), [talk_light._BRIGHT])
+
+    def test_nothing_is_sent_when_they_are_bright_already(self):
+        self.keypad.level = talk_light._BRIGHT
+        self.talk()
+        self.assertEqual(self.levels(), [_NORMAL])
 
     def test_without_access_it_gives_up(self):
         refused = mock.Mock(side_effect=PermissionError("no"))
