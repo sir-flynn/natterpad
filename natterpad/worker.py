@@ -172,6 +172,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
             rec.stop()
             session.finish_job(rec)
             on_done()
+            del rec  # so that its sound and words don't stay in memory until the next phrase
         if no_room:
             _rest(transcriber)  # whatever is left of it there, so that the next phrase starts afresh
             on_room(NO_ROOM)

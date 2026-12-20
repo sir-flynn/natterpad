@@ -104,16 +104,20 @@ class Dictation:
         """Delete the previous word in the focused window. One press, one word."""
         with self._typing:
             self._take_back_confirm()
-            self._typer.delete_word()
-            rec = next(iter(self._phrases()), None)
-            if rec is None or not rec.screen.strip() or self._elsewhere(rec):
-                return
-            whole = rec.text if rec.text.startswith(rec.screen) else rec.fallback
-            pending = whole[len(rec.screen):]
-            rec.screen, removed = drop_last_word(rec.screen)
-            rec.text = rec.fallback = rec.screen + pending.lstrip()
-            rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
-            rec.typed_at = self._typed_at = time.monotonic()
+            self._delete_word()
+
+    def _delete_word(self) -> None:
+        """The caller holds the typing lock."""
+        self._typer.delete_word()
+        rec = next(iter(self._phrases()), None)
+        if rec is None or not rec.screen.strip() or self._elsewhere(rec):
+            return
+        whole = rec.text if rec.text.startswith(rec.screen) else rec.fallback
+        pending = whole[len(rec.screen):]
+        rec.screen, removed = drop_last_word(rec.screen)
+        rec.text = rec.fallback = rec.screen + pending.lstrip()
+        rec.cuts = add_cut(rec.cuts, len(rec.screen.split()), removed.strip())
+        rec.typed_at = self._typed_at = time.monotonic()
 
     def _take_back_confirm(self) -> None:
         """The user is still editing, so isn't ready to send anything after all."""

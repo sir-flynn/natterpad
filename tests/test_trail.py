@@ -22,12 +22,14 @@ class OpeningTest(unittest.TestCase):
     def test_reopen(self):
         self.assertEqual(reopen("It's fine. It is.", "it"), "it's fine. It is.")
         self.assertEqual(reopen("Was fine.", "it"), "Was fine.")
+        self.assertEqual(reopen("Italy is big.", "it"), "Italy is big.")
 
 
 class TrailTest(unittest.TestCase):
     def test_where_a_sentence_ends(self):
-        for text, unfinished in (("Hello there. ", False), ("Hello there", True), ("Hello, ", True), ("Really? ", False),
-                                 ('He said "no." ', False), ("For example: ", False), ("Well... ", False), ("", False)):
+        for text, unfinished in (("Hello there. ", False), ("Hello there", True), ("Hello, ", True),
+                                 ("Really? ", False), ('He said "no." ', False), ("For example: ", False),
+                                 ("Well... ", False), ("", False)):
             with self.subTest(text):
                 trail = Trail()
                 trail.add("1", text, 1.0)
@@ -43,6 +45,15 @@ class TrailTest(unittest.TestCase):
         self.assertTrue(trail.unfinished)
         trail.drop_word(5.0)
         self.assertFalse(trail.unfinished)  # it can't tell what comes before
+
+    def test_where_it_still_holds(self):
+        trail = Trail()
+        trail.add("1", "and ", 1.0)
+        for window, activity, holds in (("1", 1.05, True), ("1", 1.5, False), ("1", None, False), ("2", 1.0, False)):
+            with self.subTest(window=window, activity=activity):
+                self.assertEqual(trail.holds(window, activity, 0.1), holds)
+        trail.forget()
+        self.assertFalse(trail.holds(None, 0.0, 0.1))
 
     def test_another_window_starts_afresh(self):
         trail = Trail()

@@ -3,8 +3,11 @@ import queue
 import threading
 import time
 import unittest
+import weakref
 from types import SimpleNamespace
 from unittest import mock
+
+import numpy as np
 
 from natterpad import settings, worker
 from natterpad.transcriber import Transcriber
@@ -65,6 +68,18 @@ class GpuSleepTest(unittest.TestCase):
             self.assertTrue(done.wait(5))
         self.assertEqual(heard, [True])
         self.wait_for(lambda: not self.transcriber.awake)
+
+    def test_lets_go_of_a_phrase_once_it_is_done(self):
+        jobs = queue.Queue()
+        sessions = SimpleNamespace(current=SimpleNamespace(finish_job=lambda rec: None))
+        with mock.patch.object(worker, "stream_utterance", lambda *_: None):
+            self.start(jobs, sessions, lambda: None, self.fail)
+            rec = phrase(released=True)
+            rec.sound = np.zeros(1)
+            kept = weakref.ref(rec.sound)
+            jobs.put(rec)
+            del rec
+            self.wait_for(lambda: kept() is None)
 
     def test_stays_when_turned_off_or_on_the_cpu(self):
         jobs = queue.Queue()

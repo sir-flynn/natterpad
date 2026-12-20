@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from .cleanup import drop_last_word
 
-_KEPT = 200  # characters; only in memory, and only the end matters
+_KEPT = 60  # characters; only in memory, and only the end matters
 _ENDINGS = (".", "?", "!", ":", "…")
 _CLOSERS = "\"')]”’"
 _FIRST_WORD = re.compile(r"A\b|[A-Z][a-z]+")
@@ -24,6 +24,13 @@ class Trail:
     def add(self, window: str | None, text: str, now: float) -> None:
         kept = self._text if window == self.window else ""
         self.window, self.at, self._text = window, now, (kept + text)[-_KEPT:]
+
+    def holds(self, window: str | None, activity: float | None, own_keys: float) -> bool:
+        """True if nothing can have moved the cursor from where our typing left it in this window.
+
+        own_keys is how long our own typing can take to count as activity.
+        """
+        return bool(window) and window == self.window and activity is not None and activity <= self.at + own_keys
 
     def drop_word(self, now: float) -> None:
         self._text, _ = drop_last_word(self._text)
@@ -54,4 +61,5 @@ def opening(text: str, names: tuple[str, ...], token_id: Callable[[str], int | N
 
 def reopen(text: str, start: str) -> str:
     """The text with this first word instead, if it is the same one."""
-    return start + text[len(start):] if text[:len(start)].lower() == start else text
+    end = len(start)
+    return start + text[end:] if text[:end].lower() == start and not text[end:end + 1].isalnum() else text

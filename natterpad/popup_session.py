@@ -27,6 +27,7 @@ _UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
 _WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]"),)
 _ENTER: Card = (Piece(" [Enter]"),)  # shown after a phrase that Confirm was pressed for
 _TELL_AFTER = 1.0  # waiting for less than this needs no explanation
+_REMEMBER = 120.0  # how long the end of what was typed may still be carried on
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what to call once it is typed
@@ -109,28 +110,23 @@ class PopupDictation(Dictation):
                 rec.cuts = add_cut(rec.cuts, len(rec.text.split()), removed.strip())
                 rec.card = plain(rec.text)
                 rec.confirm = False
-        if not held:
-            self._delete_in_window()
+            else:
+                self._delete_word()
         if self.busy:
             self._show()
 
-    def _delete_in_window(self) -> None:
-        known = self._at_trail(self._focus.window())
-        super().cancel()
+    def _delete_word(self) -> None:
+        known = self._trail.holds(self._focus.window(), self._focus.last_activity(), OWN_KEYS)
+        super()._delete_word()
         if known:
             self._trail.drop_word(time.monotonic())
         else:
             self._trail.forget()
 
-    def _at_trail(self, window: str | None) -> bool:
-        """True if nothing can have moved the cursor from where our typing left it in this window."""
-        activity = self._focus.last_activity()
-        return bool(window) and window == self._trail.window and (
-            activity is not None and activity <= self._trail.at + OWN_KEYS)
-
     def disturb(self, add_space: bool = False) -> None:
-        self._trail.forget()
         super().disturb(add_space)
+        with self._typing:
+            self._trail.forget()
 
     def confirm(self) -> bool:
         held = super().confirm()
@@ -251,10 +247,16 @@ class PopupDictation(Dictation):
             with self._lock:
                 waiting = list(self._finished)
             if not waiting:
-                self._more.wait()
+                if not self._more.wait(_REMEMBER):
+                    self._forget_old()
                 self._more.clear()
             elif not any(self._deliver(phrase, waiting[:index]) for index, phrase in enumerate(waiting)):
                 time.sleep(RESUME_POLL)
+
+    def _forget_old(self) -> None:
+        with self._typing:
+            if time.monotonic() - self._trail.at > _REMEMBER:
+                self._trail.forget()
 
     def _deliver(self, phrase: _Finished, earlier: list[_Finished]) -> bool:
         """Type this phrase if it is its turn. True once it has been dealt with."""
@@ -302,12 +304,16 @@ class PopupDictation(Dictation):
 
     def _type_next_word(self, rec: Recording) -> None:
         rec.started_at = rec.started_at or time.monotonic()
-        if not rec.screen and rec.opening and self._trail.unfinished and self._at_trail(rec.window):
+        activity = self._focus.last_activity()
+        if not self._trail.holds(rec.window, activity, OWN_KEYS):
+            self._trail.forget()
+        if not rec.screen and rec.opening and self._trail.unfinished:
             rec.text = rec.fallback = reopen(rec.text, rec.opening)
             rec.card = (rec.card[0]._replace(text=reopen(rec.card[0].text, rec.opening)), *rec.card[1:])
         before = len(rec.screen)
         super()._type_next_word(rec)
-        self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
+        if rec.window and activity is not None:  # otherwise it could never be used
+            self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
         self._show()
 
     def _note_typed(self, typed: Recording) -> None:

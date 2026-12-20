@@ -83,7 +83,8 @@ class PopupSessionTest(unittest.TestCase):
     def utterance(self):
         return SimpleNamespace(text="", fallback="", opening="", screen="", cuts=[], window=self.screen.focused,
                                unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False,
-                               add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
+                               add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0,
+                               started_at=0.0, typed_at=0.0,
                                retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
@@ -523,6 +524,37 @@ class PopupSessionTest(unittest.TestCase):
         self.session.cancel()
         self.dictate("London.", "")
         self.assertEqual(self.screen.windows["first"], "Press the red one. The end is far London. ")
+
+    def test_words_before_a_click_are_not_carried_on(self):
+        self.session.finish_job(self.rec)
+        self.screen.activity = 0.0
+        self.dictate("The end is near.", "the")
+        self.session.cancel()
+        time.sleep(0.15)
+        self.screen.activity = time.monotonic()
+        time.sleep(0.35)
+        self.dictate("Far away.", "far")
+        self.session.cancel()
+        self.session.cancel()
+        self.dictate("Over there.", "over")
+        self.assertTrue(self.screen.windows["first"].endswith("Over there. "))
+
+    def test_old_words_are_forgotten(self):
+        self.session.finish_job(self.rec)
+        self.screen.activity = 0.0
+        self.dictate("The end is near.", "the")
+        self.session.cancel()
+        self.session._forget_old()
+        self.assertTrue(self.session._trail.unfinished)
+        with mock.patch.object(popup_session, "_REMEMBER", 0.0):
+            self.session._forget_old()
+        self.assertFalse(self.session._trail.unfinished)
+
+    def test_nothing_is_remembered_where_activity_is_unknown(self):
+        self.session.finish_job(self.rec)
+        self.screen.activity = None
+        self.dictate("The end is near", "the")
+        self.assertFalse(self.session._trail.unfinished)
 
     def test_a_phrase_keeps_its_capital_if_the_cursor_may_have_moved(self):
         self.session.finish_job(self.rec)
