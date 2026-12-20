@@ -122,8 +122,23 @@ begin
     RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
 end;
 
-{ Moves one part of the app. True as well if it isn't there. It tries for 10 seconds, as Windows may need a moment
-  to let go of the files of a program that has just ended, and a natterpad command may still be running. }
+{ Deletes a file or folder. It tries for 10 seconds, as Windows may need a moment to let go of the files of a program
+  that has just ended, and a natterpad command may still be running. }
+function DeleteAll(Path: String): Boolean;
+var
+  Attempt: Integer;
+begin
+  Result := False;
+  for Attempt := 1 to 100 do begin
+    DelTree(Path, True, True, True);
+    Result := not (FileExists(Path) or DirExists(Path));
+    if Result then
+      Exit;
+    Sleep(100);
+  end;
+end;
+
+{ Moves one part of the app. True as well if it isn't there. It tries for 10 seconds too. }
 function MovePart(Source, Target, Name: String): Boolean;
 var
   Attempt: Integer;
@@ -153,8 +168,7 @@ begin
   Result := True;
   if not DirExists(AppFolder) then
     Exit;
-  DelTree(Previous, True, True, True);
-  Result := not DirExists(Previous)
+  Result := DeleteAll(Previous)
     and CreateDir(Previous)
     and SaveStringToFile(Marker, '', False)
     and MovePart(AppFolder, Previous, '_internal')
@@ -169,7 +183,7 @@ var
 begin
   Previous := AppFolder + '\previous';
   if FileExists(Previous + '\' + Name) or DirExists(Previous + '\' + Name) then begin
-    DelTree(AppFolder + '\' + Name, True, True, True);
+    DeleteAll(AppFolder + '\' + Name);
     if not MovePart(Previous, AppFolder, Name) then
       Log('Could not put back ' + Name);
   end;
@@ -182,7 +196,8 @@ begin
   PutBackPart('_internal');
   PutBackPart('NatterpadCommand.exe');
   PutBackPart('Natterpad.exe');
-  if RemoveDir(AppFolder + '\previous') then  { only once it is empty }
+  RemoveDir(AppFolder + '\previous');  { only if it is empty }
+  if not DirExists(AppFolder + '\previous') then
     DeleteFile(Marker);
 end;
 
@@ -223,20 +238,27 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   App: String;
-  ExitCode: Integer;
+  ExitCode, Attempt: Integer;
+  Ready: Boolean;
 begin
   Result := '';
   App := ExpandConstant('{app}\Natterpad.exe');
   if FileExists(App) then
     Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
-  { The app itself may be damaged, so ask Windows whether it is still running. }
+  { The app itself may be damaged, so ask Windows whether it is still running. It may need a moment to end. }
+  for Attempt := 1 to 50 do
+    if CheckForMutexes('Local\NatterpadRunning') then
+      Sleep(100);
   if CheckForMutexes('Local\NatterpadRunning') then begin
     Result := 'Natterpad is still running. Quit it from its icon near the clock, then try again.';
     Exit;
   end;
   AppFolder := ExpandConstant('{app}');
   PutBack;  { if the last update was cut short }
-  if not MoveAside then begin
+  Ready := not FileExists(Marker);  { or else the folder "previous" still holds the only good copy }
+  if Ready then
+    Ready := MoveAside;
+  if not Ready then begin
     PutBack;
     Result := 'A file of Natterpad is in use by another program. Close that program, then try again.';
   end;
