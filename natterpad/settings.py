@@ -20,6 +20,8 @@ _OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WI
                else ("Pause", "ScrollLock", "Insert", "Escape", "PrintScreen"))
 KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
 NO_KEY = "none"
+OFF = "off"
+_MOST_MINUTES = 1440
 _last_good: dict[Path, dict] = {}
 
 
@@ -74,6 +76,14 @@ def _switch(value: str) -> str:
     raise ValueError("choose on or off")
 
 
+def _minutes(value: str) -> str:
+    if value.casefold() == OFF:
+        return OFF
+    if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= _MOST_MINUTES:
+        raise ValueError(f"choose 1 to {_MOST_MINUTES} minutes, or off")
+    return str(int(value))
+
+
 @dataclass(frozen=True)
 class Setting:
     default: str
@@ -97,6 +107,7 @@ SETTINGS = {
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
     "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),
     "compute": Setting(AUTOMATIC, _text, "CTranslate2 compute type, such as int8"),
+    "gpu-sleep": Setting("5", _minutes, "minutes without dictation until GPU memory is freed, or off"),
 }
 
 
@@ -117,6 +128,12 @@ def chosen(name: str) -> str | None:
 
 def is_on(name: str) -> bool:
     return get(name) == "on"
+
+
+def gpu_sleep_seconds() -> float | None:
+    """How long the speech model may be idle before it leaves the GPU. None if it never does."""
+    value = get("gpu-sleep")
+    return None if value == OFF else float(value) * 60
 
 
 def keys() -> tuple[str, str]:

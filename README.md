@@ -271,6 +271,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
+| `gpu-sleep` | `5` | Minutes without dictation until the speech model leaves the GPU, which frees about 1 GB there. It moves to ordinary memory, and is back a fraction of a second after you press the mic key. `off` keeps it on the GPU |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.

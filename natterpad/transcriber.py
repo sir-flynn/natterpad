@@ -1,4 +1,4 @@
-"""Local speech-to-text with faster-whisper (model stays loaded for low latency)."""
+"""Local speech-to-text with faster-whisper."""
 import re
 from typing import NamedTuple
 
@@ -139,6 +139,23 @@ class Transcriber:
     def use(self, model: WhisperModel) -> None:
         """Change to another model. A transcription that has started keeps its own."""
         self._model = model
+
+    @property
+    def awake(self) -> bool:
+        return self._model.model.model_is_loaded
+
+    def sleep(self) -> bool:
+        """Move the model from the GPU to ordinary memory, so it is quick to fetch. False if it isn't on the GPU."""
+        model = self._model.model
+        if model.device != "cuda" or not model.model_is_loaded:
+            return False
+        model.unload_model(to_cpu=True)
+        return True
+
+    def wake(self) -> None:
+        """Put the model back on the GPU. Raises RuntimeError if it doesn't fit."""
+        if not self.awake:
+            self._model.model.load_model()
 
     def extend(self, audio: np.ndarray, committed_until: float, final: bool) -> tuple[str, float]:
         """Typeable text that is new since committed_until, and the new watermark."""

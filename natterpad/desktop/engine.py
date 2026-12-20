@@ -106,7 +106,7 @@ class Engine(ABC):
                                   self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
                          args=(jobs, self._transcriber, self._session, self._on_fatal,
-                               self._phrase_done)).start()
+                               self._phrase_done, self._no_room)).start()
         keys = values(KEY_SETTINGS)
         self._start_keys(self._actions.put)
         self._ready_text = _ready_text(model, gpu_failed)
@@ -157,6 +157,9 @@ class Engine(ABC):
 
     def _phrase_done(self) -> None:
         """Called after each phrase, when the keypad is awake."""
+
+    def _no_room(self, advice: str) -> None:
+        self._status.show(Look.PROBLEM, advice, notify=True)
 
     def _act(self, action: Action) -> None:
         match action:

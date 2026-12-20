@@ -453,7 +453,8 @@ class PopupSessionTest(unittest.TestCase):
         done = threading.Event()
         with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("natterpad.worker", "ERROR"):
             threading.Thread(target=worker.dictation_worker, daemon=True,
-                             args=(jobs, None, SimpleNamespace(current=self.session), self.fail, done.set)).start()
+                             args=(jobs, mock.Mock(), SimpleNamespace(current=self.session), self.fail, done.set,
+                                   self.fail)).start()
             self.assertTrue(done.wait(5))
             self.session.wait_until_typed(5)
         self.assertEqual(self.screen.windows["first"], "Keep these words ")
