@@ -16,6 +16,7 @@ from ..milestones import Milestones
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings import keys
+from ..talk_light import TalkLight
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
@@ -34,6 +35,7 @@ class WindowsEngine(Engine):
         super().__init__(tray, Microphone(WASAPI), Typer(), WindowsFocus(), MousePointer(), on_fatal, on_sessions)
         self._press_window = ""
         self._show_battery = tray.show_battery
+        self._talk_light = TalkLight(exchange, lambda: self._session.listening)
 
     def _load_model(self, report: Report) -> Loaded:
         return load_model(report)
@@ -52,8 +54,14 @@ class WindowsEngine(Engine):
         self._battery.start()
         self._milestones.start()
         LightSetter(exchange, lambda: self._session.busy).start()
+        self._talk_light.start()
         self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
         KeyboardHook(self._keys).start()
+
+    def _act(self, action: Action) -> None:
+        super()._act(action)
+        if action is Action.PRESS:
+            self._talk_light.pressed()
 
     def _change_keys(self) -> None:
         self._keys.use(*keys())

@@ -274,6 +274,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `gpu-sleep` | `5` | Minutes without dictation until the speech model leaves the GPU, which frees about 1 GB there. It moves to ordinary memory, and is back a fraction of a second after you press the mic key. `off` keeps it on the GPU |
 | `lights` | `unchanged` | `on` keeps the dial and keys lit, `keys` lights each key only when it is used, and `off` turns them all off. `unchanged` leaves the keypad as it is. The keypad remembers your choice. If it has no effect on Linux, run `./install.sh` again to allow it. Not on the Mac yet |
 | `light-level` | `high` | Brightness when `lights` is `on`: `low` or `high`. Not on the Mac yet |
+| `talk-light` | `off` | `on` makes the lights much brighter while you hold the talk key, when `lights` is `on`. The keypad may store each change in its own memory, and how many changes that can take isn't known. Not on the Mac yet |
 | `dial` | `word` | Linux only. How far one click of the knob moves the cursor: `word` or `letter`. The arrow keys on your keyboard are not changed |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 

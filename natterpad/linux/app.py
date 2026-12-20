@@ -19,6 +19,7 @@ from ..popup import notice
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..talk_light import TalkLight
 from ..tone import Voice
 from ..transcriber import Transcriber
 from ..updates.monitor import UpdateMonitor
@@ -91,6 +92,8 @@ def main() -> None:
     milestones = Milestones(lambda: session.busy or battery.warning, popup)
     milestones.start()
     LightSetter(exchange, lambda: session.busy).start()
+    talk_light = TalkLight(exchange, lambda: session.listening)
+    talk_light.start()
     watch(("display",), values(("display",)), session.choose)
     watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,
@@ -100,6 +103,11 @@ def main() -> None:
     worker.start()
     serve(session)
     UpdateMonitor(session.wait_until_idle, lambda version, news: news and tell(popup, version)).start()
+
+    def press() -> None:
+        session.press()
+        talk_light.pressed()
+
     dev = wait_for_keyboard()
     passthrough = UInput.from_device(dev, name="natterpad-passthrough")
     log.info("dictation ready")
@@ -107,7 +115,7 @@ def main() -> None:
         dev = dev or wait_for_keyboard()
         keypad = None
         try:
-            keypad = Keypad(dev, passthrough, session.press, session.release, session.cancel,
+            keypad = Keypad(dev, passthrough, press, session.release, session.cancel,
                             session.disturb, session.confirm)
             log.info("attached to %s", dev.path)
             keypad.run()

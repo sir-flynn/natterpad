@@ -11,7 +11,8 @@ from .settings_watch import watch
 log = logging.getLogger(__name__)
 
 _SETTINGS = ("lights", "light-level")
-_MODES = {"off": 0, "on": 1, "keys": 2}
+ALL_ON = 1
+_MODES = {"off": 0, "on": ALL_ON, "keys": 2}
 _LEVELS = {"low": 1, "high": 2}  # it stores up to 21, but a real keypad stayed dark at 21
 _QUESTION = bytes((0x01, 0x0B, 0x88, 0x01))
 _CHANGE = bytes((0x01, 0x0B, 0x88, 0x04))
@@ -39,9 +40,14 @@ def _read(report: bytes) -> Lights | None:
     return Lights(*answer[2:4]) if answer else None
 
 
-def _change(exchange: Exchange, *payload: int) -> None:
+def change_level(exchange: Exchange, level: int) -> bool:
+    """False without an answer."""
+    return _change(exchange, 2, 0, 0, level)
+
+
+def _change(exchange: Exchange, *payload: int) -> bool:
     message = _CHANGE + bytes(payload)
-    exchange(pack(message), lambda report: unpack(report, message))
+    return exchange(pack(message), lambda report: unpack(report, message)) is not None
 
 
 class LightSetter:
@@ -89,10 +95,10 @@ class LightSetter:
             return now
         if now.mode != lights.mode:
             _change(self._exchange, 1, 0, lights.mode)
-        if lights.mode == _MODES["on"] and now.level != lights.level:
-            _change(self._exchange, 2, 0, 0, lights.level)
+        if lights.mode == ALL_ON and now.level != lights.level:
+            change_level(self._exchange, lights.level)
         return ask(self._exchange)
 
 
 def _matches(now: Lights, lights: Lights) -> bool:
-    return now.mode == lights.mode and (lights.mode != _MODES["on"] or now.level == lights.level)
+    return now.mode == lights.mode and (lights.mode != ALL_ON or now.level == lights.level)
