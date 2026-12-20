@@ -17,7 +17,8 @@ class TalkLightTest(unittest.TestCase):
         self.keypad = FakeKeypad(mode=1, level=_NORMAL)
         self.looks = 0  # at the talk key that still find it held
         self.light = TalkLight(self.keypad.exchange, self.listening)
-        for patcher in (mock.patch.object(talk_light, "_POLL", 0), mock.patch.object(talk_light, "_RETRY", 0)):
+        for pause in ("_POLL", "_RETRY", "_LINGER"):
+            patcher = mock.patch.object(talk_light, pause, 0)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.choose()
@@ -92,16 +93,22 @@ class TalkLightTest(unittest.TestCase):
         self.talk()
         self.assertEqual(self.levels(), [talk_light._BRIGHT] + [_NORMAL] * talk_light._MOST_CHANGES)
 
-    def test_a_press_just_as_the_key_is_let_go_is_not_forgotten(self):
+    def test_they_stay_bright_between_phrases(self):
+        phrases = iter([3, 3, 0])  # looks that find the key held, for each phrase after the first one
+        waits = []
+
         def listening():
             held = self.listening()
-            if self.looks == -1:  # just found released
+            if self.looks == -1 and (more := next(phrases, None)):  # pressed again just as it was let go
+                self.looks = more
                 self.light.pressed()
+            waits.append(held)
             return held
 
         self.light = TalkLight(self.keypad.exchange, listening)
         self.talk()
-        self.assertTrue(self.light._pressed.is_set())
+        self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
+        self.assertEqual(waits.count(False), 3, "all three phrases were followed")
 
     def test_without_access_it_gives_up(self):
         refused = mock.Mock(side_effect=PermissionError("no"))

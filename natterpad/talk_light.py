@@ -1,4 +1,4 @@
-"""Makes the keypad's lights brighter while somebody talks."""
+"""Makes the keypad's lights brighter while somebody dictates."""
 import logging
 import threading
 import time
@@ -12,8 +12,9 @@ log = logging.getLogger(__name__)
 
 _BRIGHT = LEVELS["max"]
 _POLL = 0.05
+_LINGER = 60.0  # bright for this long after a phrase, as each change may wear out the keypad's memory
 _RETRY, _LONGEST_RETRY = 5.0, 60.0  # for a keypad that fell asleep or was unplugged while its lights were bright
-_MOST_CHANGES = 3  # to set them back once, as each may wear out the keypad's memory
+_MOST_CHANGES = 3  # to set them back once
 
 
 class TalkLight:
@@ -51,9 +52,7 @@ class TalkLight:
         self._changes = 0
         retry = _RETRY
         while True:
-            self._pressed.clear()  # before looking at the key, so that a press after that is never forgotten
-            while self._listening():
-                time.sleep(_POLL)
+            self._wait_until_unused()
             if self._try(lambda: self._set_back((wanted() or normal).level)):
                 return
             if self._pressed.wait(retry) and self._listening():
@@ -62,6 +61,14 @@ class TalkLight:
                 retry = _RETRY
             else:
                 retry = min(2 * retry, _LONGEST_RETRY)
+
+    def _wait_until_unused(self) -> None:
+        while True:
+            self._pressed.clear()  # before looking at the key, so that a press after that is never forgotten
+            while self._listening():
+                time.sleep(_POLL)
+            if not self._pressed.wait(_LINGER):
+                return
 
     def _set_back(self, level: int) -> bool:
         """False to try again. Asking first costs the keypad nothing."""
