@@ -40,7 +40,8 @@ class LiveSettingsTest(SettingsCase):
             settings.settings_file().write_text('{"stats": "perhaps"}')
             for _ in range(5):
                 self.assertTrue(settings.is_on("stats"))
-        self.assertEqual(len(logs.output), 1)
+        # A watcher left by another test may also read the file while it is still empty, and say so.
+        self.assertEqual(len([line for line in logs.output if "ignoring stats" in line]), 1)
 
     def test_a_damaged_file_changes_nothing(self):
         settings.change("talk-key", "F15")
