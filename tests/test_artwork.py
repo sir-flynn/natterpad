@@ -1,5 +1,7 @@
 """The colours can be read, and the icons tell the states apart."""
 import re
+import sys
+import tempfile
 import unittest
 from itertools import combinations
 from pathlib import Path
@@ -13,6 +15,8 @@ except ImportError:  # Linux has no icon of its own, so it does not install Pill
     Image = None
 else:
     from natterpad.desktop.icon import draw_app_icon, draw_icon
+    sys.path.append(str(Path(__file__).parents[1] / "packaging"))
+    from wizard_images import save_all
 
 _WINDOW = Path(__file__).parents[1] / "natterpad" / "linux" / "popup_window.py"
 
@@ -66,6 +70,20 @@ class IconTest(unittest.TestCase):
         for size in (16, 32, 48, 256):
             icon = draw_app_icon(size, margin=0.1)
             self.assertEqual((icon.size, icon.getpixel((0, 0))[3]), ((size, size), 0))
+
+    def test_the_installer_has_pictures_for_light_and_dark(self):
+        with tempfile.TemporaryDirectory() as name:
+            save_all(Path(name))
+            sides = {theme: sorted(Path(name).glob(f"side-{theme}-*.png")) for theme in ("light", "dark")}
+            self.assertEqual(len(list(Path(name).glob("corner-*.png"))), 5)
+            self.assertEqual([len(paths) for paths in sides.values()], [5, 5])
+            for paths in sides.values():
+                for path in paths:
+                    with Image.open(path) as picture:
+                        self.assertAlmostEqual(picture.width / picture.height, 164 / 314, delta=0.005, msg=path.name)
+            with Image.open(sides["light"][0]) as light, Image.open(sides["dark"][0]) as dark:
+                self.assertGreater(brightness("#%02x%02x%02x" % light.getpixel((0, 0))), 0.5)
+                self.assertLess(brightness("#%02x%02x%02x" % dark.getpixel((0, 0))), 0.1)
 
 
 if __name__ == "__main__":

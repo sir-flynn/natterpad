@@ -16,7 +16,6 @@ OutputDir=dist
 OutputBaseFilename=Natterpad-Setup-{#AppVersion}
 SetupIconFile=build\natterpad.ico
 UninstallDisplayIcon={app}\Natterpad.exe
-LicenseFile=LICENSE
 DefaultDirName={autopf}\Natterpad
 DisableProgramGroupPage=yes
 DisableDirPage=yes
@@ -28,14 +27,11 @@ CloseApplications=no
 ChangesEnvironment=yes
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+
+#include "wizard.iss"
 
 [Messages]
 UninstalledAll=%1 was removed. Your settings, names and stats are kept in %%APPDATA%%\Natterpad. Delete that folder to remove them too.
-
-[Tasks]
-Name: startup; Description: "Start Natterpad when I sign in"
-Name: commandline; Description: "Add the natterpad command to new terminals"
 
 [Files]
 Source: "dist\Natterpad\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -54,7 +50,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\Excluded
   ValueName: "Natterpad.exe"; ValueData: 1; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\Natterpad.exe"; Description: "Start Natterpad now"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\Natterpad.exe"; Parameters: "--restarted"; Flags: nowait; Check: StartAgain
 
 [UninstallDelete]

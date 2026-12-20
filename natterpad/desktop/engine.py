@@ -227,5 +227,5 @@ class Engine(ABC):
     def _show_download(self, what: str, done: int, total: int) -> None:
         if not self._downloading:
             self._downloading = True
-            self._status.show(Look.BUSY, "Downloading. Point at the icon for progress.", notify=True)
+            self._status.show(Look.BUSY, "Downloading speech recognition. Point at the toad for progress.", notify=True)
         self._status.show_progress(f"Downloading {what}: {100 * done // total}% of {total / 1e9:.1f} GB")
