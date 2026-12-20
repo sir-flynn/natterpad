@@ -50,6 +50,8 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
         body, mark = split_mark(text)
         if not body:
             continue
+        # A pause in the middle of a sentence says nothing about how it ends.
+        ended = mark in SENTENCE_MARKS or index == len(tokens) - 1
         if mark == "." and gap < FALSE_STOP:
             mark = ""
             lower_next = True
@@ -63,7 +65,7 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
         if cap_next:
             body = capitalize(body)
             first, began = len(pieces), start
-        if end_mark and mark in SENTENCE_MARKS:
+        if end_mark and ended and mark in SENTENCE_MARKS:
             mark = end_mark(" ".join([*pieces[first:], body]), mark, began, min(end + _AFTER_WORD, end + gap))
         pieces.append(body + mark)
         if mark in {".", "?", "!", "..."}:

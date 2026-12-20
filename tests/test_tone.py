@@ -73,7 +73,11 @@ class ToneTest(unittest.TestCase):
             asked.append(sentence)
             return "?" if len(asked) == 1 else sentence[1]
 
-        words = [(0.0, 0.4, "It"), (0.4, 0.8, "works."), (2.0, 2.4, "So"), (2.4, 2.8, "stop,"), (2.9, 3.2, "Flynn!")]
-        self.assertEqual(phrase_from_words(words, end_mark=end_mark), "It works? So stop, Flynn!")
-        self.assertEqual([(text, mark) for text, mark, *_ in asked], [("It works", "."), ("So stop, Flynn", "!")])
+        words = [(0.0, 0.4, "It"), (0.4, 0.8, "works."), (2.0, 2.4, "So"), (2.4, 2.8, "stop,"), (2.9, 3.2, "toad!")]
+        self.assertEqual(phrase_from_words(words, end_mark=end_mark), "It works? So stop, toad!")
+        self.assertEqual([(text, mark) for text, mark, *_ in asked], [("It works", "."), ("So stop, toad", "!")])
         self.assertEqual([round(start, 1) for *_, start, _ in asked], [0.0, 2.0])
+
+    def test_a_pause_in_a_sentence_is_not_its_end(self):
+        words = [(0.0, 0.4, "When"), (0.4, 0.8, "it"), (0.8, 1.2, "fails"), (1.9, 2.2, "we"), (2.2, 2.5, "stop")]
+        self.assertEqual(phrase_from_words(words, end_mark=lambda *_: "?"), "When it fails. We stop?")
