@@ -116,12 +116,12 @@ begin
       + 'Some speech recognition files are already here. Natterpad downloads anything that is missing.';
 end;
 
+{ A fixed distance, as one worked out with AdjustHeight came out too wide on real Windows. }
 procedure GiveTitleRoom(Title, Text: TNewStaticText);
 begin
   Title.Font.Size := 18;
-  Title.WordWrap := False;  { or Windows measures two lines }
-  Title.AdjustHeight;
-  Text.Top := Title.Top + Title.Height + ScaleY(14);
+  Title.Height := ScaleY(36);
+  Text.Top := Title.Top + ScaleY(46);
 end;
 
 function AddText(Page: TNewNotebookPage; Text: String; Top: Integer): TNewStaticText;
