@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import winreg
 from collections.abc import Callable
@@ -62,12 +63,9 @@ def command(*arguments: str) -> str:
     return f"{result.stdout}{result.stderr}".strip()
 
 
-def version() -> str | None:
-    """None while the files are being replaced."""
-    try:
-        return command("--version")
-    except OSError:
-        return None
+def version() -> str:
+    """Not for use during an install, as it uses files that are being replaced."""
+    return command("--version")
 
 
 def running() -> int:
@@ -135,6 +133,13 @@ def fail_halfway(installer: Path, old: str, starts: int) -> None:
     check(not left_over() and running() == 1, "nothing is left over")
 
 
+def hold_a_file(held: list[bool]) -> None:
+    """Like a natterpad command that is still running when the installer starts to move the old version."""
+    with (APP / "_internal/base_library.zip").open("rb"):
+        held.append(wait_until((APP / "update-unfinished").exists, 120))
+        time.sleep(1)
+
+
 def main(installer: Path, folder: Path, old: str, new: str) -> None:
     subprocess.run([installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True)
     check(version() == old, f"{old} is installed")
@@ -180,9 +185,12 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
         (APP / part).rename(waste / part)
     fail_halfway(download, old, 3)
 
+    held: list[bool] = []
+    threading.Thread(target=hold_a_file, args=(held,), daemon=True).start()
     choose("u")
-    check(wait_until(lambda: version() == new, 300), f"{new} is installed from the menu")
     check(wait_until(lambda: logged("dictation ready", 4), 300), "it starts again by itself and becomes ready")
+    check(held == [True], "a file was in use when the installer began")
+    check(version() == new, f"{new} is installed from the menu")
     check(running() == 1, "one copy is running")
     check(not left_over(), "the old version is deleted")
     for name, data in kept.items():

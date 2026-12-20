@@ -122,11 +122,20 @@ begin
     RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', PathWithoutCommand);
 end;
 
-{ Moves one part of the app. True as well if it isn't there. }
+{ Moves one part of the app. True as well if it isn't there. It tries for 10 seconds, as Windows may need a moment
+  to let go of the files of a program that has just ended, and a natterpad command may still be running. }
 function MovePart(Source, Target, Name: String): Boolean;
+var
+  Attempt: Integer;
 begin
-  Result := not (FileExists(Source + '\' + Name) or DirExists(Source + '\' + Name))
-    or RenameFile(Source + '\' + Name, Target + '\' + Name);
+  Result := not (FileExists(Source + '\' + Name) or DirExists(Source + '\' + Name));
+  for Attempt := 1 to 100 do begin
+    if not Result then
+      Result := RenameFile(Source + '\' + Name, Target + '\' + Name);
+    if Result then
+      Exit;
+    Sleep(100);
+  end;
 end;
 
 { Exists only while the folder "previous" holds the version to put back. }
