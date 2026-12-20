@@ -62,7 +62,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. W
 | --- | --- | --- | --- |
 | Live typing, names, stats | Yes | Yes | Yes |
 | Confirm waits for your words | Yes | Yes | Not yet |
-| Pop-up, battery icon and warnings | Yes | Yes | Not yet |
+| Pop-up, battery icon, warnings and milestones | Yes | Yes | Not yet |
 | Used with a real keypad | Yes | Not yet | Not yet |
 
 ## How much time can dictation save?
@@ -311,6 +311,10 @@ Linux and Windows only. It is not on the Mac yet.
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
+
+### Milestones
+
+Linux and Windows only. When you reach 1,000 words in a day, a small pop-up congratulates you with a hop. It does so again at 2,500 and 5,000, and then at every 5,000. It waits until you have finished a phrase, and it needs the `stats` setting to be on, which is how words are counted.
 
 ## Updates
 

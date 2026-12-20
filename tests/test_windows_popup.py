@@ -17,7 +17,7 @@ from PIL import ImageColor, ImageGrab
 from natterpad.battery import Battery, ask
 from natterpad.changes import mark_changes
 from natterpad.palette import POND, STRIPE, THROAT, TOAD
-from natterpad.popup import View, card, fade, plain
+from natterpad.popup import View, card, celebration, fade, plain
 from natterpad.windows.keypad_link import exchange
 from natterpad.windows.popup import LayeredPopup
 from natterpad.windows.popup_image import draw_popup
@@ -70,6 +70,19 @@ class LayeredPopupTest(unittest.TestCase):
         gone = draw_popup(View((fade(plain("a b Hello"), 0),)), None, font, 1)
         self.assertNotIn(ImageColor.getrgb(THROAT), {colour[:3] for _, colour in
                                                      gone.crop((90, 0, *gone.size)).getcolors(1 << 20)})
+
+    def test_hops_and_lands(self):
+        self.popup.show(View((plain("Hello"),)))
+        self.pump(0.5)
+        settled = self.area().top
+        self.popup.show(celebration("Hello"))
+        tops = []
+        end = time.monotonic() + 1.4
+        while time.monotonic() < end:
+            self.pump(0.01)
+            tops.append(self.area().top)
+        self.assertLess(min(tops), settled - 10)
+        self.assertEqual(tops[-1], settled)
 
     def test_rises_into_place_and_moves_with_the_voice(self):
         view = View((plain("Hello"),), listening=True)

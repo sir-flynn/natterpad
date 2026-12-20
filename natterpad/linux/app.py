@@ -14,6 +14,7 @@ from ..battery_monitor import BatteryMonitor
 from ..config import RESCAN_SECONDS, STALE_SECONDS
 from ..dictation import Dictation
 from ..lights import LightSetter
+from ..milestones import Milestones
 from ..popup import notice
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
@@ -85,11 +86,14 @@ def main() -> None:
     session = make_sessions(jobs, popup, STALE_SECONDS[model.model.device])
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup)
     battery.start()
+    milestones = Milestones(lambda: session.busy, popup)
+    milestones.start()
     LightSetter(exchange, lambda: session.busy).start()
     watch(("display",), values(("display",)), session.choose)
     watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,
-                              args=(jobs, transcriber, session, partial(os._exit, 1), battery.phrase_done,
+                              args=(jobs, transcriber, session, partial(os._exit, 1),
+                                    lambda: (battery.phrase_done(), milestones.phrase_done()),
                                     partial(show_room, session, popup)))
     worker.start()
     serve(session)

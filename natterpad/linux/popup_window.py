@@ -1,8 +1,8 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
 Each line of input is a JSON object: {"cards": [[[text, corrected, shown], ...], ...], "seconds": 1.5,
-"listening": true, "battery": [percent, charging]} shows the window, and {} hides it. {"level": 3}
-says how loud the voice is, from 0 to 5.
+"listening": true, "battery": [percent, charging], "hop": false} shows the window, and {} hides it.
+{"level": 3} says how loud the voice is, from 0 to 5.
 The words are only ever in memory.
 
 GTK uses X11 here, because only there can a window stay out of the way of the keyboard focus on
@@ -10,6 +10,7 @@ every desktop.
 """
 import ctypes
 import json
+import math
 import os
 import sys
 from collections.abc import Callable
@@ -53,6 +54,7 @@ _EXTENSION = "io.github.sir_flynn.Natterpad"
 _ANSWER_MS = 200
 _INPUT_SHAPE = 2
 _ARRIVE_MS, _GLOW_MS, _FRAME_MS, _RISE = 160, 250, 16, 14
+_HOP_MS, _HOP = 1100, 36
 
 
 def alpha(amount: float) -> int:
@@ -226,10 +228,12 @@ class Stack:
         self._place = 0, 0
         self._arriving = Motion(_ARRIVE_MS, self._arrive)
         self._arrived = 1.0
+        self._hopping = Motion(_HOP_MS, self._leap)
+        self._height = 0.0  # above its place, while it hops
         self._window.realize()
         let_clicks_through(self._window.get_window().get_xid())
 
-    def show(self, phrases: list, battery: list | None, listening: bool, area: Gdk.Rectangle) -> None:
+    def show(self, phrases: list, battery: list | None, listening: bool, hop: bool, area: Gdk.Rectangle) -> None:
         while len(self._cards) < len(phrases):
             self._cards.append(Card())
             self._box.pack_end(self._cards[-1], False, False, 0)
@@ -247,6 +251,9 @@ class Stack:
         else:
             self._arriving.start()
             self._window.show()
+        self._land()
+        if hop:
+            self._hopping.start()
 
     def hear(self, level: int) -> None:
         for card in self._cards:
@@ -254,14 +261,25 @@ class Stack:
 
     def hide(self) -> None:
         self._arriving.stop()
+        self._land()
         self._window.hide()
         for card in self._cards:
             card.clear()
 
+    def _land(self) -> None:
+        self._hopping.stop()
+        if self._height:
+            self._leap(1.0)
+
+    def _leap(self, progress: float) -> None:
+        """Two hops, the second one smaller."""
+        self._height = _HOP * (1 - progress) * abs(math.sin(2 * math.pi * progress))
+        self._arrive(self._arrived)
+
     def _arrive(self, progress: float) -> None:
         self._arrived = progress
         x, y = self._place
-        self._window.move(x, y + round(_RISE * (1 - progress)))
+        self._window.move(x, y + round(_RISE * (1 - progress) - self._height))
         Gtk.Widget.set_opacity(self._window, progress)  # the one for windows is deprecated
 
 
@@ -287,7 +305,7 @@ class Screens:
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), styles,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-    def show(self, phrases: list, listening: bool, seconds: float, battery: list | None) -> None:
+    def show(self, phrases: list, listening: bool, seconds: float, battery: list | None, hop: bool) -> None:
         self._stop_timer()
         display = Gdk.Display.get_default()
         screens = {index: display.get_monitor(index) for index in range(display.get_n_monitors())}
@@ -298,7 +316,7 @@ class Screens:
         for index, screen in chosen.items():
             if index not in self._stacks:
                 self._stacks[index] = Stack()
-            self._stacks[index].show(phrases, battery, listening, screen.get_workarea())
+            self._stacks[index].show(phrases, battery, listening, hop, screen.get_workarea())
         if seconds:
             self._timer = GLib.timeout_add(int(seconds * 1000), self._expire)
 
@@ -349,7 +367,8 @@ class Requests:
         if views:
             request = views[-1]
             if request:
-                self._screens.show(request["cards"], request["listening"], request["seconds"], request["battery"])
+                self._screens.show(request["cards"], request["listening"], request["seconds"], request["battery"],
+                                   request["hop"])
             else:
                 self._screens.hide()
         if levels:

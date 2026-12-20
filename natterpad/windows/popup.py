@@ -1,6 +1,7 @@
 """The pop-up's window: always on top, see-through to clicks, and never focused."""
 import ctypes
 import logging
+import math
 import os
 import threading
 from ctypes import wintypes
@@ -19,10 +20,10 @@ from .winapi import (
 
 log = logging.getLogger(__name__)
 
-_MARGIN, _RISE = 56, 14
+_MARGIN, _RISE, _HOP = 56, 14, 36
 _EXPIRE, _FRAME = 1, 2  # timers
 _FRAME_MS = 16
-_ARRIVE_SECONDS, _GLOW_SECONDS = 0.16, 0.25
+_ARRIVE_SECONDS, _GLOW_SECONDS, _HOP_SECONDS = 0.16, 0.25, 1.1
 
 
 class LayeredPopup:
@@ -36,6 +37,7 @@ class LayeredPopup:
         self._painted: tuple[View, int, Battery | None] | None = None
         self._moving = False
         self._arriving, self._glowing = Motion(_ARRIVE_SECONDS), Motion(_GLOW_SECONDS)
+        self._hopping = Motion(_HOP_SECONDS)
         self._handle: int | None = None
         self._ready = threading.Event()
         threading.Thread(target=self._run, name="popup", daemon=True).start()
@@ -98,7 +100,8 @@ class LayeredPopup:
         wanted = view, self._level, self.battery
         if wanted == self._painted and not self._moving:  # several messages may have been sent for one change
             return
-        self._moving = min(self._arriving.progress, self._glowing.progress) < 1
+        self._moving = min(self._arriving.progress, self._glowing.progress,
+                           self._hopping.progress if view.hop else 1) < 1
         self._draw(*wanted)
         self._painted = wanted
         user32.ShowWindow(self._handle, SW_SHOWNOACTIVATE)
@@ -111,6 +114,8 @@ class LayeredPopup:
             self._arriving.start()
         if _corrected(view) > (_corrected(self._drawn) if self._drawn else 0):
             self._glowing.start()
+        if view.hop:
+            self._hopping.start()
         user32.KillTimer(self._handle, _EXPIRE)
         if view.seconds:
             user32.SetTimer(self._handle, _EXPIRE, int(view.seconds * 1000), None)
@@ -121,9 +126,15 @@ class LayeredPopup:
         font = Path(os.environ["SystemRoot"], "Fonts", "segoeui.ttf")
         image = draw_popup(view, battery, str(font), scale, level, self._glowing.progress)
         arrived = self._arriving.progress
+        height = _leap(self._hopping.progress) if view.hop else 0.0
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
-                                area.bottom - image.height - round((_MARGIN - _RISE * (1 - arrived)) * scale))
+                                area.bottom - image.height - round((_MARGIN - _RISE * (1 - arrived) + height) * scale))
         _paint(self._handle, image, corner, arrived)
+
+
+def _leap(progress: float) -> float:
+    """Two hops, the second one smaller."""
+    return _HOP * (1 - progress) * abs(math.sin(2 * math.pi * progress))
 
 
 def _corrected(view: View) -> int:

@@ -12,6 +12,7 @@ from ..desktop.microphone import Microphone
 from ..desktop.model import Loaded, Report
 from ..dictation import Dictation
 from ..lights import LightSetter
+from ..milestones import Milestones
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings import keys
@@ -40,13 +41,16 @@ class WindowsEngine(Engine):
     def _make_sessions(self, live: Dictation, jobs: queue.Queue, stale_seconds: float) -> Sessions:
         popup = LayeredPopup()
         self._battery = BatteryMonitor(partial(ask, exchange), lambda: self._session.busy, popup, self._show_battery)
+        self._milestones = Milestones(lambda: self._session.busy, popup)
         return Sessions(live, PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup))
 
     def _phrase_done(self) -> None:
         self._battery.phrase_done()
+        self._milestones.phrase_done()
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         self._battery.start()
+        self._milestones.start()
         LightSetter(exchange, lambda: self._session.busy).start()
         self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
         KeyboardHook(self._keys).start()

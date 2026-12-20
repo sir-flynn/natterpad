@@ -12,6 +12,7 @@ _LONGEST = 320  # characters; the newest words of a longer phrase are shown
 _MOST_CARDS = 4
 _TRAIL = (0.6, 0.3)  # how much of the words typed last still shows, the newest first
 NOTICE_SECONDS = 10.0
+_CELEBRATION_SECONDS = 4.0
 LOUDEST = 5
 _QUIETEST_DB, _LOUDEST_DB = -55.0, -20.0
 
@@ -33,6 +34,7 @@ class View(NamedTuple):
     cards: tuple[Card, ...]
     listening: bool = False  # the newest one is still being spoken
     seconds: float = 0.0  # hidden again after this long, or kept if 0
+    hop: bool = False  # jump for joy, like a toad
 
 
 class Popup(Protocol):
@@ -97,3 +99,7 @@ def stack(cards: Sequence[Card], listening: bool) -> View:
 
 def notice(text: str) -> View:
     return View((plain(text),), seconds=NOTICE_SECONDS)
+
+
+def celebration(text: str) -> View:
+    return View((plain(text),), seconds=_CELEBRATION_SECONDS, hop=True)

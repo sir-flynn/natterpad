@@ -68,9 +68,9 @@ class PopupWindowTest(unittest.TestCase):
         self.screen = Screen(display)
         self.addCleanup(self.screen.close)
 
-    def show(self, *phrases):
+    def show(self, *phrases, hop=False):
         cards = [[[phrase, False, 1.0]] if phrase else [] for phrase in phrases]
-        request = {"cards": cards, "listening": True, "seconds": 0, "battery": [60, False]}
+        request = {"cards": cards, "listening": True, "seconds": 0, "hop": hop, "battery": [60, False]}
         self.window.stdin.write(json.dumps(request) + "\n")
         time.sleep(0.06)
 
@@ -95,7 +95,8 @@ class PopupWindowTest(unittest.TestCase):
         self.window.stdin.write("{}\n")
         time.sleep(0.2)
         self.assertIsNone(self.screen.popup(), "it closes at once")
-        view = json.dumps({"cards": [[["one", False, 1.0]]], "listening": True, "seconds": 0, "battery": None})
+        view = json.dumps({"cards": [[["one", False, 1.0]]], "listening": True, "seconds": 0, "hop": False,
+                           "battery": None})
         self.window.stdin.write(f'{view}\n{{"level": 5}}\n{{"level": 2}}\n')  # the level must not hide the words
         rising = []
         end = time.monotonic() + 0.6
@@ -108,6 +109,24 @@ class PopupWindowTest(unittest.TestCase):
         self.assertEqual(rising, sorted(rising, reverse=True))
         self.assertEqual(self.screen.popup()[:2], settled[:2])
         self.assertIsNone(self.window.poll())
+
+    def test_it_hops_and_lands(self):
+        self.show("one")
+        time.sleep(0.4)
+        settled = self.screen.popup()
+        self.show("one", hop=True)
+        tops = []
+        end = time.monotonic() + 1.4
+        while time.monotonic() < end:
+            tops.append(self.screen.popup()[1])
+            time.sleep(0.01)
+        self.assertLess(min(tops), settled[1] - 10)
+        self.assertLessEqual(max(tops), settled[1], "it never sinks below its place")
+        self.assertEqual(self.screen.popup(), settled)
+        self.show("one", hop=True)
+        time.sleep(0.1)
+        self.show("one")
+        self.assertEqual(self.screen.popup(), settled, "the next phrase is where it always is")
 
     def test_it_shrinks_again(self):
         self.show("one")

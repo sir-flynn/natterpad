@@ -62,6 +62,7 @@ class HelperPopup:
 
     def show(self, view: View) -> None:
         self._messages.put({"cards": view.cards, "listening": view.listening, "seconds": view.seconds,
+                            "hop": view.hop,
                             "battery": self.battery})
 
     def hide(self) -> None:
