@@ -208,8 +208,8 @@ end;
 { The marker goes first, so that old files that can't be deleted yet are never put back. }
 procedure ForgetPrevious;
 begin
-  DeleteFile(Marker);
-  DelTree(AppFolder + '\previous', True, True, True);
+  if DeleteAll(Marker) then
+    DelTree(AppFolder + '\previous', True, True, True);
 end;
 
 procedure DeinitializeSetup;
