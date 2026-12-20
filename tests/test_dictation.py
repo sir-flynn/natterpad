@@ -439,6 +439,11 @@ class CleanupTest(unittest.TestCase):
                 ([" Post", "-quantum", " and", "/or", " 1", ".5", " now."], "Post-quantum and/or 1.5 now."),
                 ([" Run", " -v", " -", " please."], "Run -v - please."),  # these had a space of their own
                 ([" The", " S", "-C", "-O", "-S", " monitor."], "The scOS monitor."),
+                ([" I", "-I", "-I", " think", " so."], "I think so."),
+                ([" The", "-the", " red", " one."], "The red one."),
+                ([" Um", "-", " we", " go."], "We go."),
+                ([" Uh", "-huh,", " yes."], "Uh-huh, yes."),
+                ([" It", " costs", " $5", ".50", " or", " 24", "/7."], "It costs $5.50 or 24/7."),
                 (["No", " space", " first."], "No space first.")):
             with self.subTest(expected):
                 spoken = [(0.1 * index, 0.1 * index + 0.1, piece) for index, piece in enumerate(pieces)]
@@ -447,7 +452,9 @@ class CleanupTest(unittest.TestCase):
     def test_the_rest_of_a_word_still_comes_after_its_start_was_typed(self):
         pieces = [(0.0, 0.5, " mid"), (0.5, 1.0, "-sentence")]
         self.assertEqual(whole_words(pieces), [(0.0, 1.0, " mid-sentence")])
-        self.assertEqual(select_new_words(whole_words(pieces, 0.5), 0.5, 2.0, True), ("-sentence", 1.0))
+        for typed_until in (0.5, 0.45):  # its end is heard a little differently each time
+            self.assertEqual(select_new_words(whole_words(pieces, typed_until), typed_until, 2.0, True),
+                             ("-sentence", 1.0))
 
     def test_names(self):
         self.assertEqual(spell_names("whatsapp's S.C.O.S and git hub"), "WhatsApp's scOS and GitHub")

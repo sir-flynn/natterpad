@@ -7,7 +7,8 @@ import numpy as np
 from faster_whisper import WhisperModel
 
 from .cleanup import (
-    FALSE_STOP, SENTENCE_MARKS, Word, capitalize, count_fillers, drop_disfluencies, spell_names, split_mark,
+    FALSE_STOP, SENTENCE_MARKS, Word, capitalize, count_fillers, drop_disfluencies, is_filler, is_repeat,
+    spell_names, split_mark,
 )
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
@@ -26,7 +27,9 @@ _SENTENCE_PAUSE = 0.5
 # Whisper turns into "Thank you." Once speech has begun, only near certainty that it has ended stops it.
 _SPEECH_FILTER = {"threshold": 0.2, "neg_threshold": 0.01, "speech_pad_ms": 400, "min_speech_duration_ms": 80}
 _TYPED = 0.02  # a word that ends no later than this after the last typed one is that one
+_OVERLAP = 0.2  # and one that starts this much before its end has been typed too
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
+_ANSWER = re.compile(r"uh-(?:huh|uh|oh)", re.IGNORECASE)  # these mean something, unlike "uh"
 _PRONOUN = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
 _EndMark = Callable[[str, str, float, float], str]
@@ -131,16 +134,27 @@ def _sentence_case(text: str) -> bool:
 def whole_words(pieces: Iterable[Word], typed_until: float = float("-inf")) -> list[Word]:
     """Whisper splits "mid-sentence" and "1.5" in two. The second piece then has no space before it.
 
-    A first piece that has been typed already is left alone, and so is the second.
+    A first piece that has been typed already is left alone, and so are stutters and fillers, which are
+    removed later.
     """
     words: list[Word] = []
     for start, end, text in pieces:
-        if words and text.strip() and not text[0].isspace() and words[-1][1] > typed_until + _TYPED:
-            first, _, before = words[-1]
-            words[-1] = first, end, before + text
-        else:
-            words.append((start, end, text))
+        if words and text.strip() and not text[0].isspace():
+            first, last, before = words[-1]
+            if is_filler(before.strip()) and not any(map(str.isalnum, text)):
+                continue  # the dash of "Um-"
+            typed = last <= typed_until + _TYPED or first < typed_until - _OVERLAP
+            if not typed and _belongs(before.strip(), text):
+                words[-1] = first, end, before + text
+                continue
+        words.append((start, end, text))
     return words
+
+
+def _belongs(before: str, piece: str) -> bool:
+    if is_filler(before):
+        return _ANSWER.fullmatch(before + piece.rstrip(".,?!")) is not None
+    return _is_laugh(before.rpartition("-")[2]) or not is_repeat(before, piece)
 
 
 def select_new_words(words: list[tuple[float, float, str]], committed_until: float,
@@ -151,7 +165,7 @@ def select_new_words(words: list[tuple[float, float, str]], committed_until: flo
     last_end = committed_until
     for start, end, text in words:
         stripped = text.strip()
-        if not stripped or end <= committed_until + _TYPED or start < committed_until - 0.2:
+        if not stripped or end <= committed_until + _TYPED or start < committed_until - _OVERLAP:
             continue
         if not final and end > limit:
             continue

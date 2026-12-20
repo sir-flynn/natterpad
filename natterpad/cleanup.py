@@ -59,7 +59,7 @@ def drop_disfluencies(words: list[Word]) -> list[Word]:
     for start, end, raw in words:
         text = raw.strip()
         body, mark = split_mark(text)
-        if _is_filler(body):
+        if is_filler(body):
             filler_end = end
             if not kept:
                 capital = capital or body[0].isupper()
@@ -76,7 +76,7 @@ def drop_disfluencies(words: list[Word]) -> list[Word]:
                 if pause is None:
                     pause = start - last_end
             continue
-        if kept and _is_repeat(kept[-1][2], text, start - kept[-1][1]):
+        if kept and is_repeat(kept[-1][2], text, start - kept[-1][1]):
             kept[-1] = (kept[-1][0], end, split_mark(kept[-1][2])[0] + mark)
         else:
             if kept and pause is not None:
@@ -90,14 +90,14 @@ def drop_disfluencies(words: list[Word]) -> list[Word]:
 
 
 def count_fillers(words: list[Word]) -> int:
-    return sum(_is_filler(split_mark(text.strip())[0]) for _, _, text in words)
+    return sum(is_filler(split_mark(text.strip())[0]) for _, _, text in words)
 
 
 def append_words(screen: str, text: str) -> str:
     """The live text once newly heard words are added to what is already on screen."""
     words = text.split()
     shown = screen.split()
-    if words and shown and _is_repeat(shown[-1], words[0]):
+    if words and shown and is_repeat(shown[-1], words[0]):
         words = words[1:]
     if not words:
         return screen
@@ -120,11 +120,11 @@ def drop_last_word(text: str) -> tuple[str, str]:
     return text[:index], text[index:]
 
 
-def _is_filler(body: str) -> bool:
+def is_filler(body: str) -> bool:
     return not body.isupper() and _FILLER.fullmatch(body) is not None
 
 
-def _is_repeat(previous: str, text: str, gap: float = FALSE_STOP) -> bool:
+def is_repeat(previous: str, text: str, gap: float = FALSE_STOP) -> bool:
     mark = split_mark(previous)[1]
     if mark in SENTENCE_MARKS and not (mark == "." and gap < FALSE_STOP):
         return False
