@@ -86,7 +86,7 @@ def main() -> None:
     session = make_sessions(jobs, popup, STALE_SECONDS[model.model.device])
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup)
     battery.start()
-    milestones = Milestones(lambda: session.busy, popup)
+    milestones = Milestones(lambda: session.busy or battery.warning, popup)
     milestones.start()
     LightSetter(exchange, lambda: session.busy).start()
     watch(("display",), values(("display",)), session.choose)

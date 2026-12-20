@@ -80,5 +80,5 @@ class Sessions:
     def holds_enter(self) -> bool:
         return self.current.holds_enter()
 
-    def disturb(self, add_space: bool = False) -> None:
-        self.current.disturb(add_space)
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
+        self.current.disturb(add_space, send)

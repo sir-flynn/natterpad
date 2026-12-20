@@ -167,16 +167,19 @@ class Dictation:
                     other.cut_off = True
                     other.confirm = False
 
-    def disturb(self, add_space: bool = False) -> None:
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
         """Another key is about to reach the window, so typed text can no longer be edited safely.
 
         add_space still ends the phrase with a space, when the cursor can't have moved.
+        send presses that key, if it must not be mixed up with keys that are being typed.
         """
         with self._typing:
             for rec in self._phrases():
                 if not self._elsewhere(rec):
                     rec.add_space = add_space and (rec.add_space or not rec.disturbed)
                     rec.disturbed = True
+            if send:
+                send()
 
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""

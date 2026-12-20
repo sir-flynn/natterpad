@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 
 from .battery import Battery
-from .popup import Popup, notice
+from .popup import NOTICE_SECONDS, Popup, notice
 
 log = logging.getLogger(__name__)
 
@@ -44,12 +44,18 @@ class BatteryMonitor:
         self._warnings = Warnings()
         self._phrase_done = threading.Event()
         self._read_at: float | None = None
+        self._warned_at = float("-inf")
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="battery", daemon=True).start()
 
     def phrase_done(self) -> None:
         self._phrase_done.set()
+
+    @property
+    def warning(self) -> bool:
+        """True while the warning is on show."""
+        return time.monotonic() - self._warned_at < NOTICE_SECONDS
 
     def _run(self) -> None:
         while True:
@@ -78,4 +84,5 @@ class BatteryMonitor:
         self._popup.battery = battery
         self._on_level(battery)
         if not self._busy() and self._warnings.due(battery):
+            self._warned_at = now
             self._popup.show(notice(f"Keypad battery is at {battery.percent}%. Charge it soon."))

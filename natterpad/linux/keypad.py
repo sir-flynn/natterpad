@@ -3,6 +3,7 @@ words that are still to be typed, the dial can move by whole words, and every ot
 through unchanged."""
 import logging
 from collections.abc import Callable
+from functools import partial
 
 from evdev import InputDevice, UInput, list_devices
 from evdev import ecodes as e
@@ -46,14 +47,14 @@ def _safe(callback: Callable[[], bool | None]) -> bool:
 class Keypad:
     def __init__(self, dev: InputDevice, passthrough: UInput,
                  on_press: Callable[[], None], on_release: Callable[[], None],
-                 on_cancel: Callable[[], None], on_other: Callable[[], None],
+                 on_cancel: Callable[[], None], on_other: Callable[..., None],
                  on_confirm: Callable[[], bool]) -> None:
         self._dev = dev
         self._out = passthrough
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
-        self._on_other = on_other
+        self._on_other = on_other  # takes send, a callback that presses the key between typed ones
         self._on_confirm = on_confirm  # True if Enter will be sent later
         self._talk: int | None = None
         self._cancel: int | None = None
@@ -100,10 +101,9 @@ class Keypad:
         if code == self._turning and value == 0:
             self._turning = None
             return True
-        if code in _DIAL and value and get("dial") == "word":
+        if code in _DIAL and value and not self._held and get("dial") == "word":
             self._turning = code
-            _safe(self._on_other)
-            self._move_by_word(code)
+            _safe(partial(self._on_other, send=partial(self._move_by_word, code)))
             return True
         if code in _ENTER and value == 1 and not self._held and _safe(self._on_confirm):
             self._confirming = code
@@ -111,9 +111,15 @@ class Keypad:
         return False
 
     def _move_by_word(self, arrow: int) -> None:
-        for code, value in ((e.KEY_LEFTCTRL, 1), (arrow, 1), (arrow, 0), (e.KEY_LEFTCTRL, 0)):
-            self._out.write(e.EV_KEY, code, value)
-            self._out.syn()
+        try:
+            for code, value in ((e.KEY_LEFTCTRL, 1), (arrow, 1), (arrow, 0)):
+                self._send(code, value)
+        finally:
+            self._send(e.KEY_LEFTCTRL, 0)  # it must never stay down
+
+    def _send(self, code: int, value: int) -> None:
+        self._out.write(e.EV_KEY, code, value)
+        self._out.syn()
 
     def _end_ptt(self) -> None:
         self._ptt = False

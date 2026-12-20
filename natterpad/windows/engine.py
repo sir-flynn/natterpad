@@ -41,7 +41,7 @@ class WindowsEngine(Engine):
     def _make_sessions(self, live: Dictation, jobs: queue.Queue, stale_seconds: float) -> Sessions:
         popup = LayeredPopup()
         self._battery = BatteryMonitor(partial(ask, exchange), lambda: self._session.busy, popup, self._show_battery)
-        self._milestones = Milestones(lambda: self._session.busy, popup)
+        self._milestones = Milestones(lambda: self._session.busy or self._battery.warning, popup)
         return Sessions(live, PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup))
 
     def _phrase_done(self) -> None:

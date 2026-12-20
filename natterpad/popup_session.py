@@ -123,8 +123,8 @@ class PopupDictation(Dictation):
         else:
             self._trail.forget()
 
-    def disturb(self, add_space: bool = False) -> None:
-        super().disturb(add_space)
+    def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None) -> None:
+        super().disturb(add_space, send)
         with self._typing:
             self._trail.forget()
 

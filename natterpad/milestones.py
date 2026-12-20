@@ -30,6 +30,7 @@ class Milestones:
     """Looks at the saved counts after each phrase. Nothing is counted while stats are off."""
 
     def __init__(self, busy: Callable[[], bool], popup: Popup) -> None:
+        """busy also covers a notice that must not be replaced."""
         self._busy = busy
         self._popup = popup
         self._phrase_done = threading.Event()
