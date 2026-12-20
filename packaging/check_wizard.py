@@ -20,12 +20,14 @@ user32.SendMessageTimeoutW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WP
 user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
 user32.IsWindowVisible.argtypes = (wintypes.HWND,)
-user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+dwmapi = ctypes.WinDLL("dwmapi")
+dwmapi.DwmGetWindowAttribute.argtypes = (wintypes.HWND, wintypes.DWORD, ctypes.POINTER(wintypes.RECT), wintypes.DWORD)
 _LOOK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = (_LOOK, wintypes.LPARAM)
 user32.EnumChildWindows.argtypes = (wintypes.HWND, _LOOK, wintypes.LPARAM)
 
 _GET_TEXT, _CLICK, _ABORT_IF_HUNG = 0x0D, 0xF5, 2
+_VISIBLE_EDGES = 9
 _THEMES = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 _APP = Path(os.environ["LOCALAPPDATA"], "Programs", "Natterpad")
 _PAGES = (("welcome", "Talk instead of typing", "Next"), ("choices", "no NVIDIA GPU found", "Install"),
@@ -81,7 +83,8 @@ def photograph(window: int, path: Path) -> None:
     user32.SetForegroundWindow(window)
     time.sleep(1)
     place = wintypes.RECT()
-    user32.GetWindowRect(window, ctypes.byref(place))
+    if dwmapi.DwmGetWindowAttribute(window, _VISIBLE_EDGES, ctypes.byref(place), ctypes.sizeof(place)):
+        sys.exit("FAILED: Windows did not say where the installer is")
     ImageGrab.grab((place.left, place.top, place.right, place.bottom)).save(path)
 
 

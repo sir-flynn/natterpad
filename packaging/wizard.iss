@@ -119,6 +119,7 @@ end;
 procedure GiveTitleRoom(Title, Text: TNewStaticText);
 begin
   Title.Font.Size := 18;
+  Title.WordWrap := False;  { or Windows measures two lines }
   Title.AdjustHeight;
   Text.Top := Title.Top + Title.Height + ScaleY(14);
 end;
@@ -152,7 +153,7 @@ begin
   AddText(WizardForm.SelectTasksPage, GraphicsText, Title.Top + Title.Height + ScaleY(6));
 end;
 
-procedure OpenKeypadHelp(Sender: TObject; const Link: String; LinkType: TSysLinkType);
+procedure OpenKeypadHelp(Sender: TObject);
 var
   ExitCode: Integer;
 begin
@@ -163,7 +164,7 @@ end;
 procedure ShowWhatIsNext;
 var
   Text: String;
-  Link: TNewLinkLabel;
+  Help: TNewButton;
 begin
   Text := 'Look for the toad near the clock.';
   if WillDownload then
@@ -173,16 +174,15 @@ begin
   WizardForm.FinishedLabel.Caption := Text;
   GiveTitleRoom(WizardForm.FinishedHeadingLabel, WizardForm.FinishedLabel);
   WizardForm.FinishedLabel.AdjustHeight;
-  Link := TNewLinkLabel.Create(WizardForm);
-  Link.Parent := WizardForm.FinishedPage;
-  Link.AutoSize := False;
-  Link.Left := WizardForm.FinishedLabel.Left;
-  Link.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
-  Link.Width := WizardForm.FinishedLabel.Width;
-  Link.Height := ScaleY(18);
-  Link.Caption := '<a>New keypad? Set up its keys first</a>';
-  Link.OnLinkClick := @OpenKeypadHelp;
-  WizardForm.RunList.Top := Link.Top + Link.Height + ScaleY(16);
+  Help := TNewButton.Create(WizardForm);
+  Help.Parent := WizardForm.FinishedPage;
+  Help.Left := WizardForm.FinishedLabel.Left;
+  Help.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(16);
+  Help.Width := ScaleX(220);
+  Help.Height := WizardForm.NextButton.Height;
+  Help.Caption := 'New keypad? Set up its keys first';
+  Help.OnClick := @OpenKeypadHelp;
+  WizardForm.RunList.Top := Help.Top + Help.Height + ScaleY(16);
 end;
 
 procedure InitializeWizard;
