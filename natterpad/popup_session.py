@@ -21,7 +21,9 @@ _LOOKUPS = 4  # tries at finding out which window the phrase is for
 _LOOKUP_GAP = 0.1
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
 _UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
+_WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]"),)
 _ENTER: Card = (Piece(" [Enter]"),)  # shown after a phrase that Confirm was pressed for
+_TELL_AFTER = 1.0  # waiting for less than this needs no explanation
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what to call once it is typed
@@ -31,7 +33,11 @@ def _shown(rec: Recording) -> Card:
     if rec.unplaced:
         return rec.card + _UNPLACED
     words = fade(rec.card, len(rec.text[len(rec.screen):].split())) if rec.screen else rec.card
-    return words + _ENTER if words and rec.confirm and not rec.cut_off else words
+    if words and rec.confirm and not rec.cut_off:
+        words += _ENTER
+    if words and rec.waiting:
+        words += _WAITING if rec.window else _UNPLACED
+    return words
 
 
 class PopupDictation(Dictation):
@@ -207,6 +213,7 @@ class PopupDictation(Dictation):
             if rec.typed_at != typed_before:
                 self._note_typed(rec)
             if not typed and time.monotonic() < rec.expires_at:
+                self._explain_wait(rec)
                 return False
             if typed and rec.started_at:
                 # Whole seconds, so that this doesn't give away how long a short phrase was.
@@ -222,6 +229,19 @@ class PopupDictation(Dictation):
         self._show()
         on_typed()
         return True
+
+    def _explain_wait(self, rec: Recording) -> None:
+        """Say in the pop-up, and once in the log, that another window is in use than when the key was pressed."""
+        now = self._focus.window()
+        elsewhere = None not in (now, rec.window) and now != rec.window
+        waiting = elsewhere and (rec.waiting or time.monotonic() - rec.ready_at > _TELL_AFTER)
+        if waiting == rec.waiting:
+            return
+        rec.waiting = waiting
+        if waiting:
+            log.info("a phrase is waiting, as %s", "another window is in use" if rec.window
+                     else "no app reported a window when the key was pressed")
+        self._show()
 
     def _type_next_word(self, rec: Recording) -> None:
         rec.started_at = rec.started_at or time.monotonic()

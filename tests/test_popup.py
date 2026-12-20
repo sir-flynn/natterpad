@@ -82,8 +82,8 @@ class PopupSessionTest(unittest.TestCase):
 
     def utterance(self):
         return SimpleNamespace(text="", fallback="", screen="", cuts=[], window=self.screen.focused, unplaced=False,
-                               disturbed=False, add_space=False, confirm=False, cut_off=False, complete=False,
-                               away_at=0.0, started_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0,
+                               waiting=False, disturbed=False, add_space=False, confirm=False, cut_off=False,
+                               complete=False, away_at=0.0, started_at=0.0, typed_at=0.0, retyped=0, ready_at=0.0,
                                expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
@@ -416,6 +416,33 @@ class PopupSessionTest(unittest.TestCase):
             self.session._note_window(self.rec)
         self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
 
+    def settle_elsewhere(self, pressed_in):
+        """Finish a phrase while another window is in use, and wait for the pop-up to say more than its words."""
+        self.rec.window, self.screen.focused = pressed_in, "second"
+        self.session.add_words(self.rec, "Run")
+        with mock.patch.object(popup_session, "_TELL_AFTER", 0.2), self.assertLogs(popup_session.log, "INFO") as logs:
+            self.session.settle(self.rec, "Run", lambda: None)
+            self.session.finish_job(self.rec)
+            self.assertEqual(self.screen.words, "Run")
+            time.sleep(0.8)
+        self.assertEqual(self.screen.windows["second"], "")
+        self.assertEqual(len(logs.output), 1)
+        return logs.output[0]
+
+    def test_the_user_is_told_which_window_a_phrase_waits_for(self):
+        self.assertIn("another window is in use", self.settle_elsewhere("first"))
+        self.assertEqual(self.screen.words, "Run [Waiting for the window where you pressed the mic key]")
+        self.screen.focused = "first"
+        time.sleep(0.3)
+        self.assertEqual(self.screen.words, "Run")
+        time.sleep(0.8)
+        self.assertEqual(self.screen.windows["first"], "Run ")
+        self.assertIsNone(self.screen.words)
+
+    def test_the_user_is_told_when_no_window_was_reported_at_first(self):
+        self.assertIn("no app reported a window", self.settle_elsewhere(""))
+        self.assertEqual(self.screen.words, "Run [Can't tell which window this is for]")
+
     def test_waiting_phrases_give_up_on_their_own_minute(self):
         self.session.add_words(self.rec, "alpha")
         second = self.start()
@@ -551,7 +578,7 @@ class ViewTest(unittest.TestCase):
 
     def test_fading_survives_characters_that_cannot_be_typed(self):
         phrase = SimpleNamespace(card=plain("It costs 5 or so."), text="It costs 5  or so. ", screen="It",
-                                 confirm=False, unplaced=False)
+                                 confirm=False, unplaced=False, waiting=False)
         self.assertEqual([piece.shown for piece in popup_session._shown(phrase) if piece.text.strip()],
                          [0.6, 1, 1, 1, 1])
 
