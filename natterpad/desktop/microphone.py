@@ -51,6 +51,7 @@ class PortAudioSource:
             if not self._closed:
                 self._closed = True
                 self._stream.close()
+                del self._feed  # it leads to all that was heard, and Microphone keeps its last source
 
 
 class Microphone:

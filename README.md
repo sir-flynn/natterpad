@@ -434,7 +434,8 @@ English only.
 
 ## Privacy and security
 
-- Audio is held in memory while a phrase is transcribed and is never saved to a file. After that, only the last 60 characters typed from the pop-up are remembered, for up to four minutes, to know whether your next phrase carries on the sentence. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+- Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+- Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 60 characters, for about four minutes at most, to know whether your next phrase carries on the sentence. On Windows and the Mac it is what was typed since you last changed window, clicked or pressed another key, so that Cancel can delete whole words in terminals.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.

@@ -550,6 +550,18 @@ class PopupSessionTest(unittest.TestCase):
             self.session._forget_old()
         self.assertFalse(self.session._trail.unfinished)
 
+    def test_empty_phrases_do_not_keep_old_words(self):
+        self.session.finish_job(self.rec)
+        self.screen.activity = 0.0
+        with mock.patch.object(popup_session, "_REMEMBER", 0.3):
+            self.session._more.set()  # the typing thread was already waiting for longer
+            self.dictate("The end is near", "the")
+            for _ in range(5):
+                time.sleep(0.1)
+                self.session._more.set()
+            time.sleep(0.05)
+            self.assertFalse(self.session._trail.unfinished)
+
     def test_nothing_is_remembered_where_activity_is_unknown(self):
         self.session.finish_job(self.rec)
         self.screen.activity = None

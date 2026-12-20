@@ -247,9 +247,9 @@ class PopupDictation(Dictation):
             with self._lock:
                 waiting = list(self._finished)
             if not waiting:
-                if not self._more.wait(_REMEMBER):
-                    self._forget_old()
+                self._more.wait(_REMEMBER)
                 self._more.clear()
+                self._forget_old()
             elif not any(self._deliver(phrase, waiting[:index]) for index, phrase in enumerate(waiting)):
                 time.sleep(RESUME_POLL)
 

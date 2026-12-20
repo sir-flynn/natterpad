@@ -21,6 +21,29 @@ def _floats(pcm: bytes) -> np.ndarray:
     return np.frombuffer(pcm, dtype=np.int16, count=len(pcm) // 2).astype(np.float32) / 32768.0
 
 
+class _Sound:
+    """What has been heard. The microphone knows only this, so it can't keep a whole phrase in memory."""
+
+    def __init__(self) -> None:
+        self._pcm = bytearray()
+        self._lock = threading.Lock()
+
+    def add(self, chunk: bytes) -> None:
+        with self._lock:
+            self._pcm.extend(chunk)
+
+    def samples(self) -> np.ndarray:
+        with self._lock:
+            data = bytes(self._pcm)
+        return _floats(data)
+
+    def newest(self, seconds: float) -> np.ndarray:
+        with self._lock:
+            whole = len(self._pcm) // 2 * 2
+            data = bytes(self._pcm[max(0, whole - 2 * int(seconds * SAMPLE_RATE)):whole])
+        return _floats(data)
+
+
 class Recording:
     """One push-to-talk utterance. Raw PCM is readable while the key is still held."""
 
@@ -51,11 +74,10 @@ class Recording:
         self._aborted = False
         self._stopped = False
         self._released = threading.Event()
-        self._buf = bytearray()
-        self._buf_lock = threading.Lock()
+        self._sound = _Sound()
         self._stop_lock = threading.Lock()
         self._release_lock = threading.Lock()
-        self._source = open_source(self._feed)
+        self._source = open_source(self._sound.add)
         self._limit = self._after(MAX_RECORDING_SECONDS, self.release)
 
     @staticmethod
@@ -64,10 +86,6 @@ class Recording:
         timer.daemon = True
         timer.start()
         return timer
-
-    def _feed(self, chunk: bytes) -> None:
-        with self._buf_lock:
-            self._buf.extend(chunk)
 
     @property
     def aborted(self) -> bool:
@@ -78,16 +96,11 @@ class Recording:
         return self._released.is_set()
 
     def samples(self) -> np.ndarray:
-        with self._buf_lock:
-            data = bytes(self._buf)
-        return _floats(data)
+        return self._sound.samples()
 
     def newest(self, seconds: float) -> np.ndarray:
         """The end of what has been heard so far."""
-        with self._buf_lock:
-            whole = len(self._buf) // 2 * 2
-            data = bytes(self._buf[max(0, whole - 2 * int(seconds * SAMPLE_RATE)):whole])
-        return _floats(data)
+        return self._sound.newest(seconds)
 
     def wait(self, timeout: float) -> None:
         self._released.wait(timeout)
@@ -100,6 +113,7 @@ class Recording:
             self.released_at = time.monotonic()
             self._released.set()
         self._limit.cancel()
+        del self._limit  # it refers back to this phrase, which would keep both in memory
         self._after(TAIL_SECONDS, self.stop)
 
     def stop(self) -> None:

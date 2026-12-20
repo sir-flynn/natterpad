@@ -148,6 +148,13 @@ class Card(Gtk.Overlay):
         add_class(self, "hearing", listening and newest)
         self._throat.battery.set_level(battery)
 
+    def clear(self) -> None:
+        """Hide it, and don't keep its words in memory."""
+        self.hide()
+        self._glowing.stop()
+        self._runs = []
+        self._words.set_text("")
+
     def hear(self, level: int) -> None:
         self._throat.hear(level)
 
@@ -227,7 +234,7 @@ class Stack:
             self._cards.append(Card())
             self._box.pack_end(self._cards[-1], False, False, 0)
         for card in self._cards[len(phrases):]:
-            card.hide()
+            card.clear()
         for index, (card, runs) in enumerate(zip(self._cards, phrases)):
             newest = index == len(phrases) - 1
             card.show_phrase(runs, None if index else battery, newest, listening)
@@ -248,6 +255,8 @@ class Stack:
     def hide(self) -> None:
         self._arriving.stop()
         self._window.hide()
+        for card in self._cards:
+            card.clear()
 
     def _arrive(self, progress: float) -> None:
         self._arrived = progress
