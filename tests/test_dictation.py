@@ -435,6 +435,8 @@ class EditTest(unittest.TestCase):
 class CleanupTest(unittest.TestCase):
     def test_names(self):
         self.assertEqual(spell_names("whatsapp's S.C.O.S and git hub"), "WhatsApp's scOS and GitHub")
+        for spelled in ("S -C -O -S", "S, C, O, S", "S. C. O. S", "s c o s", "S -C, -O -S"):
+            self.assertEqual(spell_names(f"the {spelled} monitor."), "the scOS monitor.")
         self.assertEqual(spell_names("That's cos it’s cos"), "That's cos it’s cos")
         self.assertEqual(spell_names("what's apparent, discos"), "what's apparent, discos")
 

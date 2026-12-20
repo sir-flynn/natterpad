@@ -13,9 +13,14 @@ _FILLER = re.compile(r"u+m+|u+h+m*|e+r+m+|er", re.IGNORECASE)
 _MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
 
 
+_SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
+
+
 def _spelling_pattern(name: str) -> re.Pattern[str]:
-    """Match a name in any case, also split up as in "What's app" or "S.C.O.S"."""
+    """Match a name in any case, also split up as in "What's app" or "S.C.O.S", or spelled out as "S -C, -O -S"."""
     letters = r"[.'’ -]?".join(map(re.escape, name))
+    if len(name) >= _SPELLED_OUT and name.isalnum():
+        letters = f"(?:{letters}|{r"[.,'’ -]{1,3}".join(name)})"
     return re.compile(rf"(?<![A-Za-z])(?<![A-Za-z]['’]){letters}(?![A-Za-z])", re.IGNORECASE)
 
 
