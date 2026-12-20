@@ -82,10 +82,17 @@ class LightsTest(unittest.TestCase):
             self.assertTrue(self.setter.apply())
         self.assertEqual(self.keypad.mode, 0)
 
-    def test_no_access_is_not_a_crash(self):
-        self.choose("on")
+    def test_no_access_is_mentioned_once(self):
         setter = LightSetter(mock.Mock(side_effect=PermissionError("no")), lambda: False)
-        self.assertFalse(setter.apply())
+        with self.assertLogs("natterpad.lights", "WARNING") as logs:
+            for mode in ("on", "off"):
+                self.choose(mode)
+                self.assertFalse(setter.apply())
+        self.assertEqual(len(logs.output), 1)
+
+    def test_unplugged_is_not_a_crash(self):
+        self.choose("on")
+        self.assertFalse(LightSetter(mock.Mock(side_effect=OSError("gone")), lambda: False).apply())
 
     def test_a_keypad_that_does_not_obey_is_not_asked_for_ever(self):
         self.keypad.obeys = False

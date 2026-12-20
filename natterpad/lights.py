@@ -50,6 +50,7 @@ class LightSetter:
     def __init__(self, exchange: Exchange, busy: Callable[[], bool]) -> None:
         self._exchange = exchange
         self._busy = busy
+        self._refused = False
         self._unanswered: tuple[Lights, float] | None = None  # what was wanted, and when to ask again
 
     def start(self) -> None:
@@ -65,7 +66,12 @@ class LightSetter:
             return False
         try:
             now = self._set(lights)
-        except OSError as err:  # no permission, or no keypad
+        except PermissionError:
+            if not self._refused:
+                log.warning("not allowed to set the keypad's lights. On Linux, run ./install.sh again to allow it")
+            self._refused = True
+            now = None
+        except OSError as err:  # it was unplugged
             log.debug("the lights can't be set: %s", err)
             now = None
         if now is None:
