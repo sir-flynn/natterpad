@@ -135,8 +135,8 @@ Ulanzi Studio runs on Windows and macOS, not Linux, so do this step there once. 
 | Cancel | F14 | Deletes the previous word |
 | Confirm | Enter | Enter, once your words are typed |
 | Knob press | Backspace | Backspace |
-| Knob clockwise | Right | Moves the cursor right |
-| Knob anticlockwise | Left | Moves the cursor left |
+| Knob clockwise | Right | Moves the cursor right, on Linux by a whole word |
+| Knob anticlockwise | Left | Moves the cursor left, on Linux by a whole word |
 
 Only F13 and F14 are special, and you can [choose other keys](#settings). Any other key you program is passed through unchanged.
 
@@ -274,6 +274,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `gpu-sleep` | `5` | Minutes without dictation until the speech model leaves the GPU, which frees about 1 GB there. It moves to ordinary memory, and is back a fraction of a second after you press the mic key. `off` keeps it on the GPU |
 | `lights` | `unchanged` | `on` keeps the dial and keys lit, `keys` lights each key only when it is used, and `off` turns them all off. `unchanged` leaves the keypad as it is. The keypad remembers your choice. If it has no effect on Linux, run `./install.sh` again to allow it. Not on the Mac yet |
 | `light-level` | `high` | Brightness when `lights` is `on`: `low` or `high`. Not on the Mac yet |
+| `dial` | `word` | Linux only. How far one click of the knob moves the cursor: `word` or `letter`. The arrow keys on your keyboard are not changed |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.

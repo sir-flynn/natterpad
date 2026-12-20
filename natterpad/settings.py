@@ -115,7 +115,8 @@ if not MACOS:  # the Mac app can't talk to the keypad yet
     SETTINGS["lights"] = Setting(UNCHANGED, _one_of("on", "keys", OFF, UNCHANGED),
                                  "on, off, or keys to light each key only when it is used")
     SETTINGS["light-level"] = Setting("high", _one_of("low", "high"), "brightness when lights is on, low or high")
-if not WINDOWS and not MACOS:  # those take a whole phrase at once
+if not WINDOWS and not MACOS:  # those take a whole phrase at once, and can't tell the dial from other arrow keys
+    SETTINGS["dial"] = Setting("word", _one_of("word", "letter"), "how far one click of the dial moves the cursor")
     SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 
 

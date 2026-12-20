@@ -1,12 +1,13 @@
 """Grabs the AU05 keyboard node. One key is push-to-talk and one deletes a word. Enter waits for
-words that are still to be typed, and every other key is passed through unchanged."""
+words that are still to be typed, the dial can move by whole words, and every other key is passed
+through unchanged."""
 import logging
 from collections.abc import Callable
 
 from evdev import InputDevice, UInput, list_devices
 from evdev import ecodes as e
 
-from ..settings import NO_KEY, keys
+from ..settings import NO_KEY, get, keys
 
 log = logging.getLogger(__name__)
 
@@ -14,7 +15,7 @@ _VENDOR_ID = 0xFFF1
 _PRODUCT_ID = 0x00DD
 _KEYBOARD_NAME = "AU05 AU05 Keyboard"
 _ENTER = (e.KEY_ENTER, e.KEY_KPENTER)
-
+_DIAL = (e.KEY_LEFT, e.KEY_RIGHT)  # what turning it sends
 
 _CODES = {"Pause": e.KEY_PAUSE, "ScrollLock": e.KEY_SCROLLLOCK, "Insert": e.KEY_INSERT,
           "Escape": e.KEY_ESC, "PrintScreen": e.KEY_SYSRQ, NO_KEY: None,
@@ -60,6 +61,7 @@ class Keypad:
         self._cancelling = False
         self._confirming: int | None = None  # an Enter key whose press was kept back
         self._held: set[int] = set()
+        self._turning: int | None = None  # an arrow key that was sent as a move by a word
         dev.grab()
 
     def run(self) -> None:
@@ -95,10 +97,23 @@ class Keypad:
             if value == 0:
                 self._confirming = None
             return True
+        if code == self._turning and value == 0:
+            self._turning = None
+            return True
+        if code in _DIAL and value and get("dial") == "word":
+            self._turning = code
+            _safe(self._on_other)
+            self._move_by_word(code)
+            return True
         if code in _ENTER and value == 1 and not self._held and _safe(self._on_confirm):
             self._confirming = code
             return True
         return False
+
+    def _move_by_word(self, arrow: int) -> None:
+        for code, value in ((e.KEY_LEFTCTRL, 1), (arrow, 1), (arrow, 0), (e.KEY_LEFTCTRL, 0)):
+            self._out.write(e.EV_KEY, code, value)
+            self._out.syn()
 
     def _end_ptt(self) -> None:
         self._ptt = False
