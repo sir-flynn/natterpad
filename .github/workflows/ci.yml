@@ -124,6 +124,15 @@ jobs:
           name: Natterpad-Setup
           path: dist/Natterpad-Setup-*.exe
           if-no-files-found: error
+      - name: Go through its pages
+        run: |
+          $installer = (Get-ChildItem dist\Natterpad-Setup-*.exe).FullName
+          uv run python packaging/check_wizard.py $installer screenshots
+      - if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-screenshots
+          path: screenshots
 
   # These build two versions that trust a key made here, and update one to the other from a server on the machine.
   windows-update:

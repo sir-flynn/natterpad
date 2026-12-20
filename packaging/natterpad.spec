@@ -10,12 +10,14 @@ sys.path[:0] = [str(ROOT), SPECPATH]  # PyInstaller does not look for the app he
 
 from licences import licences  # noqa: E402
 from natterpad.desktop.icon import draw_app_icon  # noqa: E402
+from wizard_images import save_all  # noqa: E402
 
 ICON = ROOT / "build" / "natterpad.ico"
 ICON.parent.mkdir(exist_ok=True)
 SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
 draw_app_icon().save(ICON, sizes=[(size, size) for size in SIZES],
                      append_images=[draw_app_icon(size) for size in SIZES[:-1]])
+save_all(ROOT / "build" / "wizard")
 
 analysis = Analysis(
     [str(ROOT / "natterpad" / "__main__.py")],

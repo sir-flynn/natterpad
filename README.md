@@ -178,7 +178,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Setup`.
-3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**.
+3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**. It looks for an NVIDIA GPU and tells you how much Natterpad will download.
 4. Wait for the toad near the clock to turn green and open its eyes. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
