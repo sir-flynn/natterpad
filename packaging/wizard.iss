@@ -113,7 +113,7 @@ begin
       + ' of speech recognition. After that it works offline.'
   else
     Result := Result + #13#10#13#10
-      + 'You already have speech recognition. Natterpad downloads anything that is missing.';
+      + 'Some speech recognition files are already here. Natterpad downloads anything that is missing.';
 end;
 
 procedure GiveTitleRoom(Title, Text: TNewStaticText);
