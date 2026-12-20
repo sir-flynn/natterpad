@@ -30,6 +30,7 @@ LOG = Path.home() / "Library/Logs/Natterpad/natterpad.log"
 CRASHES = Path.home() / "Library/Logs/DiagnosticReports"
 SPEECH = "The quick brown fox jumps over the lazy dog"
 LINK = Path("/usr/local/bin/natterpad")
+_NOT_ALLOWED = "-25211"  # macOS's error when a program may not use the menus of others
 _TCC = "/Library/Application Support/com.apple.TCC/TCC.db"
 # The requirement of some other program, as left behind by an older build of Natterpad.
 _OLD_BUILD = "X'fade0c000000003000000001000000060000000200000012636f6d2e6170706c652e5465726d696e616c000000000003'"
@@ -87,6 +88,8 @@ def permission(service: str, requirement: str = "NULL") -> None:
 def choose(item: str) -> str:
     """Click the menu bar icon, then an item. Returns the names of every item."""
     icon = 'tell application "System Events" to tell process "Natterpad"\nset icon to menu bar item 1 of menu bar (count of menu bars)\n'
+    check(wait_until(lambda: _NOT_ALLOWED not in run("osascript", "-e", f"{icon}get name of icon\nend tell")),
+          "this check may use the menu")  # macOS can refuse for a moment after permissions have changed
     subprocess.Popen(["osascript", "-e", f"{icon}click icon\nend tell"])
     pump(2)
     names = run("osascript", "-e", f"{icon}get name of menu items of menu 1 of icon\nend tell")
