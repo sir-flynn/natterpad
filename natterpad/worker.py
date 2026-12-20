@@ -21,8 +21,12 @@ NO_ROOM = ("The speech model could not be put back on the GPU. "
 
 _LAST_WORDS_SECONDS = 10.0  # for typing what was heard, before the process ends
 _IDLE_LOOK = 10.0  # between looks at whether the model has been idle for long enough
-_WAKE_SECONDS = 3.0  # another app may be about to let go of the GPU memory
+_WAKE_SECONDS = 3.0  # after the key release; another app may be about to let go of the GPU memory
 _WAKE_RETRY = 0.25
+
+
+class _NoRoom(Exception):
+    """Other apps have filled the GPU, which starting again would not change."""
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
@@ -76,6 +80,8 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
 
 def _keep_words(rec: Recording, session: Dictation) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
+    if not rec.text.strip():
+        rec.confirm = False  # Enter was meant to send words that are lost
     try:
         session.settle(rec, "", lambda: None)
     except Exception:
@@ -100,16 +106,17 @@ def _next_phrase(jobs: queue.Queue, transcriber: Transcriber) -> Recording:
             idle_since = time.monotonic()  # leave it for a while
 
 
-def _wake(transcriber: Transcriber) -> None:
-    """The phrase is being recorded meanwhile, so nothing is lost by trying for a moment."""
-    deadline = time.monotonic() + _WAKE_SECONDS
+def _wake(rec: Recording, transcriber: Transcriber) -> None:
+    """Keep trying while the user speaks and for a moment afterwards, as the phrase is being recorded meanwhile."""
     while True:
         try:
             transcriber.wake()
             return
-        except RuntimeError:
-            if time.monotonic() > deadline:
+        except RuntimeError as err:
+            if "out of memory" not in str(err):
                 raise
+            if rec.aborted or (rec.released and time.monotonic() - rec.released_at > _WAKE_SECONDS):
+                raise _NoRoom from err
             time.sleep(_WAKE_RETRY)
 
 
@@ -125,9 +132,12 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         rec = _next_phrase(jobs, transcriber)
         session = sessions.current  # it can't change before this phrase is finished
         try:
-            _wake(transcriber)
+            _wake(rec, transcriber)
             stream_utterance(rec, session, transcriber)
             failures = 0
+        except _NoRoom:
+            log.warning("a phrase was lost, as the GPU has no room for the speech model")
+            _keep_words(rec, session)
         except Exception:
             failures += 1
             log.exception("dictation failed (%d in a row)", failures)

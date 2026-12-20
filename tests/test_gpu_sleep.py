@@ -29,16 +29,26 @@ class FakeModel:
         self.model_is_loaded = True
 
 
+def phrase(released=False, confirm=False):
+    return SimpleNamespace(aborted=False, released=released, released_at=time.monotonic(), text="", confirm=confirm,
+                           stop=lambda: None)
+
+
 class GpuSleepTest(unittest.TestCase):
     def setUp(self):
         self.model = FakeModel()
         self.transcriber = Transcriber(SimpleNamespace(model=self.model))
         self.limit = 0.05
+        self.on_fatal = mock.Mock()
         for name, value in (("_IDLE_LOOK", 0.01), ("_WAKE_SECONDS", 0.1), ("_WAKE_RETRY", 0.01),
                             ("gpu_sleep_seconds", lambda: self.limit)):
             patcher = mock.patch.object(worker, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def start(self, jobs, sessions, on_done, on_no_room):
+        threading.Thread(target=worker.dictation_worker, daemon=True,
+                         args=(jobs, self.transcriber, sessions, self.on_fatal, on_done, on_no_room)).start()
 
     def wait_for(self, condition):
         deadline = time.monotonic() + 5
@@ -49,10 +59,9 @@ class GpuSleepTest(unittest.TestCase):
     def test_sleeps_when_idle_and_wakes_for_a_phrase(self):
         jobs, done, heard = queue.Queue(), threading.Event(), []
         with mock.patch.object(worker, "stream_utterance", lambda *_: heard.append(self.transcriber.awake)):
-            threading.Thread(target=worker.dictation_worker, daemon=True,
-                             args=(jobs, self.transcriber, mock.Mock(), self.fail, done.set, self.fail)).start()
+            self.start(jobs, mock.Mock(), done.set, self.fail)
             self.wait_for(lambda: not self.transcriber.awake)
-            jobs.put(mock.Mock())
+            jobs.put(phrase(released=True))
             self.assertTrue(done.wait(5))
         self.assertEqual(heard, [True])
         self.wait_for(lambda: not self.transcriber.awake)
@@ -64,21 +73,41 @@ class GpuSleepTest(unittest.TestCase):
             self.assertEqual(worker._next_phrase(jobs, self.transcriber), "phrase")
             self.assertTrue(self.transcriber.awake)
 
-    def test_waits_a_moment_for_room_on_the_gpu(self):
-        self.transcriber.sleep()
-        self.model.failures = 2
-        worker._wake(self.transcriber)
-        self.assertTrue(self.transcriber.awake)
-
-    def test_says_so_when_there_is_no_room(self):
+    def test_waits_for_room_as_long_as_the_user_speaks(self):
         self.transcriber.sleep()
         self.model.failures = 10_000
-        jobs, told = queue.Queue(), queue.Queue()
-        jobs.put(mock.Mock())
+        rec = phrase()
+        waiting = threading.Thread(target=worker._wake, args=(rec, self.transcriber), daemon=True)
+        waiting.start()
+        time.sleep(3 * worker._WAKE_SECONDS)
+        self.assertTrue(waiting.is_alive())
+        self.model.failures = 0
+        waiting.join(5)
+        self.assertTrue(self.transcriber.awake)
+
+    def test_a_full_gpu_is_explained_and_never_restarts_the_app(self):
+        self.transcriber.sleep()
+        self.model.failures = 10_000
+        jobs, told, sessions = queue.Queue(), queue.Queue(), mock.Mock()
+        phrases = [phrase(released=True, confirm=True) for _ in range(worker.MAX_FAILURES + 1)]
+        with self.assertLogs("natterpad.worker", "WARNING"):
+            self.start(jobs, sessions, mock.Mock(), told.put)
+            for rec in phrases:
+                jobs.put(rec)
+                self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
+                self.assertFalse(rec.confirm, "Enter must not follow words that were lost")
+        self.on_fatal.assert_not_called()
+
+    def test_any_other_failure_still_restarts_the_app(self):
+        self.transcriber.sleep()
+        self.model.load_model = mock.Mock(side_effect=RuntimeError("CUDA failed with error unknown error"))
+        jobs, ended = queue.Queue(), threading.Event()
+        self.on_fatal.side_effect = ended.set
         with self.assertLogs("natterpad.worker", "ERROR"):
-            threading.Thread(target=worker.dictation_worker, daemon=True,
-                             args=(jobs, self.transcriber, mock.Mock(), self.fail, lambda: None, told.put)).start()
-            self.assertEqual(told.get(timeout=5), worker.NO_ROOM)
+            self.start(jobs, mock.Mock(), mock.Mock(), mock.Mock())
+            for _ in range(worker.MAX_FAILURES):
+                jobs.put(phrase(released=True))
+            self.assertTrue(ended.wait(5))
 
     def test_the_setting(self):
         parse = settings.SETTINGS["gpu-sleep"].parse
