@@ -247,6 +247,7 @@ class Stack:
         self._window.resize(_WIDTH, height)
         self._place = area.x + (area.width - _WIDTH) // 2, area.y + area.height - height - _MARGIN
         if self._window.get_visible():
+            self._window.get_window().move_resize(*self._corner(), _WIDTH, height)  # GTK would do one, then the other
             self._arrive(self._arrived)
         else:
             self._arriving.start()
@@ -278,9 +279,13 @@ class Stack:
 
     def _arrive(self, progress: float) -> None:
         self._arrived = progress
-        x, y = self._place
-        self._window.move(x, y + round(_RISE * (1 - progress) - self._height))
+        self._window.move(*self._corner())
         Gtk.Widget.set_opacity(self._window, progress)  # the one for windows is deprecated
+
+    def _corner(self) -> tuple[int, int]:
+        """Where its top left is now, on its way in or in a hop."""
+        x, y = self._place
+        return x, y + round(_RISE * (1 - self._arrived) - self._height)
 
 
 def screen_in_use() -> str:
