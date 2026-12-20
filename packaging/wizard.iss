@@ -32,51 +32,80 @@ Filename: "{app}\Natterpad.exe"; Description: "Start Natterpad now"; Flags: post
 [Code]
 const
   KeypadHelp = 'https://github.com/sir-flynn/natterpad#set-up-the-ulanzi-vibe-key';
+  MaxWait = 128;  { gives up on a Windows that does not answer, after 2 minutes at most }
+
+type
+  TGraphics = (gUnknown, gNone, gNoDriver, gReady);
 
 var
-  Graphics: String;  { the name of the NVIDIA GPU, or empty }
-  GraphicsWork: Boolean;  { its driver is there }
+  Graphics: TGraphics;
+  GraphicsName: String;
+  GraphicsShown: Boolean;
 
-{ The graphics card that Natterpad can use. Windows lists only those that are in the computer now. }
+{ Looks for NVIDIA's number, as Windows gives a card without its driver another name. }
 procedure FindGraphics;
 var
   Locator, Service, Cards: Variant;
 begin
-  Graphics := '';
+  Graphics := gUnknown;
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
-    Service := Locator.ConnectServer('.', 'root\cimv2');
-    Cards := Service.ExecQuery('SELECT Name FROM Win32_VideoController WHERE Name LIKE ''%NVIDIA%''');
-    if Cards.Count > 0 then
-      Graphics := Cards.ItemIndex(0).Name;
+    Service := Locator.ConnectServer('.', 'root\cimv2', '', '', '', '', MaxWait);
+    Cards := Service.ExecQuery('SELECT Name FROM Win32_VideoController WHERE PNPDeviceID LIKE "%VEN_10DE%"');
+    if Cards.Count = 0 then
+      Graphics := gNone
+    else if FileExists(ExpandConstant('{sys}\nvcuda.dll')) then begin
+      GraphicsName := Cards.ItemIndex(0).Name;
+      Graphics := gReady;
+    end else
+      Graphics := gNoDriver;
   except
     Log('Could not list the graphics cards: ' + GetExceptionMessage);
   end;
-  GraphicsWork := (Graphics <> '') and FileExists(ExpandConstant('{sys}\nvcuda.dll'));
-  Log('NVIDIA GPU: "' + Graphics + '"');
+end;
+
+function GraphicsTitle: String;
+begin
+  case Graphics of
+    gReady: Result := 'Graphics: ' + GraphicsName;
+    gNoDriver: Result := 'Graphics: an NVIDIA GPU without its driver';
+    gNone: Result := 'Graphics: no NVIDIA GPU found';
+  else
+    Result := 'Graphics: could not be checked';
+  end;
 end;
 
 { The sizes are those in README.md. }
 function DownloadSize: String;
 begin
-  if GraphicsWork then
-    Result := '2.9 GB'
+  case Graphics of
+    gReady: Result := 'about 2.9 GB';
+    gUnknown: Result := 'about 0.5 GB (2.9 GB with an NVIDIA GPU)';
   else
-    Result := '0.5 GB';
+    Result := 'about 0.5 GB';
+  end;
+end;
+
+{ Not when the speech model is there from before. }
+function WillDownload: Boolean;
+begin
+  Result := not DirExists(ExpandConstant('{localappdata}\Natterpad\models'));
 end;
 
 function GraphicsText: String;
 begin
-  if GraphicsWork then
-    Result := 'Natterpad will use it for the most accurate words.'
-  else if Graphics <> '' then
-    Result := 'Its driver is missing, so Natterpad will use your processor for now. For more accurate words, '
-      + 'install the driver from nvidia.com, then restart Natterpad.'
+  case Graphics of
+    gReady: Result := 'Natterpad will try to use it, for the most accurate words.';
+    gNoDriver: Result := 'Natterpad will use your processor for now. For more accurate words, install the driver '
+      + 'from nvidia.com, then restart Natterpad.';
+    gNone: Result := 'Natterpad will use your processor instead. It works the same way, but words take a little '
+      + 'longer to appear and can be less accurate.';
   else
-    Result := 'Natterpad will use your processor instead. It works the same way, but words take a little longer '
-      + 'to appear and can be less accurate.';
-  Result := Result + #13#10#13#10 + 'The first time it starts, Natterpad downloads ' + DownloadSize
-    + ' of speech recognition. After that it works offline.';
+    Result := 'Natterpad will look for an NVIDIA GPU itself, and use your processor if there is none.';
+  end;
+  if WillDownload then
+    Result := Result + #13#10#13#10 + 'The first time it starts, Natterpad downloads ' + DownloadSize
+      + ' of speech recognition. After that it works offline.';
 end;
 
 procedure GiveTitleRoom(Title, Text: TNewStaticText);
@@ -99,17 +128,17 @@ begin
 end;
 
 { Below the choices, what was found in this computer. }
-procedure AddGraphics;
+procedure ShowGraphics;
 var
   Title: TNewStaticText;
-  Text: String;
 begin
+  if GraphicsShown then
+    Exit;
+  GraphicsShown := True;
+  FindGraphics;
   WizardForm.TasksList.Height := ScaleY(64);
-  if Graphics <> '' then
-    Text := 'Graphics: ' + Graphics
-  else
-    Text := 'Graphics: no NVIDIA GPU found';
-  Title := AddText(WizardForm.SelectTasksPage, Text, WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(16));
+  Title := AddText(WizardForm.SelectTasksPage, GraphicsTitle,
+    WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(16));
   Title.Font.Style := [fsBold];
   Title.AdjustHeight;
   AddText(WizardForm.SelectTasksPage, GraphicsText, Title.Top + Title.Height + ScaleY(6));
@@ -122,15 +151,6 @@ begin
   ShellExecAsOriginalUser('open', KeypadHelp, '', '', SW_SHOWNORMAL, ewNoWait, ExitCode);
 end;
 
-procedure InitializeWizard;
-begin
-  GiveTitleRoom(WizardForm.WelcomeLabel1, WizardForm.WelcomeLabel2);
-  if WizardSilent then
-    Exit;
-  FindGraphics;
-  AddGraphics;
-end;
-
 { What happens next, as Natterpad itself has no window. }
 procedure ShowWhatIsNext;
 var
@@ -138,17 +158,18 @@ var
   Link: TNewLinkLabel;
 begin
   Text := 'Look for the toad near the clock.';
-  if not DirExists(ExpandConstant('{localappdata}\Natterpad\models')) then
+  if WillDownload then
     Text := Text + ' It sleeps while ' + DownloadSize + ' is downloaded, which happens only once.';
-  Text := Text + #13#10#13#10 + 'When it turns green and opens its eyes, click where you want to type, hold the mic key and talk.';
+  Text := Text + #13#10#13#10 + 'When it turns green and opens its eyes, click where you want to type, hold '
+    + 'the mic key and talk.';
   WizardForm.FinishedLabel.Caption := Text;
   GiveTitleRoom(WizardForm.FinishedHeadingLabel, WizardForm.FinishedLabel);
   WizardForm.FinishedLabel.AdjustHeight;
   Link := TNewLinkLabel.Create(WizardForm);
   Link.Parent := WizardForm.FinishedPage;
+  Link.AutoSize := False;
   Link.Left := WizardForm.FinishedLabel.Left;
   Link.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
-  Link.AutoSize := False;
   Link.Width := WizardForm.FinishedLabel.Width;
   Link.Height := ScaleY(18);
   Link.Caption := '<a>New keypad? Set up its keys first</a>';
@@ -156,10 +177,18 @@ begin
   WizardForm.RunList.Top := Link.Top + Link.Height + ScaleY(16);
 end;
 
+procedure InitializeWizard;
+begin
+  GiveTitleRoom(WizardForm.WelcomeLabel1, WizardForm.WelcomeLabel2);
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = wpSelectTasks then
-    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall)
-  else if (CurPageID = wpFinished) and not WizardSilent then
+  if WizardSilent then
+    Exit;
+  if CurPageID = wpSelectTasks then begin
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+    ShowGraphics;
+  end else if CurPageID = wpFinished then
     ShowWhatIsNext;
 end;

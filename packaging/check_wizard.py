@@ -67,6 +67,16 @@ def wait_for_page(text: str, seconds: float = 180) -> tuple[int, dict[int, str]]
     sys.exit(f"FAILED: no page says {text!r}")
 
 
+def click(window: int, button: int, text: str) -> None:
+    """Again if the page that says text is still there, as a click can get lost."""
+    for _attempt in range(5):
+        user32.PostMessageW(button, _CLICK, 0, 0)
+        time.sleep(3)
+        if not any(text in part for part in windows(window).values()):
+            return
+    sys.exit(f"FAILED: the page that says {text!r} did not go away")
+
+
 def photograph(window: int, path: Path) -> None:
     user32.SetForegroundWindow(window)
     time.sleep(1)
@@ -87,7 +97,7 @@ def go_through(installer: Path, folder: Path, theme: str) -> None:
             choices = [part for part, label in parts.items() if label.replace("&", "") == button]
             if len(choices) != 1:
                 sys.exit(f"FAILED: the {name} page has no {button} button: {sorted(parts.values())}")
-            user32.PostMessageW(choices[0], _CLICK, 0, 0)
+            click(window, choices[0], text)
     # Without choosing Finish, which would start Natterpad and its download.
     subprocess.run(["taskkill", "/f", "/t", "/im", installer.name], check=True, capture_output=True)
     subprocess.run(["taskkill", "/f", "/im", f"{installer.stem}.tmp"], capture_output=True)
