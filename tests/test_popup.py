@@ -546,7 +546,7 @@ class PopupSessionTest(unittest.TestCase):
         self.session.cancel()
         self.session._forget_old()
         self.assertTrue(self.session._trail.unfinished)
-        with mock.patch.object(popup_session, "_REMEMBER", 0.0):
+        with mock.patch.object(popup_session, "_REMEMBER", -1.0):  # the clock may stand still for a moment
             self.session._forget_old()
         self.assertFalse(self.session._trail.unfinished)
 
