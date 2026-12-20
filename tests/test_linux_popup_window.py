@@ -11,7 +11,7 @@ from pathlib import Path
 
 _PYTHON = "/usr/bin/python3"
 _WINDOW = Path(__file__).parents[1] / "natterpad/linux/popup_window.py"
-_HEIGHT = 600
+_HEIGHT, _MARGIN = 600, 56  # of the screen, and what is left free below the pop-up
 _MAP_STATE, _VIEWABLE = 23, 2
 _WORDS = ("so here are some words that keep coming until they need several lines " * 3).split()
 
@@ -20,6 +20,10 @@ if sys.platform != "linux" or not shutil.which("Xvfb"):
 if subprocess.run([_PYTHON, "-Ic", "import gi; gi.require_version('Gtk', '3.0')"],
                   stderr=subprocess.DEVNULL).returncode:
     raise unittest.SkipTest("needs GTK for the system Python")
+
+
+def _lower_edge(place):
+    return place and place[1] + place[3]
 
 
 class Screen:
@@ -74,24 +78,23 @@ class PopupWindowTest(unittest.TestCase):
         self.window.stdin.write(json.dumps(request) + "\n")
         time.sleep(0.06)
 
-    def wait_until_open(self):
+    def wait_until_risen(self):
         deadline = time.monotonic() + 10
-        while not self.screen.popup():
-            self.assertLess(time.monotonic(), deadline, "it never opened")
+        while _lower_edge(place := self.screen.popup()) != _HEIGHT - _MARGIN:
+            self.assertLess(time.monotonic(), deadline, f"it never got into place, and was at {place}")
             time.sleep(0.01)
 
     def test_it_grows_upwards_while_a_phrase_is_spoken(self):
         places = []
         self.show("")
-        self.wait_until_open()
-        time.sleep(0.3)  # until it has risen
+        self.wait_until_risen()
         for count in range(len(_WORDS) + 1):
             self.show(" ".join(_WORDS[:count]))
             places.append(self.screen.popup())
         time.sleep(0.3)
         places = [place for place in (*places, self.screen.popup()) if place]
         self.assertEqual(len({(x, width) for x, _, width, _ in places}), 1)
-        self.assertEqual(len({y + height for _, y, _, height in places[1:]}), 1, "its lower edge never moves")
+        self.assertEqual(set(map(_lower_edge, places)), {_HEIGHT - _MARGIN}, f"its lower edge never moves: {places}")
         self.assertGreater(places[-1][3], places[1][3], "several lines need more room")
         self.assertLess(places[-1][3], 200)
 
