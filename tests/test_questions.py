@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from natterpad.questions import is_question
@@ -27,3 +28,8 @@ class QuestionsTest(unittest.TestCase):
                          "What matters is that it works", ""):
             with self.subTest(sentence):
                 self.assertFalse(is_question(sentence))
+
+    def test_a_long_run_of_small_words_is_quick(self):
+        began = time.monotonic()
+        self.assertFalse(is_question("yeah, no, " * 4000))
+        self.assertLess(time.monotonic() - began, 1)

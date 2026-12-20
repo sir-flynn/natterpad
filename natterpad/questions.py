@@ -15,7 +15,7 @@ _LEAD = r"(?:(?:and|but|or|okay|ok|well|also|hey|yeah|yes|no|oh|right|actually|p
 _LINK = r"(?:(?:so|now|then)\b,? )"
 _WH = (r"(?:(?:what|why|how|where|when|who)(?: else)? |what (?:time|day|kind|sort|colour|color) |which \w+ |"
        r"how (?:many|much|long|often|far|big|fast|soon) )")
-_OPENING = re.compile(rf"{_LEAD}(?:{_ASKING_WHICH}|{_LINK}?{_LEAD}"
+_OPENING = re.compile(rf"{_LEAD}(?:{_ASKING_WHICH}|(?:{_LINK}{_LEAD})?"
                       rf"(?:{_ASKING}{_MORE}|{_WH}(?:{_ASKING}|{_ASKING_WHICH})))", re.IGNORECASE)
 _LATER = re.compile(r", (?:(?:can|could|would|is|are) (?:i|you|we|they|it|there)|(?:do|did) (?:i|you|we|they)|"
                     r"(?:is|are|was|were|do|does|did|can|could|would|should|have|has|wo)n't "
