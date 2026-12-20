@@ -5,12 +5,12 @@ import time
 from collections.abc import Callable
 
 from .keypad_link import Exchange
-from .lights import ALL_ON, ask, change_level, wanted
+from .lights import ALL_ON, LEVELS, ask, change_level, wanted
 from .settings import is_on
 
 log = logging.getLogger(__name__)
 
-_BRIGHT = 12  # far brighter than the two everyday levels, on a real keypad
+_BRIGHT = LEVELS["max"]
 _POLL = 0.05
 _RETRY, _LONGEST_RETRY = 5.0, 60.0  # for a keypad that fell asleep or was unplugged while its lights were bright
 _MOST_CHANGES = 3  # to set them back once, as each may wear out the keypad's memory
@@ -44,7 +44,8 @@ class TalkLight:
         """From one press until the lights are back to normal."""
         self._pressed.clear()
         normal = wanted()
-        if not is_on("talk-light") or normal is None or normal.mode != ALL_ON or not self._listening():
+        if not is_on("talk-light") or normal is None or normal.mode != ALL_ON or normal.level == _BRIGHT \
+                or not self._listening():
             return
         self._try(lambda: change_level(self._exchange, _BRIGHT))  # may have worked even without an answer
         self._changes = 0

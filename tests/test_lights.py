@@ -48,8 +48,8 @@ class LightsTest(unittest.TestCase):
         self.assertEqual(self.keypad.asked, 0)
 
     def test_each_choice(self):
-        for mode, level, expected in (("on", "low", (1, 1)), ("on", "high", (1, 2)),
-                                      ("keys", "low", (2, 2)), ("off", "low", (0, 2))):
+        for mode, level, expected in (("on", "low", (1, 1)), ("on", "high", (1, 2)), ("on", "max", (1, 12)),
+                                      ("keys", "low", (2, 12)), ("off", "low", (0, 12))):
             with self.subTest(mode=mode, level=level):
                 self.choose(mode, level)
                 self.assertTrue(self.setter.apply())
@@ -107,7 +107,7 @@ class LightsTest(unittest.TestCase):
 
     def test_a_level_that_leaves_them_dark_is_refused(self):
         parse = settings.SETTINGS["light-level"].parse
-        self.assertEqual([parse("low"), parse("HIGH")], ["low", "high"])
+        self.assertEqual([parse("low"), parse("HIGH"), parse("max")], ["low", "high", "max"])
         for value in ("21", "100", "off"):
             self.assertRaises(ValueError, parse, value)
 

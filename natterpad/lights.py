@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 _SETTINGS = ("lights", "light-level")
 ALL_ON = 1
 _MODES = {"off": 0, "on": ALL_ON, "keys": 2}
-_LEVELS = {"low": 1, "high": 2}  # it stores up to 21, but a real keypad stayed dark at 21
+LEVELS = {"low": 1, "high": 2, "max": 12}  # it stores up to 21, but a real keypad stayed dark at 21
 _QUESTION = bytes((0x01, 0x0B, 0x88, 0x01))
 _CHANGE = bytes((0x01, 0x0B, 0x88, 0x04))
 _RETRY = 30.0  # for a keypad that is asleep or not there
@@ -28,7 +28,7 @@ def wanted() -> Lights | None:
     """None to leave them as they are."""
     if (mode := get("lights")) == UNCHANGED:
         return None
-    return Lights(_MODES[mode], _LEVELS[get("light-level")])
+    return Lights(_MODES[mode], LEVELS[get("light-level")])
 
 
 def ask(exchange: Exchange) -> Lights | None:

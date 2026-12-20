@@ -44,7 +44,7 @@ class TalkLightTest(unittest.TestCase):
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
 
     def test_left_alone_unless_chosen(self):
-        for choice in ({"talk": "off"}, {"lights": "keys"}, {"lights": "off"}, {"lights": "unchanged"}):
+        for choice in ({"talk": "off"}, {"lights": "keys"}, {"lights": "off"}, {"lights": "unchanged"}, {"level": "max"}):
             with self.subTest(choice):
                 self.choose(**choice)
                 self.talk()
