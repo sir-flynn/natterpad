@@ -49,3 +49,22 @@ def ignored() -> Iterator[None]:
     finally:
         for ending, old in before.items():
             signal.signal(ending, old)
+
+
+@contextlib.contextmanager
+def held_back() -> Iterator[None]:
+    """For a moment that must not be cut in two. One that comes meanwhile is dealt with at the end.
+
+    Those that are ignored stay so, as a program started meanwhile takes that over.
+    """
+    came: list[int] = []
+    before = {ending: handler for ending in ENDINGS if callable(handler := signal.getsignal(ending))}
+    for ending in before:
+        signal.signal(ending, lambda number, _frame: came.append(number))
+    try:
+        yield
+    finally:
+        for ending, handler in before.items():
+            signal.signal(ending, handler)
+    for number in came:
+        before[number](number, None)

@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from ..updates.errors import UpdateError
+from .signals import held_back
 
 _UV_PLACES = (Path.home() / ".local/bin/uv", Path.home() / ".cargo/bin/uv")
 
@@ -19,10 +20,18 @@ def find_uv() -> str:
 def run(folder: Path, *command: str, own_session: bool = False) -> None:
     """In a session of its own, a program doesn't get the terminal's Ctrl+C, but can't ask for a password either."""
     name = Path(command[0]).name
+    process = None
     try:
-        code = subprocess.run(command, cwd=folder, start_new_session=own_session).returncode
+        with held_back():  # or a program that has only just started would be left running
+            process = subprocess.Popen(command, cwd=folder, start_new_session=own_session)
+        code = process.wait()
     except OSError as err:
         raise UpdateError(f"{name} could not be run: {err.strerror}") from None
+    except BaseException:
+        if process:
+            process.kill()
+            process.wait()
+        raise
     if code:
         raise UpdateError(f"{name} failed")
 
