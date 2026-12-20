@@ -45,7 +45,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. W
 **Words**
 
 - **Hears whispering.** Hold the keypad close and [whisper](#can-i-dictate-by-whispering).
-- **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences.
+- **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
 
@@ -441,7 +441,7 @@ English only.
 
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 60 characters, for a few minutes, to know whether your next phrase carries on the sentence. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
-- For question and exclamation marks, how high and how loud your last 40 sentences were is remembered, also only in memory, until Natterpad stops. These are a few numbers for each sentence, without any sound or words.
+- For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.

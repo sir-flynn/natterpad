@@ -1,10 +1,12 @@
-"""How a sentence sounded, next to how this person usually sounds. Only numbers are kept, and only in memory."""
+"""How a sentence sounded, next to how this person usually sounds. Only numbers are kept."""
 from collections import deque
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
 
 from .questions import is_question
+from .usual_voice import Usual, load, save
 
 _FRAME, _HOP, _TAIL = 0.04, 0.01, 0.15  # seconds
 _LONGEST = 20.0  # seconds; of a longer sentence, only the end is listened to
@@ -30,25 +32,38 @@ class Sound(NamedTuple):
 
 
 class Voice:
-    def __init__(self) -> None:
-        self._recent: deque[Sound] = deque(maxlen=_REMEMBERED)
+    def __init__(self, path: Path | None = None) -> None:
+        """With a path, what is usual is remembered there between restarts."""
+        self._path = path
+        self._saved = load(path) if path else None
+        self._recent: deque[Usual] = deque(maxlen=_REMEMBERED)
+        if self._saved:  # counts for a few sentences, so that a new microphone or person soon takes over
+            self._recent.extend([self._saved] * _USUAL_AFTER)
 
     def mark(self, sentence: str, mark: str, speech: np.ndarray, sample_rate: int) -> str:
         """The mark to end it with. The words decide first, and the voice only where they leave it open."""
         sound = measure(speech, sample_rate)
-        usual = np.median(self._recent, axis=0) if len(self._recent) >= _USUAL_AFTER else None
+        usual = self._usual()
         if sound:
-            self._recent.append(sound)
+            self._recent.append(Usual(sound.height, sound.loudness))
+            if self._path and (now := self._usual()):
+                self._saved = save(now, self._saved, self._path)
         if mark == "?" or is_question(sentence):
             return "?"
         if sound is None:
             return mark
-        higher, louder = (sound.height - usual[1], sound.loudness - usual[2]) if usual is not None else (0.0, 0.0)
+        higher, louder = (sound.height - usual.height, sound.loudness - usual.loudness) if usual else (0.0, 0.0)
         if _RISE <= sound.rise <= _SLIP and louder < _SHOUTED and len(sentence.split()) >= _WORDS_TO_RISE:
             return "?"
         if higher >= _HIGHER and louder >= _LOUDER:
             return "!"
-        return mark if usual is None else "."
+        return "." if usual else mark
+
+    def _usual(self) -> Usual | None:
+        """None until enough has been heard."""
+        if len(self._recent) < _USUAL_AFTER:
+            return None
+        return Usual(*map(float, np.median(self._recent, axis=0)))
 
 
 def measure(speech: np.ndarray, sample_rate: int) -> Sound | None:

@@ -1,5 +1,7 @@
+import tempfile
 import unittest
 import warnings
+from pathlib import Path
 
 import numpy as np
 
@@ -65,6 +67,17 @@ class ToneTest(unittest.TestCase):
         for _ in range(40):
             self.mark("It is done now", ".", _EXCITED)
         self.assertEqual(self.mark("It is done now", ".", _EXCITED), ".", "somebody who always talks like this")
+
+    def test_the_usual_voice_is_known_after_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "new", "voice.json")
+            self.voice = Voice(path)
+            self.get_used_to_it()
+            self.voice = Voice(path)
+            self.assertEqual(self.mark("It is done now", ".", _EXCITED), "!")
+            for _ in range(12):
+                self.mark("It is done now", ".", _EXCITED)
+            self.assertEqual(self.mark("It is done now", ".", _EXCITED), ".", "somebody else has taken over")
 
     def test_each_sentence_of_a_phrase_is_judged_by_its_own_words_and_sound(self):
         asked = []

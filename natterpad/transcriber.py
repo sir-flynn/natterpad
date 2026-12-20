@@ -150,8 +150,8 @@ class Review(NamedTuple):
 
 
 class Transcriber:
-    def __init__(self, model: WhisperModel) -> None:
-        self._voice = Voice()
+    def __init__(self, model: WhisperModel, voice: Voice | None = None) -> None:
+        self._voice = voice or Voice()
         self.use(model)
 
     def use(self, model: WhisperModel) -> None:

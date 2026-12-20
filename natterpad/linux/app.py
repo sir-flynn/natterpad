@@ -19,8 +19,10 @@ from ..popup import notice
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..tone import Voice
 from ..transcriber import Transcriber
 from ..updates.monitor import UpdateMonitor
+from ..usual_voice import VOICE_FILE
 from ..worker import dictation_worker
 from .focus import DesktopFocus
 from .instance import claim_instance
@@ -82,7 +84,7 @@ def main() -> None:
     loading = values(MODEL_SETTINGS)
     model = load_model()
     popup = HelperPopup()
-    transcriber = Transcriber(model)
+    transcriber = Transcriber(model, Voice(VOICE_FILE))
     session = make_sessions(jobs, popup, STALE_SECONDS[model.model.device])
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup)
     battery.start()

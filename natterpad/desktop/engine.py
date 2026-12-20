@@ -13,7 +13,9 @@ from ..dictation import Dictation
 from ..recording import Recording
 from ..sessions import Sessions
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..tone import Voice
 from ..transcriber import Transcriber
+from ..usual_voice import VOICE_FILE
 from ..worker import dictation_worker
 from .actions import Action
 from .look import Look, Status
@@ -101,7 +103,7 @@ class Engine(ABC):
         stale_seconds = STALE_SECONDS[model.model.device]
         self._session = self._make_sessions(self._make_live(jobs, stale_seconds), jobs, stale_seconds)
         self._on_sessions(self._session)
-        self._transcriber = Transcriber(model)
+        self._transcriber = Transcriber(model, Voice(VOICE_FILE))
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
                                   self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
