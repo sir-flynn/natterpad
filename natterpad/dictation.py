@@ -125,11 +125,15 @@ class Dictation:
         return time.monotonic() - self._typed_at < _ENTER_DELAY or any(not rec.complete for rec in self._maybe_here())
 
     def confirm(self) -> bool:
-        """Enter was pressed. True if it will be sent after the phrases that are still on their way to this window."""
+        """Enter was pressed. True if it was kept for after the phrases that are still on their way to this window.
+
+        It is then dropped if any of them has lost words, as the message would lack them.
+        """
         with self._typing:
-            for rec in reversed(self._maybe_here()):
+            here = self._maybe_here()
+            for rec in reversed(here):
                 if not rec.complete:
-                    rec.confirm = True  # _sync makes sure of the window before sending it
+                    rec.confirm = not any(other.cut_off for other in here)  # _sync checks the window before sending it
                     return True
         time.sleep(max(0.0, self._typed_at + _ENTER_DELAY - time.monotonic()))
         return False

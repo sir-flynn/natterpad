@@ -147,6 +147,15 @@ class EditTest(unittest.TestCase):
         self.session.settle(later, "", lambda: None)
         self.assertEqual(self.desktop.windows["first"], "And send it ")
 
+    def test_enter_does_not_send_a_phrase_begun_while_one_with_lost_words_waits(self):
+        self.session.lose_words(self.rec)
+        later = self.utterance()
+        self.assertTrue(self.session.confirm())
+        self.assertFalse(later.confirm)
+        self.session.finish_job(self.rec)
+        self.assertTrue(self.session.confirm())
+        self.assertTrue(later.confirm, "the user has seen by now what was typed")
+
     def test_cancel_takes_back_confirm(self):
         self.session.add_words(self.rec, "run the tests")
         self.session.confirm()
