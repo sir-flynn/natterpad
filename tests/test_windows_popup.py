@@ -14,11 +14,11 @@ import tkinter
 
 from PIL import ImageColor, ImageGrab
 
+from natterpad.battery import Battery, ask
 from natterpad.changes import mark_changes
-from natterpad.battery import Battery
 from natterpad.palette import POND, STRIPE, THROAT, TOAD
 from natterpad.popup import View, card, fade, plain
-from natterpad.windows.battery import ask
+from natterpad.windows.keypad_link import exchange
 from natterpad.windows.popup import LayeredPopup
 from natterpad.windows.popup_image import draw_popup
 from natterpad.windows.winapi import user32
@@ -98,7 +98,7 @@ class LayeredPopupTest(unittest.TestCase):
         self.assertFalse(self.visible())
 
     def test_no_battery_level_without_a_keypad(self):
-        self.assertIsNone(ask())
+        self.assertIsNone(ask(exchange))
 
 
 if __name__ == "__main__":

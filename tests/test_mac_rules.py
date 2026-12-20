@@ -15,9 +15,10 @@ if sys.platform == "win32":
     raise unittest.SkipTest("needs file locks")
 
 from natterpad import settings
+from natterpad.battery import ask
 from natterpad.macos import asked, instance
-from natterpad.macos.battery import ask
 from natterpad.macos.key_codes import CODES, TAB, leaves_text_alone
+from natterpad.macos.keypad_link import exchange
 from natterpad.macos.privacy_pages import control_page
 from natterpad.macos.python_helper import tracker_pipe
 from natterpad.macos.session import MacDictation
@@ -55,7 +56,7 @@ class NotYetTest(unittest.TestCase):
             settings.SETTINGS["display"].parse("popup")
         self.assertEqual(settings.SETTINGS["display"].parse("live"), "live")
         with self.assertRaisesRegex(OSError, "not on the Mac yet"):
-            ask()
+            ask(exchange)
 
 
 class PythonHelperTest(unittest.TestCase):

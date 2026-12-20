@@ -4,24 +4,24 @@ import logging
 import sys
 
 from . import names, report, settings
+from .battery import ask
 from .settings_watch import MODEL_SETTINGS
 from .terminal import Pen, use_colour
 from .updates.errors import UpdateError
 from .version import VERSION
 
 if sys.platform == "win32":
-    from .windows.battery import ask
+    from .windows.keypad_link import exchange
     from .updates.report import update
     from .windows.control import restart
 elif sys.platform == "darwin":
-    from .macos.battery import ask
+    from .macos.keypad_link import exchange
     from .macos.control import restart
     from .updates.report import update
 else:
-    from .linux.battery import ask
+    from .linux.keypad_link import exchange
     from .linux.control import restart
     from .linux.update import update
-
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -82,7 +82,7 @@ def _show_settings() -> None:
 
 def _show_battery() -> None:
     try:
-        battery = ask()
+        battery = ask(exchange)
     except PermissionError:
         raise OSError("not allowed to ask the keypad. Run ./install.sh again to allow it") from None
     if battery is None:

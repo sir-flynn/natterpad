@@ -21,6 +21,7 @@ _OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WI
 KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
 NO_KEY = "none"
 OFF = "off"
+UNCHANGED = "unchanged"
 _MOST_MINUTES = 1440
 _last_good: dict[Path, dict] = {}
 
@@ -84,6 +85,13 @@ def _minutes(value: str) -> str:
     return str(int(value))
 
 
+def _percent(value: str) -> str:
+    number = value.removesuffix("%")
+    if not number.isascii() or not number.isdigit() or not 1 <= int(number) <= 100:
+        raise ValueError("choose 1 to 100")
+    return str(int(number))
+
+
 @dataclass(frozen=True)
 class Setting:
     default: str
@@ -110,7 +118,10 @@ SETTINGS = {
     "gpu-sleep": Setting("5", _minutes, "minutes without dictation until GPU memory is freed, or off"),
 }
 
-
+if not MACOS:  # the Mac app can't talk to the keypad yet
+    SETTINGS["lights"] = Setting(UNCHANGED, _one_of("on", "keys", OFF, UNCHANGED),
+                                 "on, off, or keys to light each key only when it is used")
+    SETTINGS["light-level"] = Setting("100", _percent, "brightness in percent, when lights is on")
 if not WINDOWS and not MACOS:  # those take a whole phrase at once
     SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 

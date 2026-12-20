@@ -3,26 +3,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from natterpad import battery
-from natterpad.battery import Battery, question, read_reply
+from natterpad import battery, keypad_link
+from natterpad.battery import Battery, read_reply
 from natterpad.battery_monitor import BatteryMonitor, Warnings
 
 if sys.platform == "linux":
-    from natterpad.linux.battery import _find
+    from natterpad.linux.keypad_link import _find
 
 
 def reply(data="c80f5a00000001", header="81010201"):
-    return b"\x55" + battery._encrypt(bytes.fromhex(header + data).ljust(64, b"\0"))[:63]
+    return keypad_link.pack(bytes.fromhex(header + data))
 
 
 class ProtocolTest(unittest.TestCase):
     def test_question_matches_openvibekey(self):
         repeated = "3890c499a360aaad"
-        self.assertEqual(question().hex(), "55" + ("189309dbea8fc528" + repeated * 7)[:126])
+        self.assertEqual(keypad_link.pack(battery._QUESTION).hex(), "55" + ("189309dbea8fc528" + repeated * 7)[:126])
 
     def test_encryption_can_be_undone(self):
         data = bytes(range(64))
-        self.assertEqual(battery._decrypt(battery._encrypt(data)), data)
+        self.assertEqual(keypad_link._decrypt(keypad_link._encrypt(data)), data)
 
     def test_level(self):
         self.assertEqual(read_reply(reply()), Battery(90, True))
@@ -30,7 +30,7 @@ class ProtocolTest(unittest.TestCase):
 
     def test_anything_else_is_ignored(self):
         bad = {"empty": b"", "short": reply()[:-1], "other report": b"\x03" + reply()[1:],
-               "our own question": question(), "another answer": reply(header="81060201"),
+               "our own question": keypad_link.pack(battery._QUESTION), "another answer": reply(header="81060201"),
                "101 percent": reply("c80f6500000000"), "no voltage": reply("00005a00000000"),
                "odd charging state": reply("c80f5a00000007"), "noise": bytes([0x55, *range(63)])}
         for name, report in bad.items():

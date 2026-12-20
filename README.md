@@ -272,6 +272,8 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
 | `compute` | `automatic` | CTranslate2 compute type, such as `int8` |
 | `gpu-sleep` | `5` | Minutes without dictation until the speech model leaves the GPU, which frees about 1 GB there. It moves to ordinary memory, and is back a fraction of a second after you press the mic key. `off` keeps it on the GPU |
+| `lights` | `unchanged` | `on` keeps the dial and keys lit, `keys` lights each key only when it is used, and `off` turns them all off. `unchanged` leaves the keypad as it is. The keypad remembers your choice. Not on the Mac yet |
+| `light-level` | `100` | Brightness from 1 to 100 percent, when `lights` is `on`. Not on the Mac yet |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
@@ -307,7 +309,7 @@ Linux and Windows only. It is not on the Mac yet.
 
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
 
-If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to ask for the level was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
+If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ## Updates
 
@@ -443,7 +445,7 @@ English only.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
-- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only ever asks it for the battery level.
+- On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only asks it for the battery level and, if you choose a `lights` setting, reads and sets its lights.
 
 Please report security problems [privately](SECURITY.md).
 

@@ -9,9 +9,11 @@ from functools import partial
 
 from evdev import UInput
 
+from ..battery import ask
 from ..battery_monitor import BatteryMonitor
 from ..config import RESCAN_SECONDS, STALE_SECONDS
 from ..dictation import Dictation
+from ..lights import LightSetter
 from ..popup import notice
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
@@ -19,10 +21,10 @@ from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..transcriber import Transcriber
 from ..updates.monitor import UpdateMonitor
 from ..worker import dictation_worker
-from .battery import ask
 from .focus import DesktopFocus
 from .instance import claim_instance
 from .keypad import Keypad, find_keyboard
+from .keypad_link import exchange
 from .model import load_model
 from .old_name import claim_old_instance
 from .popup import HelperPopup
@@ -73,8 +75,9 @@ def main() -> None:
     popup = HelperPopup()
     transcriber = Transcriber(model)
     session = make_sessions(jobs, popup, STALE_SECONDS[model.model.device])
-    battery = BatteryMonitor(ask, lambda: session.busy, popup)
+    battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup)
     battery.start()
+    LightSetter(exchange, lambda: session.busy).start()
     watch(("display",), values(("display",)), session.choose)
     watch(MODEL_SETTINGS, loading, lambda: change_model(transcriber, session, popup))
     worker = threading.Thread(target=dictation_worker, daemon=True,

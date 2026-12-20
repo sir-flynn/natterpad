@@ -1,0 +1,92 @@
+"""Sets the keypad's lights. The keypad remembers them, so nothing is sent when they are right already."""
+import logging
+import time
+from collections.abc import Callable
+from typing import NamedTuple
+
+from .keypad_link import Exchange, pack, unpack
+from .settings import UNCHANGED, get
+from .settings_watch import watch
+
+log = logging.getLogger(__name__)
+
+_SETTINGS = ("lights", "light-level")
+_MODES = {"off": 0, "on": 1, "keys": 2}
+_BRIGHTEST = 21  # the keypad stores this for anything higher
+_QUESTION = bytes((0x01, 0x0B, 0x88, 0x01))
+_CHANGE = bytes((0x01, 0x0B, 0x88, 0x04))
+_RETRY = 30.0  # for a keypad that is asleep or not there
+
+
+class Lights(NamedTuple):
+    mode: int
+    level: int  # only used while all of them are on
+
+
+def wanted() -> Lights | None:
+    """None to leave them as they are."""
+    if (mode := get("lights")) == UNCHANGED:
+        return None
+    return Lights(_MODES[mode], max(1, round(_BRIGHTEST * int(get("light-level")) / 100)))
+
+
+def ask(exchange: Exchange) -> Lights | None:
+    return exchange(pack(_QUESTION), _read)
+
+
+def _read(report: bytes) -> Lights | None:
+    answer = unpack(report, _QUESTION)
+    return Lights(*answer[2:4]) if answer else None
+
+
+def _change(exchange: Exchange, *payload: int) -> None:
+    message = _CHANGE + bytes(payload)
+    exchange(pack(message), lambda report: unpack(report, message))
+
+
+class LightSetter:
+    """Follows the settings, between phrases."""
+
+    def __init__(self, exchange: Exchange, busy: Callable[[], bool]) -> None:
+        self._exchange = exchange
+        self._busy = busy
+        self._unanswered: tuple[Lights, float] | None = None  # what was wanted, and when to ask again
+
+    def start(self) -> None:
+        watch(_SETTINGS, [], self.apply)  # no settings are in use yet, so it begins with a look
+
+    def apply(self) -> bool:
+        """False to be called again."""
+        lights = wanted()
+        if lights is None:
+            return True
+        if self._busy() or (self._unanswered and self._unanswered[0] == lights
+                            and time.monotonic() < self._unanswered[1]):
+            return False
+        try:
+            now = self._set(lights)
+        except OSError as err:  # no permission, or no keypad
+            log.debug("the lights can't be set: %s", err)
+            now = None
+        if now is None:
+            self._unanswered = lights, time.monotonic() + _RETRY
+            return False
+        self._unanswered = None
+        if not _matches(now, lights):
+            log.warning("the keypad did not accept the lights setting")
+        return True
+
+    def _set(self, lights: Lights) -> Lights | None:
+        """The lights as they are afterwards, or None without an answer."""
+        now = ask(self._exchange)
+        if now is None or _matches(now, lights):
+            return now
+        if now.mode != lights.mode:
+            _change(self._exchange, 1, 0, lights.mode)
+        if lights.mode == _MODES["on"] and now.level != lights.level:
+            _change(self._exchange, 2, 0, 0, lights.level)
+        return ask(self._exchange)
+
+
+def _matches(now: Lights, lights: Lights) -> bool:
+    return now.mode == lights.mode and (lights.mode != _MODES["on"] or now.level == lights.level)

@@ -2,20 +2,23 @@
 import queue
 import time
 from collections.abc import Callable
+from functools import partial
 
+from ..battery import ask
 from ..battery_monitor import BatteryMonitor
 from ..desktop.actions import Action
 from ..desktop.engine import Engine
 from ..desktop.microphone import Microphone
 from ..desktop.model import Loaded, Report
 from ..dictation import Dictation
+from ..lights import LightSetter
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings import keys
-from .battery import ask
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
+from .keypad_link import exchange
 from .microphone import WASAPI
 from .model import load_model
 from .popup import LayeredPopup
@@ -36,7 +39,7 @@ class WindowsEngine(Engine):
 
     def _make_sessions(self, live: Dictation, jobs: queue.Queue, stale_seconds: float) -> Sessions:
         popup = LayeredPopup()
-        self._battery = BatteryMonitor(ask, lambda: self._session.busy, popup, self._show_battery)
+        self._battery = BatteryMonitor(partial(ask, exchange), lambda: self._session.busy, popup, self._show_battery)
         return Sessions(live, PopupDictation(jobs, self._typer, self._focus, self._record, stale_seconds, popup))
 
     def _phrase_done(self) -> None:
@@ -44,6 +47,7 @@ class WindowsEngine(Engine):
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
         self._battery.start()
+        LightSetter(exchange, lambda: self._session.busy).start()
         self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
         KeyboardHook(self._keys).start()
 
