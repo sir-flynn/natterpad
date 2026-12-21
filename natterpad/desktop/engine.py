@@ -227,7 +227,7 @@ class Engine(ABC):
         if silent or self._release_missed():
             if self._session.listening:
                 log.warning("recording stopped, as %s",
-                            "no sound came from the microphone" if silent else "the talk key's release was missed")
+                            "no sound came from the microphone" if silent else "the talk key seems to have been let go")
             self._release()
 
     def _show_download(self, what: str, done: int, total: int) -> None:

@@ -28,9 +28,12 @@ class LinuxModelTest(unittest.TestCase):
 
     def test_uses_a_smaller_model_on_the_cpu_without_one(self):
         on_cpu = [(CPU_MODEL, "cpu", "int8", CPU_REVISION)]
-        for chosen in ({}, {"NATTERPAD_DEVICE": "cuda"}, {"NATTERPAD_COMPUTE": "int8_float16"}):
+        for chosen in ({}, {"NATTERPAD_COMPUTE": "int8_float16"}):
             with self.subTest(chosen), self.assertLogs("natterpad.linux.model", "WARNING"):
                 self.assertEqual(self.load(0, **chosen), on_cpu)
+
+    def test_choosing_the_gpu_insists_on_it(self):
+        self.assertEqual(self.load(0, NATTERPAD_DEVICE="cuda"), [(PINNED_MODEL, "cuda", "int8_float16", PINNED_REVISION)])
 
     def test_the_cpu_can_be_chosen(self):
         self.assertEqual(self.load(1, NATTERPAD_DEVICE="cpu", NATTERPAD_COMPUTE="float32"),

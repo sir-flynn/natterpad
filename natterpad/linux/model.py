@@ -31,8 +31,9 @@ def load_model() -> WhisperModel:
 
 
 def _use_gpu() -> bool:
-    if chosen("device") == "cpu":
-        return False
+    """Choosing cuda insists on the GPU: without one, loading fails and the service tries again."""
+    if device := chosen("device"):
+        return device == "cuda"
     if ctranslate2.get_cuda_device_count() > 0:
         return True
     log.warning("no NVIDIA GPU with a working driver was found; using the CPU")

@@ -201,7 +201,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 **Nothing happens when you hold the mic key:** choose **Open log** from the tray icon and look at its end.
 
-- No `recording from` line: the key didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
+- Neither `recording from` nor `microphone not available`: the key didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
 - `no words were heard`: the key works. At 0% of full volume the microphone was silent, so check the setting below.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
@@ -287,7 +287,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 
-On Linux and Windows, `automatic` means an NVIDIA GPU if there is one with a working driver, and otherwise the CPU. The CPU uses `small.en`, a smaller model. If words still appear too slowly, try `natterpad settings set model base.en`.
+On Linux and Windows, `automatic` means an NVIDIA GPU if there is one with a working driver, and otherwise the CPU. On Linux, `cuda` never falls back to the CPU. The CPU uses `small.en`, a smaller model. If words still appear too slowly, try `natterpad settings set model base.en`.
 
 Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
 
