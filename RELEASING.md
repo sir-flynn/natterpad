@@ -36,12 +36,6 @@ PUBLIC_KEYS: tuple[str, ...] = ("<release public key>", "<spare public key>")
 
 **6. Delete the key files** once the backups work: `rm -r "$XDG_RUNTIME_DIR/natterpad-keys"`.
 
-## The first release
-
-- It has to be **0.2.0** or higher. Copies from before already call themselves 0.1.0, so they would not see a 0.1.0 as new.
-- Everyone who installed before the keys were added has to update by hand once, because their copy has none. Say so in the release's notes, with a link to the README's [Updates](README.md#updates).
-- In the README, change step 2 of both installs to link to [the latest release](https://github.com/sir-flynn/natterpad/releases/latest), and remove the note in Updates that there is no release yet.
-
 ## Release a version
 
 1. Set the same new version, such as `0.2.0`, in `pyproject.toml` and `natterpad/version.py`. Run `uv lock`, and merge to `main`.

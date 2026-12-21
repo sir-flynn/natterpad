@@ -177,8 +177,8 @@ This replaces the old service and `vibekey` command, and moves your settings, na
 For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
-2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Setup`.
-3. Run `Natterpad-Setup-<version>.exe`. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**. It looks for an NVIDIA GPU and tells you how much Natterpad will download.
+2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-Setup-<version>.exe`.
+3. Run it. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**. It looks for an NVIDIA GPU and tells you how much Natterpad will download.
 4. Wait for the toad near the clock to turn green and open its eyes. The first start downloads what your computer needs:
 
 | | With an NVIDIA GPU | Without |
@@ -213,7 +213,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26, not 14, with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
-2. There is no release yet. Sign in to GitHub, open the latest successful [CI run on `main`](https://github.com/sir-flynn/natterpad/actions/workflows/ci.yml?query=event%3Apush+branch%3Amain+is%3Asuccess), and download and unzip `Natterpad-Mac`.
+2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-<version>-Apple-silicon.dmg`.
 3. Open the `.dmg` file and drag Natterpad to **Applications**.
 4. Open Natterpad from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
 5. Allow the two permissions below when asked. Natterpad restarts itself after the second one.
@@ -326,7 +326,7 @@ Linux and Windows only. When you reach 1,000 words in a day, a small pop-up cong
 
 ## Updates
 
-**There is no release yet,** so Natterpad has nothing to update to. Until the first one, [update by hand](#update-by-hand). After that, Natterpad tells you once about each new version, and installs nothing until you ask for it:
+Natterpad tells you once about each new version, and installs nothing until you ask for it:
 
 - **Linux:** run `natterpad update`. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If that fails, the old version is put back. If Natterpad runs as a service, that includes a new version that doesn't start. It refuses to touch a folder with your own changes in it, and asks for your password only if the release changes what `install.sh` sets up.
 - **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. If it isn't there, choose **Check for updates** first. On a Mac you then have to [allow the permissions again](#install-on-a-mac).

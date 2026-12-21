@@ -60,7 +60,7 @@ class RollbackTest(LinuxUpdateCase):
         self.calls()
         self.script_sudo(f'[ "$1" != install ] || [ -e {self.home}/allowed ]')
         self.release(**{"deploy/70-natterpad.rules": "# new\n"})
-        self.refuse("Going back to 0.1.0 isn't finished: install.sh failed")
+        self.refuse(f"Going back to {VERSION} isn't finished: install.sh failed")
         calls = self.calls()
         self.assertEqual(calls[:2], [SUDO, SYNC])
         self.assertEqual(calls[-3:], [*RESTART, FORGET], "it runs again although install.sh failed")

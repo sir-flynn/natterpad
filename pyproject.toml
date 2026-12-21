@@ -3,7 +3,7 @@ Repository = "https://github.com/sir-flynn/natterpad"
 
 [project]
 name = "natterpad"
-version = "0.1.0"
+version = "0.2.0"
 description = "Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)"
 readme = "README.md"
 license = "MIT"
