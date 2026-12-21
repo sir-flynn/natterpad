@@ -111,7 +111,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
-- An NVIDIA GPU with about 1.3 GB of free memory. It can run on the [CPU](#settings), but much more slowly.
+- An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
 - Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
@@ -153,7 +153,7 @@ uv sync --locked
 
 `install.sh` asks for your password to add a udev rule, then installs and starts a user service. The service runs from this folder, so run `./install.sh` again if you move it.
 
-The first start downloads the speech model (about 1.6 GB) from Hugging Face. Watch the log until it says `dictation ready`:
+The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0.5 GB without an NVIDIA GPU. Watch the log until it says `dictation ready`:
 
 ```bash
 journalctl --user -u natterpad -f
@@ -195,9 +195,14 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 **Limits:**
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
-- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them.
+- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them. Keys sent by other programs count too, as Ulanzi Studio may send the keypad's keys itself while it is open.
 - If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
+
+**Nothing happens when you hold the mic key:** choose **Open log** from the tray icon and look at its end.
+
+- No `recording from` line: the key didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
+- `no words were heard`: the key works. At 0% of full volume the microphone was silent, so check the setting below.
 
 **Microphone not available:** replug the dongle, and check that Settings > Privacy & security > Microphone lets desktop apps use the microphone.
 
@@ -282,7 +287,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 
-On Linux, `automatic` means an NVIDIA GPU, so run `natterpad settings set device cpu` if you don't have one.
+On Linux and Windows, `automatic` means an NVIDIA GPU if there is one with a working driver, and otherwise the CPU. The CPU uses `small.en`, a smaller model. If words still appear too slowly, try `natterpad settings set model base.en`.
 
 Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
 
@@ -429,7 +434,7 @@ Yes. [Hold the keypad 3 to 5 cm from your mouth](#can-i-dictate-by-whispering). 
 
 ### Can I use it without an NVIDIA GPU?
 
-Yes, on the [CPU](#settings), but words appear much more slowly. AMD and Intel GPUs are not supported.
+Yes. Natterpad then uses the [CPU](#settings) by itself, with a smaller speech model. Words appear more slowly and are less accurate. AMD and Intel GPUs are not supported.
 
 ### Can I use another microphone or keypad?
 
@@ -450,7 +455,7 @@ English only.
 - If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
 - On Linux it can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped.
+- On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped. Programs that you run can also press F13 and so start a recording, which the toad shows as usual.
 - On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.

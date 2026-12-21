@@ -133,13 +133,19 @@ class TypingTest(unittest.TestCase):
 
 
 class HookTest(unittest.TestCase):
-    def test_f13_is_seen_and_injected_keys_are_not(self):
-        seen, ignored = queue.Queue(), queue.Queue()
-        KeyboardHook(KeyFilter(ignored.put, "F13", "F14", lambda: False)).start()
-        KeyboardHook(KeyFilter(seen.put, "F13", "F14", lambda: False), ignore_injected=False).start()
+    def test_keys_from_other_programs_are_seen_and_our_own_are_not(self):
+        """Ulanzi Studio may send the keypad's keys itself while it is open."""
+        seen = queue.Queue()
+        KeyboardHook(KeyFilter(seen.put, "F13", "F14", lambda: False)).start()
         _send(_tap(0x7C, 0x64))
-        self.assertEqual([seen.get(timeout=2), seen.get(timeout=2)], [Action.PRESS, Action.RELEASE])
-        self.assertTrue(ignored.empty())
+        theirs = _tap(0x7C, 0x64)
+        for event in theirs:
+            event.union.ki.dwExtraInfo = 0
+        _send([theirs[0]])
+        self.assertEqual(seen.get(timeout=2), Action.PRESS)
+        self.assertTrue(seen.empty(), "our own F13 was ignored")
+        _send([theirs[1]])
+        self.assertEqual(seen.get(timeout=2), Action.RELEASE)
 
 
 class ModelNamesTest(unittest.TestCase):

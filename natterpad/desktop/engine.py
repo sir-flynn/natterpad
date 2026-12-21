@@ -223,7 +223,11 @@ class Engine(ABC):
 
     def _check_recording(self) -> None:
         """Stop when the dongle is gone, or when the key is no longer held."""
-        if self._microphone.silent() or self._release_missed():
+        silent = self._microphone.silent()
+        if silent or self._release_missed():
+            if self._session.listening:
+                log.warning("recording stopped, as %s",
+                            "no sound came from the microphone" if silent else "the talk key's release was missed")
             self._release()
 
     def _show_download(self, what: str, done: int, total: int) -> None:

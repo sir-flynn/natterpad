@@ -4,6 +4,8 @@ import queue
 import time
 from collections.abc import Callable
 
+import numpy as np
+
 from .config import (
     MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, SAMPLE_RATE, TAIL_SECONDS,
 )
@@ -70,6 +72,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         if rec.aborted:
             return
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
+            log.info("the talk key was let go too soon for a phrase")
             session.revert(rec)
             return
         pump(True)
@@ -77,6 +80,9 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         review = transcriber.review(samples) if is_on("correction") else Review("", 0, 0)
         rec.opening = review.opening
         seconds = len(samples) / SAMPLE_RATE
+        if not (review.text or rec.text):
+            log.info("no words were heard in %.1fs of sound, at %.0f%% of full volume", seconds,
+                     100 * float(np.abs(samples).max()))
         session.settle(rec, review.text, lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers,
                                                                rec.retyped))
         return
@@ -125,7 +131,8 @@ def _wake(rec: Recording, transcriber: Transcriber, on_room: Callable[[str | Non
     tell_at = time.monotonic() + _WAKE_SECONDS
     while True:
         try:
-            transcriber.wake()
+            if transcriber.wake():
+                log.info("the speech model is awake")
             if told:
                 on_room(None)
             return

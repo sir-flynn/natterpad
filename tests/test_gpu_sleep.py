@@ -64,8 +64,10 @@ class GpuSleepTest(unittest.TestCase):
         with mock.patch.object(worker, "stream_utterance", lambda *_: heard.append(self.transcriber.awake)):
             self.start(jobs, mock.Mock(), done.set, self.fail)
             self.wait_for(lambda: not self.transcriber.awake)
-            jobs.put(phrase(released=True))
-            self.assertTrue(done.wait(5))
+            with self.assertLogs("natterpad.worker", "INFO") as logs:
+                jobs.put(phrase(released=True))
+                self.assertTrue(done.wait(5))
+        self.assertIn("INFO:natterpad.worker:the speech model is awake", logs.output)
         self.assertEqual(heard, [True])
         self.wait_for(lambda: not self.transcriber.awake)
 

@@ -2,6 +2,8 @@
 
 Every key press on the computer waits for the callback, so it only classifies the
 event. Windows silently removes a hook that is too slow, so it is renewed regularly.
+
+Keys sent by other programs count too: Ulanzi Studio may send the keypad's keys itself while it is open.
 """
 import ctypes
 import logging
@@ -11,7 +13,7 @@ from ctypes import wintypes
 
 from .key_filter import KeyFilter
 from .winapi import (
-    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, THREAD_PRIORITY_TIME_CRITICAL,
+    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, OWN_KEYS, THREAD_PRIORITY_TIME_CRITICAL,
     WH_KEYBOARD_LL, WM_KEYUP, WM_SYSKEYUP, WM_TIMER, kernel32, user32,
 )
 
@@ -25,9 +27,8 @@ _DOWN = 0x8000
 
 
 class KeyboardHook:
-    def __init__(self, keys: KeyFilter, ignore_injected: bool = True) -> None:
+    def __init__(self, keys: KeyFilter) -> None:
         self._keys = keys
-        self._ignored_flags = LLKHF_INJECTED if ignore_injected else 0
         self._callback = HOOKPROC(self._on_event)  # kept so it is not garbage collected
         self._hook = None
         self._error: OSError | None = None
@@ -70,7 +71,7 @@ class KeyboardHook:
     def _on_event(self, code: int, message: int, address: int) -> int:
         if code == 0:
             event = ctypes.cast(address, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
-            if not event.flags & self._ignored_flags and self._keys.handle(
+            if event.dwExtraInfo != OWN_KEYS and self._keys.handle(
                 event.vkCode, message not in (WM_KEYUP, WM_SYSKEYUP), event.time,
                 alt=bool(event.flags & LLKHF_ALTDOWN), win=any(map(user32.GetAsyncKeyState, _WINDOWS_KEYS)),
                 shift_or_ctrl=any(user32.GetAsyncKeyState(key) & _DOWN for key in _SHIFT_AND_CTRL),

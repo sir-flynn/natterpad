@@ -204,10 +204,12 @@ class Transcriber:
         model.unload_model(to_cpu=True)
         return True
 
-    def wake(self) -> None:
-        """Put the model back on the GPU. Raises RuntimeError if it doesn't fit."""
-        if not self.awake:
-            self._model.model.load_model()
+    def wake(self) -> bool:
+        """Put the model back on the GPU. False if it was there. Raises RuntimeError if it doesn't fit."""
+        if self.awake:
+            return False
+        self._model.model.load_model()
+        return True
 
     def extend(self, audio: np.ndarray, committed_until: float, final: bool) -> tuple[str, float]:
         """Typeable text that is new since committed_until, and the new watermark."""

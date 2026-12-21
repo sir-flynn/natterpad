@@ -7,7 +7,8 @@ from unittest import mock
 
 from natterpad.config import TAIL_SECONDS
 
-_SOUND_DEVICE = SimpleNamespace(RawInputStream=mock.Mock(), PortAudioError=OSError)
+_SOUND_DEVICE = SimpleNamespace(RawInputStream=mock.Mock(), PortAudioError=OSError,
+                                query_devices=lambda _index: {"name": "Microphone (AU05)"})
 with mock.patch.dict(sys.modules, sounddevice=_SOUND_DEVICE):
     from natterpad.desktop.microphone import AudioSystem, Microphone
 

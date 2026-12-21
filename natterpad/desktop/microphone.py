@@ -72,6 +72,7 @@ class Microphone:
             if device is None:
                 continue
             try:
+                log.info("recording from %s", sd.query_devices(device)["name"])
                 return Recording(partial(self._open, device))
             except sd.PortAudioError as err:
                 log.warning("cannot open the microphone (%s): %s", attempt, err)

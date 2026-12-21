@@ -5,7 +5,7 @@ import time
 
 from ..desktop.typer import RememberingTyper
 from .focus import WindowsFocus, held_modifiers, shift_held
-from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, user32
+from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ class Typer(RememberingTyper):
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
     event = INPUT(type=INPUT_KEYBOARD)
-    event.union.ki = KEYBDINPUT(wVk=vk, wScan=scan, dwFlags=flags)
+    event.union.ki = KEYBDINPUT(wVk=vk, wScan=scan, dwFlags=flags, dwExtraInfo=OWN_KEYS)
     return event
 
 
