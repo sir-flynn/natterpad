@@ -10,6 +10,10 @@ MAX_RECORDING_SECONDS = 600.0  # a stuck key must not record for ever
 # The default model is pinned to one commit, so an upstream change is never picked up unseen.
 PINNED_MODEL = "dropbox-dash/faster-whisper-large-v3-turbo"
 PINNED_REVISION = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+# Without an NVIDIA GPU, that one is too slow on most processors for words to appear while you talk.
+CPU_MODEL = "Systran/faster-whisper-small.en"
+CPU_REVISION = "d1d751a5f8271d482d14ca55d9e2deeebbae577f"
+CPU_THREADS = min(8, max(4, (os.cpu_count() or 4) // 2))  # more than CTranslate2 uses by default
 WHISPER_LANGUAGE = "en"
 
 RESCAN_SECONDS = 2.0
