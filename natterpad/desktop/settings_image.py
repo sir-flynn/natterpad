@@ -16,6 +16,7 @@ _TOP, _HEAD, _ROW = 120, 44, 50
 _CHOICE_HEIGHT = 28
 _RIGHT_COLUMN = "Natterpad"  # the first panel there
 
+
 class Row(NamedTuple):
     setting: str
     label: str
@@ -36,7 +37,7 @@ _PANELS = (
     ("Keypad", (
         Row("lights", "Lights", "of the keys and the dial", (("on", "On"), ("keys", "When used"), ("off", "Off"))),
         Row("light-level", "Brightness", "max uses more battery", (("low", "Low"), ("high", "High"), ("max", "Max"))),
-        Row("talk-light", "Brighter while I talk", "back a minute later", _SWITCH),
+        Row("talk-light", "Brighter while I talk", "may wear the keypad's memory in time", _SWITCH),
         Row("dial", "Dial moves by", "one click to the left or right", (("word", "Word"), ("letter", "Letter"))),
     )),
     ("Natterpad", (
@@ -49,12 +50,12 @@ _PANELS = (
 )
 
 
-def draw_settings(fonts: Fonts, scale: float) -> tuple[Image.Image, str, list[Click]]:
+def draw_settings(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Image, str, list[Click]]:
     """The picture, its text for screen readers, and what can be clicked, in points."""
     canvas = Canvas(WIDTH, HEIGHT, POND, fonts, scale)
     canvas.picture(_EDGE, 26, draw_shapes(toad(), canvas.px(78)))
     canvas.text(_EDGE + 96, 53, "Settings", 34, THROAT, bold=True)
-    canvas.text(_EDGE + 97, 88, "Changes work at once.", 16, QUIET)
+    canvas.text(_EDGE + 97, 88, problem or "Changes work at once.", 16, STRIPE if problem else QUIET)
     clicks: list[Click] = []
     left, top = _EDGE, _TOP
     for title, rows in _PANELS:
@@ -66,7 +67,7 @@ def draw_settings(fonts: Fonts, scale: float) -> tuple[Image.Image, str, list[Cl
         clicks += _panel(canvas, left, top, title, rows)
         top += _HEAD + len(rows) * _ROW + 8 + _GAP
     clicks += _more(canvas, left, top)
-    return canvas.image, _as_text(), clicks
+    return canvas.image, "\n".join([*([problem] if problem else []), _as_text()]), clicks
 
 
 def _here(rows: tuple[Row, ...]) -> list[Row]:
@@ -99,9 +100,16 @@ def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row])
         canvas.line(left + _PAD, left + _PANEL - _PAD, middle - _ROW / 2, GRASS)
         fixed = overridden(row.setting)
         canvas.text(left + _PAD, middle - 9, row.label, 14, THROAT)
-        canvas.text(left + _PAD, middle + 10, "set by an environment variable" if fixed else row.hint, 12, QUIET)
+        canvas.text(left + _PAD, middle + 10, _hint(row, fixed), 12, QUIET)
         clicks += _choices(canvas, left + _PANEL - _PAD, middle, row, fixed)
     return clicks
+
+
+def _hint(row: Row, fixed: bool) -> str:
+    if fixed:
+        return "set by an environment variable"
+    value = get(row.setting)  # which may have been typed in a terminal, where more is possible
+    return row.hint if value in dict(row.choices) else f"now set to {value}"
 
 
 def _choices(canvas: Canvas, right: float, middle: float, row: Row, fixed: bool) -> list[Click]:

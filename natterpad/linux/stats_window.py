@@ -22,6 +22,7 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
 _BARS = 100  # points, more than the title bar and the desktop's own bars need
 _CHECK_MS = 250
+_PAGES = ("stats", "settings")
 
 
 class Details(Gtk.Widget):
@@ -73,7 +74,7 @@ class StatsView(Gtk.Overlay):
             pointer.connect(event, lambda _pointer, x, y: self._follow(x, y))
         pointer.connect("leave", lambda _pointer: self._details.point(None))
         press = Gtk.GestureClick()
-        press.connect("pressed", lambda _press, _count, x, y: self._click(x, y))
+        press.connect("pressed", lambda _press, count, x, y: count == 1 and self._click(x, y))
         self.set_child(self._room)
         self.add_overlay(self._picture)
         self.add_overlay(self._details)
@@ -113,8 +114,9 @@ class StatsWindow(Gtk.ApplicationWindow):
         self._room: list[float] = []  # what the newest picture was asked to fit
         self._view: StatsView | None = None
         self._page = "stats"
+        self._drawn_page = ""  # the last one that was drawn, or that could not be
         self._files: list[str] = []  # unknown until the first picture is there
-        self._clicked: list[str] = []  # what still has to be done
+        self._clicked: list[list[str]] = []  # what still has to be done
         self._seen: list = []
         self._drawing = False
         keys = Gtk.ShortcutController()
@@ -146,32 +148,39 @@ class StatsWindow(Gtk.ApplicationWindow):
             self._view = self._view or StatsView(self._click)
             self._view.fill(screen)
             self.set_child(self._view)
-            self._files, self._seen = screen["files"], screen["state"]
+            self._files, self._seen, self._drawn_page = screen["files"], screen["state"], self._page
         elif not self._view:
             self.set_child(Gtk.Label(label="The stats could not be drawn. To see them, run natterpad stats in a "
                                      "terminal.", margin_top=40, margin_bottom=40, margin_start=40, margin_end=40))
 
     def _click(self, action: list[str]) -> None:
-        self._clicked = action
+        if action[0] == "page":
+            self._page, self._drawn_page = action[1], ""
+        else:
+            self._clicked.append(action)
         self._check()
 
     def _check(self) -> bool:
         """Has new figures drawn on another thread, as the window would not respond meanwhile."""
-        if self._files and not self._drawing and (self._clicked or _saved_state(self._files) != self._seen):
+        if self._files and not self._drawing and (self._clicked or self._page != self._drawn_page
+                                                  or _saved_state(self._files) != self._seen):
             clicked, self._clicked = self._clicked, []
             self._drawing = True
-            threading.Thread(target=self._draw_again, args=(self._room, [self._page, *clicked]), daemon=True).start()
+            threading.Thread(target=self._draw_again, args=(self._room, self._page, clicked), daemon=True).start()
         return GLib.SOURCE_CONTINUE
 
-    def _draw_again(self, room: list[float], asked: list[str]) -> None:
+    def _draw_again(self, room: list[float], page: str, clicked: list[list[str]]) -> None:
         state = _saved_state(self._files)
-        screen = _drawn(self._draw, [*room, *asked])
-        GLib.idle_add(self._finish, room, screen, screen["state"] if screen else state)
+        screen = _drawn(self._draw, [*room, page, *map(json.dumps, clicked)])
+        GLib.idle_add(self._finish, room, page, screen, screen["state"] if screen else state)
 
-    def _finish(self, room: list[float], screen: dict | None, state: list) -> None:
-        self._drawing, self._seen = False, state
-        self._page = screen["page"] if screen else self._page
-        if screen and room is self._room:  # otherwise a newer picture was shown meanwhile
+    def _finish(self, room: list[float], page: str, screen: dict | None, state: list) -> None:
+        """An outdated picture changes nothing, so that _check has another one drawn if that is still needed."""
+        self._drawing = False
+        if room is not self._room or page != self._page:
+            return
+        self._seen, self._drawn_page = state, page
+        if screen:
             self._view.fill(screen)
 
 
@@ -217,7 +226,8 @@ def _scale(shown_on: Gdk.Monitor | Gdk.Surface) -> float:
 def _open(app: Gtk.Application, line: Gio.ApplicationCommandLine) -> int:
     """Also called when this is run again, with the page that was asked for then."""
     window = app.get_active_window() or StatsWindow(app, sys.argv[3:])
-    window.open(line.get_arguments()[1])
+    page = line.get_arguments()[-1]
+    window.open(page if page in _PAGES else _PAGES[0])  # other programs can send anything
     return 0
 
 

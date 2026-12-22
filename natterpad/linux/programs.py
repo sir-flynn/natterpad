@@ -1,8 +1,10 @@
 """Opens files and terminals for the tray menu."""
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
+from ..settings import SETTINGS, Setting
 from .helper import SYSTEM_PYTHON, script
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,8 +57,14 @@ def _launch(token: str, *command: str, folder: Path = Path.home()) -> None:
     """
     result = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--property=KillMode=process",
                              f"--working-directory={folder}",
-                             *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), "--",
+                             *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), *_overrides(), "--",
                              *(part.replace("$", "$$") for part in command)],
                             capture_output=True, text=True)
     if result.returncode:
         raise OSError(f"{command[0]} could not be opened: {result.stderr.strip()}")
+
+
+def _overrides() -> list[str]:
+    """Settings from the environment of our service, which a unit of its own would not know about."""
+    variables = map(Setting.variable, SETTINGS)
+    return [f"--setenv={variable}={os.environ[variable]}" for variable in variables if variable in os.environ]

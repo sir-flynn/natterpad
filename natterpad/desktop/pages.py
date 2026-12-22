@@ -1,4 +1,5 @@
 """What a page of the window shows, and what a click on it does."""
+import logging
 from collections.abc import Callable
 from typing import NamedTuple
 
@@ -12,6 +13,11 @@ from .stats_screen import draw_saved
 from .stats_tips import Tip
 
 
+log = logging.getLogger(__name__)
+
+_LONGEST = 80  # characters of a problem that fit beside the toad
+
+
 class Screen(NamedTuple):
     """The areas are in the pixels of the picture."""
     picture: Image.Image
@@ -20,12 +26,13 @@ class Screen(NamedTuple):
     clicks: list[Click]
 
 
-def draw_page(page: Page, fonts: Fonts, scale: float) -> Screen:
+def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "") -> Screen:
+    """problem is why the last click had no effect. Only the settings have clicks that can fail."""
     if page is Page.STATS:
         picture, text, tips = draw_saved(fonts, scale)
         clicks = []
     else:
-        picture, text, clicks = draw_settings(fonts, scale)
+        picture, text, clicks = draw_settings(fonts, scale, problem)
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
     tabs = draw_tabs(canvas, page)
@@ -34,13 +41,18 @@ def draw_page(page: Page, fonts: Fonts, scale: float) -> Screen:
                                         for click in (*clicks, *tabs)])
 
 
-def perform(action: tuple[str, ...], page: Page, open_file: Callable[[str], None]) -> Page:
-    """Returns the page to show next. open_file is given "names" or "settings"."""
-    match action:
-        case "page", name:
-            return Page(name)
-        case "set", name, value:
-            settings.change(name, value)
-        case "open", what:
-            open_file(what)
-    return page
+def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
+    """Returns why it had no effect, if so. open_file is given "names" or "settings". Never raises for a bad file."""
+    try:
+        match action:
+            case "set", name, value:
+                settings.change(name, value)
+            case "open", what:
+                open_file(what)
+    except ValueError as err:
+        log.warning("a click had no effect: %s", err)
+        return "The settings file is damaged. To start again, run natterpad settings reset in a terminal."
+    except OSError as err:
+        log.warning("a click had no effect: %s", err)
+        return f"That didn't work: {err.strerror or err}"[:_LONGEST]
+    return ""

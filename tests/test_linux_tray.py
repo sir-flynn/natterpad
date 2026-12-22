@@ -54,10 +54,11 @@ class StateTest(unittest.TestCase):
 
     def test_the_menu_offers_what_is_possible(self):
         self.assertEqual(labels(_READY), ["Ready on the GPU", "Check for updates", "", "Stats", "Settings",
-                                          "Edit names", "Open log", "Restart", "Quit"])
+                                          "All settings", "Edit names", "Open log", "Restart", "Quit"])
         state = _READY._replace(battery=Battery(60, True), update=Version(1, 2, 3), is_service=False)
         self.assertEqual(labels(state), ["Ready on the GPU", "Keypad battery: 60%, charging", "Update to 1.2.3",
-                                         "What's new in 1.2.3", "", "Stats", "Settings", "Edit names", "Quit"])
+                                         "What's new in 1.2.3", "", "Stats", "Settings", "All settings",
+                                         "Edit names", "Quit"])
         self.assertIsNone(state._replace(checking=True).menu()[2].item)
 
     def test_the_rows_keep_their_places(self):
@@ -230,11 +231,22 @@ class ActionTest(unittest.TestCase):
             self.assertTrue(command[2].endswith("/stats_window.py"), command)
             self.assertEqual((command[4], command[-1]), (item, "natterpad.linux.stats_picture"))
 
+    def test_all_settings_open_in_a_terminal(self):
+        command = self.run_item(Item.ALL_SETTINGS)
+        self.assertEqual((command[0], command[-1]), ("gnome-terminal", "settings"))
+
     def test_without_gtk_they_open_in_a_terminal(self):
         self.gtk = False
         for item in (Item.STATS, Item.SETTINGS):
             command = self.run_item(item)
             self.assertEqual((command[0], command[-1]), ("gnome-terminal", item))
+
+    def test_the_window_knows_the_settings_of_the_service(self):
+        with mock.patch.dict(programs.os.environ, {"NATTERPAD_DIAL": "letter", "NATTERPAD_OTHER": "private"}):
+            self.run_item(Item.SETTINGS)
+        command = self.run_mock.call_args.args[0]
+        self.assertIn("--setenv=NATTERPAD_DIAL=letter", command)
+        self.assertNotIn("private", " ".join(command))
 
     def test_systemd_leaves_variables_to_the_shell(self):
         self.gtk = False

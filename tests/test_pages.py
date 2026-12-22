@@ -41,7 +41,7 @@ class PagesTest(unittest.TestCase):
 
     def test_every_choice_can_be_saved_and_is_then_the_chosen_one(self):
         for _, name, value in [action for action in self.actions(Page.SETTINGS) if action[0] == "set"]:
-            self.assertIs(perform(("set", name, value), Page.SETTINGS, None), Page.SETTINGS)
+            self.assertEqual(perform(("set", name, value), None), "")
             self.assertEqual(settings.get(name), value)
             self.assertNotIn(("set", name, value), self.actions(Page.SETTINGS))
 
@@ -54,10 +54,10 @@ class PagesTest(unittest.TestCase):
             self.assertNotIn(("set", "stats"), [action[:2] for action in self.actions(Page.SETTINGS)])
 
     def test_the_tabs_and_the_buttons(self):
-        self.assertIs(perform(("page", "settings"), Page.STATS, None), Page.SETTINGS)
+        self.assertIn(("page", "settings"), self.actions(Page.STATS))
         self.assertIn(("page", "stats"), self.actions(Page.SETTINGS))
         opened = []
-        perform(("open", "names"), Page.SETTINGS, opened.append)
+        perform(("open", "names"), opened.append)
         self.assertEqual(opened, ["names"])
 
     def test_a_click_shows_with_the_next_drawing(self):
@@ -69,7 +69,28 @@ class PagesTest(unittest.TestCase):
         watch._drawing.join(10)
         self.assertIn("Count my words: Off", watch.newer().text)
 
-    def test_a_damaged_file_only_leaves_the_click_without_effect(self):
+    def test_a_value_without_a_button_is_told(self):
+        settings.change("gpu-sleep", "10")
+        with mock.patch.object(settings_image, "_hint", wraps=settings_image._hint) as hint:
+            draw_page(Page.SETTINGS, None, 1.0)
+            row = next(call.args[0] for call in hint.call_args_list if call.args[0].setting == "gpu-sleep")
+        self.assertEqual(settings_image._hint(row, False), "now set to 10")
+
+    def test_a_double_click_opens_one_terminal(self):
+        opened = []
+        watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, opened.append)
+        area = next(click.area for click in watch.draw().clicks if click.action == ("open", "settings"))
+        for _ in range(2):
+            watch.click(area[0] + 1, area[1] + 1)
+        self.assertEqual(opened, ["settings"])
+
+    def test_a_program_that_is_missing_is_told(self):
+        def fail(_what):
+            raise OSError("no terminal app was found")
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(perform(("open", "settings"), fail), "That didn't work: no terminal app was found")
+
+    def test_a_damaged_file_is_told_and_kept(self):
         watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)
         self.path.write_text("{")
         area = next(click.area for click in watch.draw().clicks if click.action[0] == "set")
@@ -77,6 +98,9 @@ class PagesTest(unittest.TestCase):
             watch.click(area[0] + 1, area[1] + 1)
         self.assertIn("damaged", logs.output[-1])
         self.assertEqual(self.path.read_text(), "{")
+        self.assertIsNone(watch.newer())
+        watch._drawing.join(10)
+        self.assertTrue(watch.newer().text.startswith("The settings file is damaged."))
 
 
 if __name__ == "__main__":

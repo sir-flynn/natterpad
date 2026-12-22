@@ -119,7 +119,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
 - For [the pop-up](#the-pop-up) and the [icon in the top bar](#install-on-linux): the system packages `python3-gi` and `gir1.2-gtk-3.0` (Ubuntu names). Without the first there is no icon, and without either, words are typed live.
-- Optional, with `python3-gi`: `gir1.2-gtk-4.0` for the stats window, and `gir1.2-atspi-2.0` so the Cancel key can tell terminals from other apps.
+- Optional, with `python3-gi`: `gir1.2-gtk-4.0` for the window with the stats and settings, and `gir1.2-atspi-2.0` so the Cancel key can tell terminals from other apps.
 
 Dictation is in English only.
 
@@ -264,7 +264,7 @@ sudo rm -f /usr/local/bin/natterpad
 
 Choose **Settings** from the toad's menu, or the **Settings** tab in the window with your stats. One click changes a setting, and it is used straight away. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
 
-The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **All settings** in the window opens a terminal for it:
+The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **All settings**, in the window and in the toad's menu, opens a terminal for it:
 
 ```bash
 natterpad settings                        # show every setting

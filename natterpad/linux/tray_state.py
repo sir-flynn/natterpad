@@ -13,6 +13,7 @@ class Item(StrEnum):
     NEWS = "news"
     STATS = "stats"
     SETTINGS = "settings"
+    ALL_SETTINGS = "all settings"
     NAMES = "names"
     LOG = "log"
     RESTART = "restart"
@@ -59,6 +60,7 @@ class State(NamedTuple):
             Row(),
             Row("Stats", Item.STATS),
             Row("Settings", Item.SETTINGS),
+            Row("All settings", Item.ALL_SETTINGS),
             Row("Edit names", Item.NAMES),
             Row("Open log", Item.LOG, visible=self.is_service),
             Row("Restart", Item.RESTART, visible=self.is_service),

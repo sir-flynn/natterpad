@@ -6,12 +6,12 @@ import time
 import unittest
 from datetime import date
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 if sys.platform != "darwin":
     raise unittest.SkipTest("Mac only")
 
-from AppKit import NSEvent, NSEventTypeLeftMouseDown, NSEventTypeMouseMoved
+from AppKit import NSEvent, NSEventTypeLeftMouseDown, NSEventTypeMouseMoved, NSMakeRect
 from PIL import ImageFont
 
 from natterpad import settings, stats
@@ -19,11 +19,12 @@ from natterpad.desktop import stats_screen, stats_watch
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
-from natterpad.macos import stats_view
+from natterpad.macos import stats_view, stats_window
 from natterpad.macos.stats_window import FONTS, StatsWindow
 from tests.mac_desktop import pump
 
 _SECONDS = 15
+_REAL_SHRUNK = stats_window._shrunk
 
 
 class StatsWindowTest(unittest.TestCase):
@@ -38,6 +39,13 @@ class StatsWindowTest(unittest.TestCase):
             patcher = patch.object(module, name, stand_in)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+        self.shrink(1.0)  # whatever the screen of this Mac is like
+
+    def shrink(self, shrunk):
+        patcher = patch.object(stats_window, "_shrunk", lambda _window, _screen: shrunk)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def record(self, words):
         stats.record_phrase("word " * words, 300.0, words, 0, 0, path=self.path)
@@ -86,6 +94,21 @@ class StatsWindowTest(unittest.TestCase):
         left, top, right, bottom = next(click.area for click in draw_page(page, FONTS, 1.0).clicks
                                         if click.action == action)
         window.sendEvent_(self.pointer_at((left + right) / 2, (top + bottom) / 2, window, NSEventTypeLeftMouseDown))
+
+    def test_it_is_shrunk_for_a_small_screen(self):
+        self.shrink(0.5)
+        shown = StatsWindow(lambda _what: None)
+        shown.open(Page.SETTINGS)
+        self.addCleanup(shown.window.close)
+        view = shown.window.contentView()
+        self.assertEqual(tuple(view.frame().size), (WIDTH / 2, HEIGHT / 2))
+        self.assertEqual(tuple(view.picture.frame().size), (WIDTH / 2, HEIGHT / 2))
+
+    def test_the_room_on_a_small_screen(self):
+        window, screen = stats_window._create(), Mock()
+        for size, shrunk in (((4000, 3000), 1), ((WIDTH / 2, 3000), 0.5)):
+            screen.visibleFrame.return_value = NSMakeRect(0, 0, *size)
+            self.assertEqual(_REAL_SHRUNK(window, screen), shrunk)
 
     def test_a_setting_is_changed_with_two_clicks(self):
         shown = StatsWindow(lambda _what: None)

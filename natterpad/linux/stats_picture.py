@@ -2,12 +2,12 @@
 
     python -m natterpad.linux.stats_picture SCALE WIDTH HEIGHT PAGE [ACTION ...]
 
-It first does what was clicked, if anything. Then it prints JSON: {"page": "stats", "files": ["...", ...],
-"state": [...], "size": [940, 652], "text": "...", "picture": "...", "tips": [[AREA, CORNER, "..."], ...],
-"clicks": [[AREA, ACTION], ...]}. The files are those that the page is drawn from, and the state is that of
-desktop/stats_watch.py, from before they were read. The size is in points. The pictures are PNG files in base64, sharp
-at SCALE, and shrunk if a screen of WIDTH by HEIGHT points has no room for them. The tips are those of
-desktop/stats_tips.py.
+It first does what was clicked, each a JSON list such as ["set", "dial", "word"]. Then it prints JSON:
+{"files": ["...", ...], "state": [...], "size": [940, 652], "text": "...", "picture": "...",
+"tips": [[AREA, CORNER, "..."], ...], "clicks": [[AREA, ACTION], ...]}. The files are those that the page is drawn
+from, and the state is that of desktop/stats_watch.py, from before they were read. The size is in points. The pictures
+are PNG files in base64, sharp at SCALE, and shrunk if a screen of WIDTH by HEIGHT points has no room for them. The
+tips are those of desktop/stats_tips.py.
 """
 import base64
 import io
@@ -45,24 +45,15 @@ def _match(weight: str) -> tuple[str, int]:
 
 def main() -> None:
     scale, width, height = map(float, sys.argv[1:4])
-    page = _act(tuple(sys.argv[5:]), Page(sys.argv[4]))
+    problems = [perform(tuple(json.loads(action)), _open) for action in sys.argv[5:]]
     scale_down = min(1, width / WIDTH, height / HEIGHT)
     state = saved_state()
-    screen = draw_page(page, find_fonts(), scale * scale_down)
-    print(json.dumps({"page": page, "files": [str(path) for path in watched_files()], "state": state,
+    screen = draw_page(Page(sys.argv[4]), find_fonts(), scale * scale_down, next(filter(None, problems), ""))
+    print(json.dumps({"files": [str(path) for path in watched_files()], "state": state,
                       "size": [round(WIDTH * scale_down), round(HEIGHT * scale_down)],
                       "text": screen.text, "picture": _png(screen.picture),
                       "tips": [[tip.area, tip.corner, _png(tip.picture)] for tip in screen.tips],
                       "clicks": screen.clicks}))
-
-
-def _act(action: tuple[str, ...], page: Page) -> Page:
-    """A click that fails still shows the page, which then says how things are."""
-    try:
-        return perform(action, page, _open)
-    except (OSError, ValueError) as err:
-        print(f"a click had no effect: {err}", file=sys.stderr)
-        return page
 
 
 def _open(what: str) -> None:

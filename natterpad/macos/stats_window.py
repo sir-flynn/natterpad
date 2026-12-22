@@ -38,14 +38,25 @@ class StatsWindow:
         if self.window is None:
             self.window = _create()
             self.window.setDelegate_(self.timer)
-        scale = NSScreen.mainScreen().backingScaleFactor()
-        watch = StatsWatch(FONTS, scale, page, self._open_file)
-        view = StatsView.alloc().initWithFrame_(((0, 0), (WIDTH, HEIGHT)))
+        screen = NSScreen.mainScreen()
+        scale, shrunk = screen.backingScaleFactor(), _shrunk(self.window, screen)
+        size = WIDTH * shrunk, HEIGHT * shrunk
+        if self.window.contentView().frame().size != size:
+            self.window.setContentSize_(size)
+            self.window.center()
+        watch = StatsWatch(FONTS, scale * shrunk, page, self._open_file)
+        view = StatsView.alloc().initWithFrame_(((0, 0), size))
         view.fill(watch.draw(), scale, watch.click)
         self.window.setContentView_(view)
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)
         self.timer.start(lambda: _refresh(view, watch))
+
+
+def _shrunk(window: NSWindow, screen: NSScreen) -> float:
+    """1, or less on a screen that has no room for the whole window beside the menu bar and the Dock."""
+    room = window.contentRectForFrameRect_(screen.visibleFrame()).size
+    return min(1.0, room.width / WIDTH, room.height / HEIGHT)
 
 
 def _create() -> NSWindow:

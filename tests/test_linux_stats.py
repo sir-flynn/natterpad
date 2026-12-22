@@ -61,14 +61,14 @@ class StatsPictureTest(unittest.TestCase):
         self.assertEqual(self.screen["tips"], [])
 
     def test_a_click_is_done_before_the_page_is_drawn(self):
-        self.draw(1, 1920, 1080, days={}, asked=("settings", "set", "dial", "letter"))
+        self.draw(1, 1920, 1080, days={}, asked=("settings", '["set", "dial", "letter"]', '["set", "stats", "off"]'))
         self.assertIn("Dial moves by: Letter", self.screen["text"])
-        self.assertEqual(self.screen["page"], "settings")
+        self.assertIn("Count my words: Off", self.screen["text"], "each of them")
         self.assertIn(["set", "dial", "word"], [action for _, action in self.screen["clicks"]])
         self.assertTrue(self.screen["state"][2], "the settings file is among those that are watched")
 
     def test_a_click_that_fails_still_shows_the_page(self):
-        self.draw(1, 1920, 1080, days={}, asked=("settings", "set", "dial", "sideways"))
+        self.draw(1, 1920, 1080, days={}, asked=("settings", '["set", "dial", "sideways"]'))
         self.assertIn("Dial moves by: Word", self.screen["text"])
 
     def test_the_usual_fonts_without_fontconfig(self):

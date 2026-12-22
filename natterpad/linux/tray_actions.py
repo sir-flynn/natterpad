@@ -26,6 +26,8 @@ def act(item: Item, token: str, state: State, change: Callable[..., None], say: 
                 programs.open_file(notes_url(state.update), token)
             case Item.STATS | Item.SETTINGS:
                 programs.open_window(item, token)
+            case Item.ALL_SETTINGS:
+                programs.open_command("settings", token, stay=True)
             case Item.NAMES:
                 programs.open_file(str(create_names_file()), token)
             case Item.LOG:

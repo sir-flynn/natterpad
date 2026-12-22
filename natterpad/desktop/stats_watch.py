@@ -15,6 +15,7 @@ from .pages import Screen, draw_page, perform
 log = logging.getLogger(__name__)
 
 CHECK_SECONDS = 0.25
+_AGAIN = 1.0  # seconds in which the second half of a double click arrives
 
 
 def watched_files() -> list[Path]:
@@ -39,6 +40,8 @@ class StatsWatch:
 
     def __init__(self, fonts: Fonts, scale: float, page: Page, open_file: Callable[[str], None]) -> None:
         self._fonts, self._scale, self._page, self._open_file = fonts, scale, page, open_file
+        self._problem = ""
+        self._opened = -_AGAIN  # when a file or terminal was, last
         self._shown: Screen | None = None
         self._seen: list | None = None
         self._drawing: threading.Thread | None = None
@@ -46,22 +49,25 @@ class StatsWatch:
 
     def draw(self) -> Screen:
         self._seen = saved_state()  # first, so that a phrase saved during the drawing is noticed afterwards
-        screen = draw_page(self._page, self._fonts, self._scale)
+        screen = draw_page(self._page, self._fonts, self._scale, self._problem)
         self._shown = self._shown or screen
         return screen
-
-    def show(self, page: Page) -> None:
-        self._page, self._seen = page, None
 
     def click(self, x: float, y: float) -> None:
         """In pixels of the picture. What it changes is there with the next newer(). Never raises."""
         found = find_click(self._shown.clicks, x, y) if self._shown else None
         if not found:
             return
-        try:
-            self.show(perform(found.action, self._page, self._open_file))
-        except (OSError, ValueError) as err:
-            log.warning("a click had no effect: %s", err)
+        kind, *rest = found.action
+        if kind == "open":
+            last, self._opened = self._opened, time.monotonic()
+            if self._opened - last < _AGAIN:
+                return
+        if kind == "page":
+            self._page, self._problem = Page(rest[0]), ""
+        else:
+            self._problem = perform(found.action, self._open_file)
+        self._seen = None
 
     def newer(self) -> Screen | None:
         """To be asked every CHECK_SECONDS. Drawing can take half a second, so it never waits for that."""

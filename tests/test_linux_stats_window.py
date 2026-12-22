@@ -162,6 +162,31 @@ class StatsWindowTest(unittest.TestCase):
         self.assertEqual(json.loads(saved.read_text()), {"dial": "letter"})
         self.assertEqual(self.screen.window(), place)
 
+    def test_quick_clicks_are_all_saved(self):
+        place = self.open(_COUNTED, "settings")
+        wanted = {"dial": "letter", "stats": "off", "updates": "off", "email": "off"}
+        places = [self.middle_of(("set", *change), Page.SETTINGS) for change in wanted.items()]
+        for x, y in places:
+            self.screen.point(place[0] + (place[2] - WIDTH) / 2 + x, place[1] + (place[3] - HEIGHT) / 2 + y)
+            time.sleep(0.05)
+            self.screen.click()
+        saved = self.home / "natterpad/settings.json"
+        self.wait(lambda: saved.exists() and json.loads(saved.read_text()) == wanted)
+
+    def test_a_page_asked_for_during_a_drawing_is_the_one_that_stays(self):
+        place = self.open(("/bin/sh", "-c", 'sleep 0.5; exec "$@"', "sh", *_DRAW))
+        self.record(5000)
+        time.sleep(0.4)  # the drawing of the stats has begun
+        self.click(place, *self.middle_of(("page", "settings"), Page.STATS))
+        self.wait(lambda: self.drawn(LEAF) < 3000)
+        self.record(100)
+        time.sleep(2)
+        self.assertLess(self.drawn(LEAF), 3000)
+
+    def test_an_unknown_page_shows_the_stats(self):
+        self.open(_DRAW, "nonsense")
+        self.wait(lambda: self.drawn(STRIPE) > 5000)
+
     def test_the_program_ends_when_the_window_closes(self):
         self.open(_DRAW)
         self.screen.close_window()
