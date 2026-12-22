@@ -82,6 +82,15 @@ class StatsWatchTest(unittest.TestCase):
         self.assertLess(time.monotonic() - start, 0.4)
         self.watch._drawing.join(_SECONDS)
 
+    def test_a_file_that_is_in_use_for_a_moment_is_drawn_after_all(self):
+        def draw():
+            self.draw = self.count
+            raise PermissionError
+        self.draw = draw
+        self.record()
+        with self.assertNoLogs(level="WARNING"):
+            self.assertEqual(self.next(), "drawing 2")
+
     def test_a_failure_is_logged_without_its_words_and_the_next_phrase_is_drawn(self):
         self.draw = self.break_down
         self.record()

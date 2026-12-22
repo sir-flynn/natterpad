@@ -1,6 +1,7 @@
 """Keeps an open stats window up to date."""
 import logging
 import threading
+import time
 from datetime import date
 
 from ..config import STATS_FILE
@@ -46,7 +47,13 @@ class StatsWatch:
         return drawn
 
     def _draw_again(self) -> None:
-        try:
-            self._drawn = self.draw()
-        except Exception as err:  # the window keeps what it has until the next phrase
-            log.warning("the stats could not be drawn again: %s", type(err).__name__)
+        """Tried twice, as Windows says for a moment that a file which is being replaced is in use."""
+        for last_try in (False, True):
+            try:
+                self._drawn = self.draw()
+                return
+            except Exception as err:
+                if last_try:  # the window keeps what it has until the next phrase
+                    log.warning("the stats could not be drawn again: %s", type(err).__name__)
+                else:
+                    time.sleep(CHECK_SECONDS)

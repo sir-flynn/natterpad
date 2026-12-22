@@ -21,8 +21,9 @@ class StatsView:
     def show(self, screen: StatsScreen) -> None:
         """Every picture has the same size. If this one can't be shown, the last one stays."""
         old, self._bitmap = self._bitmap, create_bitmap(screen.picture.size, solid_pixels(screen.picture))
-        user32.SendMessageW(self._picture, STM_SETIMAGE, IMAGE_BITMAP, self._bitmap)
-        gdi32.DeleteObject(old)  # Windows leaves that to us
+        shown = user32.SendMessageW(self._picture, STM_SETIMAGE, IMAGE_BITMAP, self._bitmap)
+        for bitmap in {old, shown} - {None, 0}:  # Windows leaves that to us, also for a copy that it made itself
+            gdi32.DeleteObject(bitmap)
         user32.SetWindowTextW(self._picture, screen.text)
         self.hover.change(screen.tips)
 
