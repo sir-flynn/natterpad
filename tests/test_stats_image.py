@@ -12,6 +12,7 @@ from unittest.mock import patch
 from natterpad import stats
 from natterpad.desktop import canvas, stats_screen
 from natterpad.desktop.stats_image import HEIGHT, WIDTH, draw_stats
+from natterpad.desktop.stats_tips import draw_tips, find_tip
 from natterpad.palette import LEAF, POND, REED, STRIPE
 
 _TODAY = date(2026, 12, 19)
@@ -47,7 +48,21 @@ class StatsImageTest(unittest.TestCase):
         for number in (float("inf"), 10 ** 400):
             data = {"days": {"2026-12-19": {**_DAY, "characters": number}}, "hours": [0] * 24, "wpm": 40}
             with self.subTest(number=str(number)[:4]), patch.object(stats_screen, "load", lambda data=data: data):
-                self.assertIn("damaged", stats_screen.draw_saved(None, 1.0)[1])
+                self.assertIn("damaged", stats_screen.draw_saved(None, 1.0).text)
+
+    def test_every_bar_has_details_inside_the_window(self):
+        for scale in (0.6, 1, 2):
+            tips = draw_tips({"days": {"2026-12-19": _DAY}, "hours": [1] * 24, "wpm": 40}, _TODAY, None, scale)
+            self.assertEqual(len(tips), 2 + 7 + 24)
+            for tip in tips:
+                left, top, right, bottom = tip.area
+                self.assertIs(find_tip(tips, (left + right) / 2, (top + bottom) / 2), tip)
+                x, y = tip.corner
+                self.assertGreaterEqual(min(x, y), 0)
+                self.assertLessEqual(x + tip.picture.width, WIDTH * scale)
+                self.assertLessEqual(y + tip.picture.height, HEIGHT * scale)
+                self.assertTrue(x >= right or x + tip.picture.width <= left or y >= bottom)  # doesn't cover its bar
+        self.assertIsNone(find_tip(tips, 1, 1))
 
     def test_no_stats_yet(self):
         self.assertNotIn(ImageColor.getrgb(REED), self.draw({}, [0] * 24))  # no panels

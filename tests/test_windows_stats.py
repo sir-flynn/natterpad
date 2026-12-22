@@ -18,6 +18,7 @@ from PIL import ImageColor, ImageGrab
 
 from natterpad import palette, stats
 from natterpad.desktop import stats_screen
+from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
 from natterpad.windows.stats_window import StatsWindow
 from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, user32
 
@@ -76,6 +77,22 @@ class StatsWindowTest(unittest.TestCase):
         user32.PostMessageW(handle, WM_KEYDOWN, VK_ESCAPE, 0)
         self.wait(lambda: self.window.handle is None)
         self.assertFalse(user32.IsWindow(handle))
+
+    def test_pointing_at_a_bar_shows_its_details(self):
+        today = {date.today().isoformat(): {"typed": 900, "characters": 4500, "seconds": 300}}
+        self.path.write_text(json.dumps({"days": today, "hours": [900] + [0] * 23}))
+        handle = self.open()
+        self.expect(handle, POND=0.1)
+        area = wintypes.RECT()
+        user32.GetClientRect(handle, ctypes.byref(area))
+        left, top, right, bottom = WEEK_COLUMNS[-1]
+        point = wintypes.POINT(round((left + right) / 2 * area.right / WIDTH),
+                               round((top + bottom) / 2 * area.bottom / HEIGHT))
+        user32.ClientToScreen(handle, ctypes.byref(point))
+        user32.SetCursorPos(point.x, point.y)
+        self.expect(handle, THROAT=0.03)
+        user32.SetCursorPos(0, 0)
+        self.wait(lambda: self.colours(handle).get(ImageColor.getrgb(palette.THROAT), 0) < 0.02)
 
     def test_opening_it_again_replaces_it(self):
         first = self.open()

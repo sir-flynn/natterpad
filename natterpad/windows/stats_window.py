@@ -13,6 +13,7 @@ from ..desktop.stats_image import HEIGHT, WIDTH
 from ..desktop.stats_screen import draw_saved
 from .bitmap import create_bitmap, solid_pixels
 from .screen import screen_in_use
+from .stats_hover import StatsHover
 from .winapi import (
     DPI_PER_MONITOR_AWARE_V2, DWMWA_USE_IMMERSIVE_DARK_MODE, IDC_ARROW, IMAGE_BITMAP, SS_BITMAP, STM_SETIMAGE,
     SW_SHOWNORMAL, VK_ESCAPE, WM_CLOSE, WM_KEYDOWN, WNDCLASSW, WS_CHILD, WS_FIXED_WINDOW, WS_VISIBLE, dwmapi, gdi32,
@@ -47,10 +48,10 @@ class StatsWindow:
                     self.close()
                 area, scale = screen_in_use()
                 room = min((area.right - area.left) / WIDTH, (area.bottom - area.top) / (HEIGHT + _TITLE_BAR))
-                image, text = draw_saved(_fonts(), min(scale, room))
-                bitmap = create_bitmap(image.size, solid_pixels(image))
-                handle = self.handle = _create(area, image.size, bitmap, text)
-            _wait(handle)
+                screen = draw_saved(_fonts(), min(scale, room))
+                bitmap = create_bitmap(screen.picture.size, solid_pixels(screen.picture))
+                handle = self.handle = _create(area, screen.picture.size, bitmap, screen.text)
+            _wait(handle, StatsHover(handle, screen.tips))
         except Exception:
             log.exception("the stats could not be shown")
             return
@@ -100,12 +101,13 @@ def _create(area: wintypes.RECT, size: tuple[int, int], bitmap: int, text: str) 
     return handle
 
 
-def _wait(handle: int) -> None:
+def _wait(handle: int, hover: StatsHover) -> None:
     """Until the window is closed."""
     message = wintypes.MSG()
     while user32.IsWindow(handle) and user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
         if message.message == WM_KEYDOWN and message.wParam == VK_ESCAPE:
             user32.DestroyWindow(handle)
         else:
+            hover.follow(message)
             user32.TranslateMessage(ctypes.byref(message))
             user32.DispatchMessageW(ctypes.byref(message))

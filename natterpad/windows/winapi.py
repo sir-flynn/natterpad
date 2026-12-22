@@ -19,6 +19,9 @@ WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_SYSKEYUP = 0x0105
 WM_TIMER = 0x0113
+WM_MOUSEMOVE = 0x0200
+WM_MOUSELEAVE = 0x02A3
+TME_LEAVE = 2
 SPI_GETCLIENTAREAANIMATION = 0x1042
 LLKHF_ALTDOWN = 0x20
 OWN_KEYS = 0x4E617474  # marks the keys that Natterpad sends, so that its own hook can tell them apart
@@ -56,8 +59,9 @@ STM_SETIMAGE = 0x0172
 IMAGE_BITMAP = 0
 IDC_ARROW = 32512
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
-# Always on top, left out of Alt+Tab, drawn with transparency, and never clicked or focused.
-WS_EX_OVERLAY = 0x00000008 | 0x00000080 | 0x00080000 | 0x00000020 | 0x08000000
+# Left out of Alt+Tab, drawn with transparency, and never clicked or focused.
+WS_EX_LAYER = 0x00000080 | 0x00080000 | 0x00000020 | 0x08000000
+WS_EX_OVERLAY = 0x00000008 | WS_EX_LAYER  # and always on top
 SW_HIDE = 0
 SW_SHOWNORMAL = 1
 SW_SHOWNOACTIVATE = 4
@@ -96,6 +100,11 @@ class MONITORINFO(ctypes.Structure):
         ("rcWork", wintypes.RECT),
         ("dwFlags", wintypes.DWORD),
     )
+
+
+class TRACKMOUSEEVENT(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("dwFlags", wintypes.DWORD), ("hwndTrack", wintypes.HWND),
+                ("dwHoverTime", wintypes.DWORD)]
 
 
 class WNDCLASSW(ctypes.Structure):
@@ -170,6 +179,8 @@ _declare(user32.MoveWindow, wintypes.BOOL, wintypes.HWND, *[ctypes.c_int] * 4, w
 _declare(user32.SendMessageW, LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 _declare(user32.SetWindowTextW, wintypes.BOOL, wintypes.HWND, wintypes.LPCWSTR)
 _declare(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+_declare(user32.TrackMouseEvent, wintypes.BOOL, ctypes.POINTER(TRACKMOUSEEVENT))
+_declare(user32.ClientToScreen, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.POINT))
 _declare(user32.IsWindow, wintypes.BOOL, wintypes.HWND)
 _declare(user32.DestroyWindow, wintypes.BOOL, wintypes.HWND)
 _declare(user32.TranslateMessage, wintypes.BOOL, ctypes.POINTER(wintypes.MSG))

@@ -38,14 +38,20 @@ class StatsWindowTest(unittest.TestCase):
         self.assertTrue(shown.window.isVisible())
         size = shown.window.contentView().frame().size
         self.assertEqual((size.width, size.height), (WIDTH, HEIGHT))
-        self.assertIn("No stats yet", shown.window.contentView().accessibilityLabel())
+        self.assertIn("No stats yet", shown.window.contentView().subviews()[0].accessibilityLabel())
         shown.window.close()
         self.assertFalse(shown.window.isVisible())
         day = {date.today().isoformat(): {"typed": 1234}}
         self.path.write_text(json.dumps({"days": day, "hours": [1234] + [0] * 23}))
         shown.open()
         self.assertTrue(shown.window.isVisible())
-        self.assertIn("1,234 words", shown.window.contentView().accessibilityLabel())
+        view = shown.window.contentView()
+        self.assertTrue(view.details.isHidden())
+        view.show(view._tips[0])
+        self.assertFalse(view.details.isHidden())
+        view.mouseExited_(None)
+        self.assertTrue(view.details.isHidden())
+        self.assertIn("1,234 words", shown.window.contentView().subviews()[0].accessibilityLabel())
 
     def test_a_failure_is_only_logged(self):
         with patch.object(stats_screen, "load", side_effect=OSError), self.assertLogs(level="ERROR"):
@@ -56,4 +62,4 @@ class StatsWindowTest(unittest.TestCase):
         shown = StatsWindow()
         shown.open()
         self.addCleanup(shown.window.close)
-        self.assertIn("damaged", shown.window.contentView().accessibilityLabel())
+        self.assertIn("damaged", shown.window.contentView().subviews()[0].accessibilityLabel())

@@ -18,6 +18,23 @@ _UPPER, _UPPER_HEIGHT = 112, 246
 _LOWER, _LOWER_HEIGHT = _UPPER + _UPPER_HEIGHT + _GAP, 188
 _TITLE = 24  # from the top of a panel to the middle of its title
 _TEXT, _SMALL = 14, 12
+_SPEEDS = (45, 79)  # the middle of each row
+_WEEK_TOP, _HOURS_TOP = _UPPER + 68, _LOWER + 64  # of the tallest column
+_WEEK_BASE, _HOURS_BASE = _UPPER + _UPPER_HEIGHT - 36, _LOWER + _LOWER_HEIGHT - 34
+
+Area = tuple[float, float, float, float]  # left, top, right and bottom
+
+
+def _column_areas(panel: float, top: float, base: float, count: int) -> list[Area]:
+    """Each column's share of the panel, with the number above it and the name below."""
+    step = (_PANEL - 2 * _PAD) / count
+    return [(panel + _PAD + number * step, top - 22, panel + _PAD + (number + 1) * step, base + 26)
+            for number in range(count)]
+
+
+SPEED_ROWS: list[Area] = [(_RIGHT, middle - 17, WIDTH - _EDGE, middle + 17) for middle in _SPEEDS]
+WEEK_COLUMNS = _column_areas(_RIGHT, _WEEK_TOP, _WEEK_BASE, 7)
+HOUR_COLUMNS = _column_areas(_LEFT, _HOURS_TOP, _HOURS_BASE, 24)
 
 
 def draw_stats(data: dict, today: date, fonts: Fonts, scale: float) -> Image.Image:
@@ -56,7 +73,7 @@ def _header(canvas: Canvas, saved: str, rest: str) -> None:
 def _speeds(canvas: Canvas, speeds: list[tuple[str, float]]) -> None:
     most = max(value for _, value in speeds)
     left = _RIGHT + 70
-    for middle, colour, (label, value) in zip((45, 79), (STRIPE, LEAF), speeds):
+    for middle, colour, (label, value) in zip(_SPEEDS, (STRIPE, LEAF), speeds):
         canvas.text(_RIGHT, middle, label, _TEXT, QUIET)
         end = left + max(4, value / most * 284)
         canvas.box(left, middle - 9, end, middle + 9, colour, 4, square_side="left")
@@ -84,25 +101,24 @@ def _totals(canvas: Canvas, rows: list[facts.Totals]) -> None:
 def _week(canvas: Canvas, days: list[tuple[date, int]]) -> None:
     _panel(canvas, _RIGHT, _UPPER, _UPPER_HEIGHT, "Words in the last 7 days")
     names = [f"{day:%a} {day.day}" for day, _ in days]
-    _columns(canvas, _RIGHT, _UPPER + 68, _UPPER + _UPPER_HEIGHT - 36, [words for _, words in days], 40,
-             marked=len(days) - 1, values=range(len(days)), names=dict(enumerate([*names[:-1], "Today"])))
+    _columns(canvas, WEEK_COLUMNS, _WEEK_TOP, _WEEK_BASE, [words for _, words in days], 40, marked=len(days) - 1,
+             values=range(len(days)), names=dict(enumerate([*names[:-1], "Today"])))
 
 
 def _hours(canvas: Canvas, hours: list[int]) -> None:
     _panel(canvas, _LEFT, _LOWER, _LOWER_HEIGHT, "Words by hour of the day")
     busiest = hours.index(max(hours))
-    _columns(canvas, _LEFT, _LOWER + 64, _LOWER + _LOWER_HEIGHT - 34, hours, 12, marked=busiest, values=(busiest,),
+    _columns(canvas, HOUR_COLUMNS, _HOURS_TOP, _HOURS_BASE, hours, 12, marked=busiest, values=(busiest,),
              names={hour: f"{hour:02}" for hour in range(0, 24, 3)})
 
 
-def _columns(canvas: Canvas, panel: float, top: float, bottom: float, counts: list[int], thick: float, marked: int,
-             values: range | tuple[int, ...], names: dict[int, str]) -> None:
+def _columns(canvas: Canvas, areas: list[Area], top: float, bottom: float, counts: list[int], thick: float,
+             marked: int, values: range | tuple[int, ...], names: dict[int, str]) -> None:
     """A column for each count, one of them in yellow. values are the columns that show their count."""
-    step = (_PANEL - 2 * _PAD) / len(counts)
     most = max(counts)
-    canvas.line(panel + _PAD, panel + _PANEL - _PAD, bottom, GRASS)
-    for number, count in enumerate(counts):
-        middle = panel + _PAD + (number + 0.5) * step
+    canvas.line(areas[0][0], areas[-1][2], bottom, GRASS)
+    for number, (count, (left, _, right, _)) in enumerate(zip(counts, areas)):
+        middle = (left + right) / 2
         height = max(3, count / most * (bottom - top)) if count else 0
         if count:
             canvas.box(middle - thick / 2, bottom - height, middle + thick / 2, bottom,

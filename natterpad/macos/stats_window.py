@@ -2,14 +2,14 @@
 import logging
 
 from AppKit import (
-    NSAppearance, NSAppearanceNameDarkAqua, NSApplication, NSBackingStoreBuffered, NSImageView, NSScreen, NSWindow,
+    NSAppearance, NSAppearanceNameDarkAqua, NSApplication, NSBackingStoreBuffered, NSScreen, NSWindow,
     NSWindowStyleMaskClosable, NSWindowStyleMaskTitled,
 )
 
 from ..desktop.canvas import Fonts
 from ..desktop.stats_image import HEIGHT, WIDTH
 from ..desktop.stats_screen import draw_saved
-from .picture import to_nsimage
+from .stats_view import StatsView
 
 log = logging.getLogger(__name__)
 
@@ -33,9 +33,9 @@ class StatsWindow:
     def _show(self) -> None:
         if self.window is None:
             self.window = _create()
-        image, text = draw_saved(FONTS, NSScreen.mainScreen().backingScaleFactor())
-        view = NSImageView.imageViewWithImage_(to_nsimage(image, (WIDTH, HEIGHT)))
-        view.setAccessibilityLabel_(text)
+        scale = NSScreen.mainScreen().backingScaleFactor()
+        view = StatsView.alloc().initWithFrame_(((0, 0), (WIDTH, HEIGHT)))
+        view.fill(draw_saved(FONTS, scale), scale)
         self.window.setContentView_(view)
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)

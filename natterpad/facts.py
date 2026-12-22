@@ -8,6 +8,7 @@ from .summary import count_days, duration, per, streaks, total, typing_seconds
 _WORDS_PER_PAGE = 250
 
 Fact = tuple[str, str]
+Detail = tuple[str, list[Fact]]  # a title and what is under it
 
 
 class Totals(NamedTuple):
@@ -48,6 +49,30 @@ def week(days: dict, today: date) -> list[tuple[date, int]]:
     return [(day, days.get(day.isoformat(), {}).get("typed", 0)) for day in dates]
 
 
+def speed_details(counts: dict, wpm: int) -> list[Detail]:
+    """In the order of speeds."""
+    return [
+        ("Speaking", [("Words spoken", f"{counts['spoken']:,}"), ("Time dictating", duration(counts["seconds"]))]),
+        ("Typing", [("Your typing speed", f"{wpm} wpm"),
+                    ("The same text takes", duration(typing_seconds(counts, wpm)))]),
+    ]
+
+
+def day_details(days: dict, day: date, wpm: int) -> Detail:
+    counts = total({day.isoformat(): days.get(day.isoformat(), {})})
+    return f"{day:%A} {day.day} {day:%B}", [
+        ("Words", f"{counts['typed']:,}"),
+        ("Phrases", f"{counts['phrases']:,}"),
+        ("Time dictating", duration(counts["seconds"])),
+        ("Time saved", duration(typing_seconds(counts, wpm) - counts["seconds"])),
+        ("Speaking speed", f"{per(counts['spoken'], counts['seconds'] / 60):,.0f} wpm"),
+    ]
+
+
+def hour_details(hours: list[int], hour: int) -> Detail:
+    return _hour(hour), [("Words", f"{hours[hour]:,}"), ("Share of all words", f"{per(hours[hour], sum(hours)):.0%}")]
+
+
 def phrases(counts: dict) -> list[Fact]:
     return [
         ("Longest", f"{counts[stats.LONGEST]:,} words"),
@@ -67,9 +92,13 @@ def habits(data: dict, today: date) -> list[Fact]:
         ("Streak", count_days(current)),
         ("Best streak", count_days(longest)),
         ("Best day", _short(best)),
-        ("Busiest hour", f"{hour:02}:00 to {(hour + 1) % 24:02}:00"),
+        ("Busiest hour", _hour(hour)),
         ("Days used", f"{len(days):,} since {_short(min(days))}"),
     ]
+
+
+def _hour(hour: int) -> str:
+    return f"{hour:02}:00 to {(hour + 1) % 24:02}:00"
 
 
 def _short(day: str) -> str:

@@ -7,17 +7,14 @@ import threading
 from ctypes import wintypes
 from pathlib import Path
 
-from PIL import Image, ImageChops
-
 from ..battery import Battery
 from ..popup import View
-from .bitmap import create_bitmap
+from .layer import paint_layer
 from .motion import Motion
 from .popup_image import draw_popup
 from .screen import screen_in_use
 from .winapi import (
-    BLENDFUNCTION, DPI_PER_MONITOR_AWARE_V2, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA, WM_APP, WM_TIMER, WS_EX_OVERLAY,
-    WS_POPUP, gdi32, user32,
+    DPI_PER_MONITOR_AWARE_V2, SW_HIDE, SW_SHOWNOACTIVATE, WM_APP, WM_TIMER, WS_EX_OVERLAY, WS_POPUP, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -131,7 +128,7 @@ class LayeredPopup:
         height = _leap(self._hopping.progress) if view.hop else 0.0
         corner = wintypes.POINT((area.left + area.right - image.width) // 2,
                                 area.bottom - image.height - round((_MARGIN - _RISE * (1 - arrived) + height) * scale))
-        _paint(self._handle, image, corner, arrived)
+        paint_layer(self._handle, image, corner, arrived)
 
 
 def _leap(progress: float) -> float:
@@ -142,25 +139,3 @@ def _leap(progress: float) -> float:
 def _corrected(view: View) -> int:
     """How many phrases have corrections."""
     return sum(any(piece.corrected for piece in card) for card in view.cards)
-
-
-def _paint(window: int, image: Image.Image, corner: wintypes.POINT, opacity: float) -> None:
-    bitmap = create_bitmap(image.size, _premultiplied(image))
-    context = gdi32.CreateCompatibleDC(None)
-    old = gdi32.SelectObject(context, bitmap)
-    blend = BLENDFUNCTION(SourceConstantAlpha=round(255 * opacity), AlphaFormat=1)
-    done = user32.UpdateLayeredWindow(window, None, ctypes.byref(corner),
-                                      ctypes.byref(wintypes.SIZE(image.width, image.height)), context,
-                                      ctypes.byref(wintypes.POINT()), 0, ctypes.byref(blend), ULW_ALPHA)
-    gdi32.SelectObject(context, old)
-    gdi32.DeleteObject(bitmap)
-    gdi32.DeleteDC(context)
-    if not done:
-        raise OSError("not drawn")
-
-
-def _premultiplied(image: Image.Image) -> bytes:
-    """Windows wants each colour already faded by the transparency, in blue, green, red order."""
-    red, green, blue, alpha = image.split()
-    faded = [ImageChops.multiply(channel, alpha) for channel in (blue, green, red)]
-    return Image.merge("RGBA", (*faded, alpha)).tobytes()

@@ -13,10 +13,11 @@ class Fonts(NamedTuple):
 
 
 class Canvas:
-    def __init__(self, width: float, height: float, colour: str, fonts: Fonts, scale: float) -> None:
+    def __init__(self, width: float, height: float, colour: str | None, fonts: Fonts, scale: float) -> None:
+        """Without a colour, what is not drawn on stays clear."""
         self._fonts, self._scale = fonts, scale
         self._sizes: dict[tuple[float, bool], ImageFont.FreeTypeFont] = {}
-        self.image = Image.new("RGB", (self.px(width), self.px(height)), colour)
+        self.image = Image.new("RGB" if colour else "RGBA", (self.px(width), self.px(height)), colour or 0)
         self._draw = ImageDraw.Draw(self.image)
 
     def px(self, points: float) -> int:
