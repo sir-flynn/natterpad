@@ -372,7 +372,7 @@ To turn it off, run `natterpad settings set email off`.
 
 Linux and Windows only. It is not on the Mac yet.
 
-While the keypad charges, the battery in the pop-up has a lightning bolt, with about how long it will take under it. The toad near the clock holds one too. At 10% or less, its eyes are crossed out.
+While the keypad charges, the battery in the pop-up has a lightning bolt, with about how long it will take under it. The toad near the clock holds one too. At 10% or less, its eyes are crossed out. On one keypad, charging from 10% to 100% took about three hours.
 
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, or every minute while charging. The keypad doesn't say when it will be full, so that time is an estimate: from a charge that we measured, corrected by how fast yours goes. If the keypad doesn't answer, it is asked again after the next phrase.
 

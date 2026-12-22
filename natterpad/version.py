@@ -2,7 +2,7 @@
 import re
 from typing import NamedTuple
 
-VERSION = "0.2.4"  # the same as in pyproject.toml, which a test checks
+VERSION = "0.2.5"  # the same as in pyproject.toml, which a test checks
 
 _FORM = re.compile(r"(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})", re.ASCII)
 

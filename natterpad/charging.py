@@ -1,8 +1,9 @@
 """Works out when the keypad's battery will be full, as the keypad itself doesn't say."""
 from .battery import Battery
 
-# Minutes that each tenth of the battery took, from empty to full.
-_MINUTES = (10, 10, 10, 10, 10, 10, 10, 10, 10, 10)
+# Minutes that each tenth of the battery took, from empty to full, on a real keypad. The first two are a guess, as that
+# charge had begun before it was timed.
+_MINUTES = (24, 24, 24, 24, 24, 24, 24, 24, 24, 6)
 _STEP = 10  # percent, the steps that the keypad reports its level in
 _FASTEST, _SLOWEST = 0.5, 3.0  # times those minutes; anything else is a mistake
 

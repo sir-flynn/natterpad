@@ -59,6 +59,14 @@ class ChargeTest(unittest.TestCase):
         for left, really in zip(told, true):
             self.assertAlmostEqual(left, really, delta=1.5)
 
+    def test_a_real_charge_is_foretold(self):
+        rises = ((20, 0), (30, 24.5), (40, 48.5), (50, 73), (60, 97), (70, 121.6), (80, 145.6), (90, 169.6),
+                 (100, 175.6))
+        charge = Charge()
+        for percent, minute in rises:
+            left = charge.note(Battery(percent, True), 60 * minute).minutes
+            self.assertAlmostEqual(left, 175.6 - minute, delta=4)
+
     def test_a_slow_charger_is_noticed_after_two_steps(self):
         told, true = self.follow(2)
         start = int(2 * _between(20, 40)) + 1
