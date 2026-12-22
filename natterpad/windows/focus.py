@@ -3,7 +3,7 @@ import ctypes
 import time
 from ctypes import wintypes
 
-from .winapi import GA_ROOT, user32
+from .winapi import GA_ROOT, GUITHREADINFO, user32
 
 _TERMINAL_CLASSES = {
     "CASCADIA_HOSTING_WINDOW_CLASS",  # Windows Terminal
@@ -46,6 +46,13 @@ class MousePointer:
         point = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(point))
         return _identity(user32.GetAncestor(user32.WindowFromPoint(point), GA_ROOT))
+
+
+def focused_control() -> int | None:
+    """The part of the window that gets the keys."""
+    info = GUITHREADINFO(cbSize=ctypes.sizeof(GUITHREADINFO))
+    user32.GetGUIThreadInfo(0, ctypes.byref(info))
+    return info.hwndFocus or info.hwndActive
 
 
 def class_name(window: int | None) -> str:

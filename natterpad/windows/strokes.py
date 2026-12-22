@@ -2,14 +2,14 @@
 
 A program may fetch several key presses before it asks which characters they stand for. Windows remembers only
 the newest Unicode character, so all of them would turn into that one. A real key can't be mistaken for another,
-though its letter may come out small if Shift has been let go by then.
+though its letter may come out small, as Shift has been let go by then.
 """
 import ctypes
 import time
 from typing import NamedTuple
 
-from .focus import class_name, held_modifiers, shift_held
-from .winapi import GUITHREADINFO, SMTO_ABORTIFHUNG, WM_NULL, user32
+from .focus import class_name, focused_control, held_modifiers, shift_held
+from .winapi import SMTO_ABORTIFHUNG, WM_NULL, user32
 
 _VK_CAPITAL = 0x14
 _VK_SHIFT = 0x10
@@ -30,7 +30,7 @@ class Key(NamedTuple):
 
 def keys_for(text: str) -> dict[str, Key]:
     """The key of each character that the layout has one for, alone or with Shift. None while others are held."""
-    thread = user32.GetWindowThreadProcessId(_focused(), None)
+    thread = user32.GetWindowThreadProcessId(focused_control(), None)
     layout = thread and user32.GetKeyboardLayout(thread)
     if (not layout or layout & 0x3FF in _COMPOSED or _keys_are_changed()
             or class_name(user32.GetForegroundWindow()) in _OTHER_LAYOUTS):
@@ -53,23 +53,17 @@ def _types(vk: int, shift: int, layout: int, char: str) -> bool:
     return count == 1 and typed.value == char
 
 
-def _focused() -> int | None:
-    info = GUITHREADINFO(cbSize=ctypes.sizeof(GUITHREADINFO))
-    user32.GetGUIThreadInfo(0, ctypes.byref(info))
-    return info.hwndFocus or info.hwndActive
-
-
 def _keys_are_changed() -> bool:
     return bool(user32.GetKeyState(_VK_CAPITAL) & 1 or shift_held() or held_modifiers())
 
 
 def wait_until_read() -> None:
-    """Return once the focused program should have read the last keys.
+    """Return once the focused program should have read the last Unicode character.
 
     It answers while it fetches its messages, which may be before it has read them. So it is asked again a
     moment later, when it can only answer if it has come back for more.
     """
-    window = _focused()
+    window = focused_control()
     for _ in range(2):
         time.sleep(_PAUSE)
         if window:

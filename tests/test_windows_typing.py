@@ -90,13 +90,18 @@ class HoardingWindowTest(unittest.TestCase):
         return window
 
     def test_every_character_arrives(self):
-        text = "Testing 1, 2. Hello, I'm at NASA! It costs £5: \"café\" (OK?) "
+        text = "testing 1, 2. hello, it's all right; the café's ½ price at 5-ish. "
         for busy in 0.001, 0.015, 0.05:
             with self.subTest(busy=busy):
                 window = self.open(busy)
                 Typer().type(text)
                 self.assertEqual(window.text(), text)
                 window.close()
+
+    def test_capitals_come_out_small_at_worst(self):
+        window = self.open(0.015)
+        Typer().type("Hello NASA and Café ")
+        self.assertEqual(window.text().lower(), "hello nasa and café ")
 
     def test_caps_lock_changes_nothing(self):
         window = self.open(0.001)
@@ -105,16 +110,16 @@ class HoardingWindowTest(unittest.TestCase):
         self.addCleanup(_send, _tap(*_CAPS_LOCK))
         time.sleep(0.3)
         self.assertFalse(strokes.keys_for("a"), "its state was read once and kept")
-        Typer().type("Quite calm. ")
-        self.assertEqual(window.text(), "Quite calm. ")
+        Typer().type("quite calm. ")
+        self.assertEqual(window.text(), "quite calm. ")
 
     def test_a_key_pressed_meanwhile_makes_no_shortcut(self):
         self.open(0.001)
         self.addCleanup(_send, [_key(*_CTRL, KEYEVENTF_KEYUP)])
         with mock.patch.object(typer, "wait_until_read", lambda: (_send([_key(*_CTRL)]), time.sleep(0.05))):
             with mock.patch.object(typer, "_tap", wraps=_tap) as taps:
-                Typer().type("aBc")
-        self.assertEqual([bool(call.kwargs) for call in taps.call_args_list], [False, True, True])
+                Typer().type("a½bc")
+        self.assertEqual([bool(call.kwargs) for call in taps.call_args_list], [False, True, True, True])
 
     def test_the_rest_of_a_word_stays_out_of_another_window(self):
         first, others = self.open(0.001), []
@@ -122,7 +127,7 @@ class HoardingWindowTest(unittest.TestCase):
         def switch():
             others.append(self.open(0.001))
         with mock.patch.object(typer, "wait_until_read", switch):
-            self.assertEqual(Typer().type("abCd"), 2)
+            self.assertEqual(Typer().type("ab½d"), 2)
         self.assertEqual((first.text(), others[0].text()), ("ab", ""))
 
     def test_letters_have_their_own_keys(self):
