@@ -31,9 +31,9 @@ _SENTENCE_PAUSE = 0.5
 # Sensitive enough for whispers. Below a threshold of 0.2, it also lets hums and breaths through, which
 # Whisper turns into "Thank you." Once speech has begun, only near certainty that it has ended stops it.
 _SPEECH_FILTER = {"threshold": 0.2, "neg_threshold": 0.01, "speech_pad_ms": 400, "min_speech_duration_ms": 80}
-# In long phrases, Whisper can get stuck on a few words and lose the rest. It notices most of that, and then listens
-# again with the next of these, which leaves more to chance.
-_CHANCE = (0.0, 0.2, 0.4, 0.6)
+# How much is left to chance in the choice of words. In long phrases, Whisper can get stuck on a few of them and lose
+# the rest. Only then is the phrase heard again, with more chance each time that it still repeats itself.
+_CHANCES = (0.0, (0.2, 0.4, 0.6))
 _TYPED = 0.02  # a word that ends no later than this after the last typed one is that one
 _OVERLAP = 0.2  # and one that starts this much before its end has been typed too
 _LAUGH = re.compile(r"ha(?:ha)*", re.IGNORECASE)
@@ -241,27 +241,32 @@ class Transcriber:
         return respell(text, before), watermark
 
     def review(self, audio: np.ndarray) -> Review:
-        """One pass over the whole utterance, then punctuation that matches the pauses. Empty if it got stuck."""
+        """The whole utterance again, with punctuation that matches the pauses. Empty if Whisper got stuck."""
         if len(audio) / SAMPLE_RATE < 0.3:
             return Review("", 0, 0)
-        segments, _ = self._model.transcribe(
-            audio, language=WHISPER_LANGUAGE, vad_filter=True, beam_size=5,
-            word_timestamps=True, without_timestamps=False, condition_on_previous_text=True,
-            temperature=_CHANCE, hallucination_silence_threshold=2.0,
-            initial_prompt="Hahaha.",
-            vad_parameters=_SPEECH_FILTER,
-        )
-        words: list[tuple[float, float, str]] = []
-        for segment in segments:
-            words += whole_words((word.start, word.end, word.word) for word in segment.words or [])
+        words = next((words for words in (self._hear(audio, chance) for chance in _CHANCES)
+                      if not is_stuck(phrase_from_words(words, audio))), None)
+        if words is None:
+            log.warning("the review repeated itself; keeping the live text")
+            return Review("", 0, 0)
 
         def end_mark(sentence: str, mark: str, start: float, end: float) -> str:
             speech = audio[int(max(0.0, start - _BEFORE_WORD) * SAMPLE_RATE):int(end * SAMPLE_RATE)]
             return self._voice.mark(sentence, mark, speech, SAMPLE_RATE)
 
         text = phrase_from_words(words, audio, end_mark=end_mark)
-        if is_stuck(text):
-            log.warning("the review repeated itself; keeping the live text")
-            return Review("", 0, 0)
         first = opening(text, load_names(), self._model.hf_tokenizer.token_to_id)
         return Review(respell(text), len(words), count_fillers(words), respell(first), time_words(words))
+
+    def _hear(self, audio: np.ndarray, chance: float | tuple[float, ...]) -> list[Word]:
+        segments, _ = self._model.transcribe(
+            audio, language=WHISPER_LANGUAGE, vad_filter=True, beam_size=5,
+            word_timestamps=True, without_timestamps=False, condition_on_previous_text=True,
+            temperature=chance, hallucination_silence_threshold=2.0,
+            initial_prompt="Hahaha.",
+            vad_parameters=_SPEECH_FILTER,
+        )
+        words: list[Word] = []
+        for segment in segments:
+            words += whole_words((word.start, word.end, word.word) for word in segment.words or [])
+        return words
