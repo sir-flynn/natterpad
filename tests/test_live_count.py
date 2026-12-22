@@ -1,5 +1,6 @@
 """The words of a phrase that is still being said."""
 import json
+import sys
 import tempfile
 import threading
 import unittest
@@ -13,7 +14,7 @@ import numpy as np
 from natterpad import live_count, worker
 from natterpad.config import SAMPLE_RATE
 from natterpad.live_count import LiveCount, with_live
-from natterpad.stats import COUNTS, empty, load, record_phrase
+from natterpad.stats import COUNTS, empty, load, record_phrase, reset
 from natterpad.transcriber import Review
 
 _NOW = datetime(2026, 12, 19, 14, 30)
@@ -44,7 +45,21 @@ class LiveCountTest(unittest.TestCase):
     def test_it_counts_like_a_saved_phrase(self):
         self.live.update("phrase", "Send it to Sam.", 2.0)
         record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
-        self.assertEqual(with_live(empty(), _NOW, self.path), load(self.saved))
+        shown, saved = with_live(empty(), _NOW, self.path), load(self.saved)
+        self.assertEqual(shown["days"]["2026-12-19"].pop("characters"), 0, "word after word, they would say too much")
+        del saved["days"]["2026-12-19"]["characters"]
+        self.assertEqual(shown, saved)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows has no such modes")
+    def test_nobody_else_can_read_it(self):
+        self.live.update("phrase", "hello", 1.0)
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_a_reset_deletes_it(self):
+        self.live.update("phrase", "hello", 1.0)
+        reset(self.saved)
+        self.assertEqual(self.words(), 0)
+        self.assertFalse(self.path.exists())
 
     def test_a_phrase_can_begin_while_the_last_one_is_still_to_be_typed(self):
         self.live.update("first", "one two", 1.0)

@@ -423,7 +423,7 @@ natterpad stats --json    # the saved counts, for scripts
 natterpad stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. To stop counting, run `natterpad settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase, and is then emptied. To stop counting, run `natterpad settings set stats off`.
 
 ## Troubleshooting
 

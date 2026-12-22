@@ -8,7 +8,7 @@ from pathlib import Path
 
 from filelock import FileLock
 
-from .config import STATS_FILE
+from .config import LIVE_FILE, STATS_FILE
 from .settings import is_on
 
 log = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def reset(path: Path = STATS_FILE) -> None:
     if not path.parent.exists():
         return
     with _lock(path):
-        for item in path.parent.glob(f"{path.stem}*"):
+        for item in [*path.parent.glob(f"{path.stem}*"), *path.parent.glob(f"{LIVE_FILE.stem}.*")]:
             if item.suffix != ".lock":
                 item.unlink(missing_ok=True)
 

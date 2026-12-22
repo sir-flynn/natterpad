@@ -1,6 +1,7 @@
 """What has been said of the phrases that are not in the saved counts yet, for the open stats window.
 
 On Linux that window is another program, so this goes through a file. Like the saved counts, it holds only numbers.
+The letters are left out, as word after word they would give away how long each one is.
 """
 import json
 import logging
@@ -32,7 +33,7 @@ class LiveCount:
 
     def update(self, phrase: object, text: str, seconds: float) -> None:
         """Saved only when there is another word, as each change is drawn."""
-        counts = phrase_counts(text, seconds)
+        counts = {**phrase_counts(text, seconds), "characters": 0}
         with self._lock:
             if self._phrases.get(id(phrase), {"typed": 0})["typed"] != counts["typed"] and is_on("stats"):
                 self._phrases[id(phrase)] = counts
@@ -49,6 +50,8 @@ class LiveCount:
         temporary = self._path.with_suffix(".tmp")
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            temporary.touch(mode=0o600)
+            temporary.chmod(0o600)  # if it was there already
             temporary.write_text(json.dumps(list(self._phrases.values())))
             replace_file(temporary, self._path)
         except OSError as err:
