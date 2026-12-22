@@ -22,7 +22,7 @@ class Curve(NamedTuple):
     """Steps are straight lines if they have one point, and cubic curves if they have three."""
     start: Point
     steps: tuple[tuple[Point, ...], ...]
-    colour: str
+    colour: str | None  # None clears what is underneath
     width: float = 0  # a round-ended line this thick, or a filled shape if 0
 
 
@@ -59,14 +59,19 @@ def small_toad(look: Look) -> tuple[Shape, ...]:
         return _face(ASLEEP, 12, awake=False)
     if look is Look.READY:
         return (*_face(MOSS, 12, awake=True), _smile(12))
+    if look is Look.EMPTY:
+        return (*_face(MOSS, 12), *_cross(16, 27), *_cross(48, 27), _frown(12))
+    if look is Look.CHARGING:
+        return (*_face(MOSS, 4, awake=True), *_moved(bolt(STRIPE, None), 23, 23, 0.66))
     return (*_face(MOSS, 4, awake=True), _dot(46, 46, 20, None), _dot(46, 46, 17, ALARM),
             Curve((46, 37), (((46, 46.5),),), "#ffffff", 6), _dot(46, 55, 3.4, "#ffffff"))
 
 
-def _face(skin: str, top: float, awake: bool) -> tuple[Shape, ...]:
+def _face(skin: str, top: float, awake: bool | None = None) -> tuple[Shape, ...]:
+    """Without eyes, unless it is awake or asleep."""
     eyes = [(_dot(x, top + 15, 9, EYE), _dot(x, top + 15, 4.5, POND)) if awake else
             (Curve((x - 6, top + 16), (((x - 3, top + 20), (x + 3, top + 20), (x + 6, top + 16)),), "#ffffff", 4.5),)
-            for x in (16, 48)]
+            for x in (16, 48) if awake is not None]
     return (
         _dot(16, top + 14, 14, skin), _dot(48, top + 14, 14, skin),
         Curve((32, top + 10), (((50, top + 10), (64, top + 18), (64, top + 30)),
@@ -79,6 +84,29 @@ def _face(skin: str, top: float, awake: bool) -> tuple[Shape, ...]:
 
 def _smile(top: float) -> Curve:
     return Curve((12, top + 29), (((24, top + 34), (40, top + 34), (52, top + 29)),), POND, 4)
+
+
+def _frown(top: float) -> Curve:
+    return Curve((18, top + 34), (((26, top + 29), (38, top + 29), (46, top + 34)),), POND, 4)
+
+
+def _cross(x: float, y: float) -> tuple[Shape, ...]:
+    return (_dot(x, y, 11, EYE), *(Curve((x - 5.5, y - 5.5 * way), (((x + 5.5, y + 5.5 * way),),), POND, 5)
+                                   for way in (1, -1)))
+
+
+def bolt(colour: str, edge: str | None) -> tuple[Shape, ...]:
+    """A flash of lightning. Without an edge colour, what is around it is cleared."""
+    start, *rest = (38, 4), (16, 36), (29, 36), (25, 60), (48, 27), (35, 27), (38, 4)
+    steps = tuple((point,) for point in rest)
+    return Curve(start, steps, edge, 10), Curve(start, steps, colour)
+
+
+def _moved(shapes: tuple[Curve, ...], right: float, down: float, size: float) -> tuple[Shape, ...]:
+    def move(point: Point) -> Point:
+        return point[0] * size + right, point[1] * size + down
+    return tuple(Curve(move(shape.start), tuple(tuple(map(move, step)) for step in shape.steps), shape.colour,
+                       shape.width * size) for shape in shapes)
 
 
 MICROPHONE: tuple[Shape, ...] = (

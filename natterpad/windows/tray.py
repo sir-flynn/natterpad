@@ -12,7 +12,7 @@ import pystray
 from ..battery import Battery
 from ..desktop.clicks import Page
 from ..desktop.icon import draw_icon
-from ..desktop.look import Look
+from ..desktop.look import Look, with_battery
 from ..names import create_names_file
 from ..updates.manifest import notes_url
 from ..version import Version
@@ -30,6 +30,7 @@ class Tray:
         self._images = {look: draw_icon(look) for look in Look}
         self._shown = (Look.BUSY, "Starting")
         self._battery: Battery | None = None
+        self._drawn = Look.BUSY
         self._update: Version | None = None
         self._update_text = ""
         self._window = StatsWindow(_open_file)
@@ -75,11 +76,9 @@ class Tray:
         with self._lock:
             if (look, text) == self._shown:
                 return
-            changed = look != self._shown[0]
             self._shown = (look, text)
             try:
-                if changed:
-                    self._icon.icon = self._images[look]
+                self._draw()
                 self._icon.title = f"Natterpad: {text}"
                 self._icon.update_menu()
                 if notify:
@@ -90,7 +89,13 @@ class Tray:
     def show_battery(self, battery: Battery) -> None:
         with self._lock:
             self._battery = battery
+            self._draw()
             self._icon.update_menu()
+
+    def _draw(self) -> None:
+        look = with_battery(self._shown[0], self._battery)
+        if look is not self._drawn:
+            self._icon.icon, self._drawn = self._images[look], look
 
     def show_update(self, version: Version | None, busy: str = "") -> None:
         with self._lock:

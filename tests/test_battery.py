@@ -2,10 +2,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from natterpad import battery, keypad_link
 from natterpad.battery import Battery, read_reply
 from natterpad.battery_monitor import BatteryMonitor, Warnings
+from natterpad.charging import Charge, _between
+from natterpad.desktop.look import Look, with_battery
 
 if sys.platform == "linux":
     from natterpad.linux.keypad_link import _find
@@ -36,6 +39,50 @@ class ProtocolTest(unittest.TestCase):
         for name, report in bad.items():
             with self.subTest(name):
                 self.assertIsNone(read_reply(report))
+
+
+class ChargeTest(unittest.TestCase):
+    def follow(self, slowness, *percents):
+        """The minutes left after each percent, on a charger that takes so many times as long as the usual one."""
+        charge, minutes = Charge(), []
+        for percent in percents:
+            now = 60 * slowness * _between(percents[0], percent)
+            minutes.append(charge.note(Battery(percent, True), now).minutes)
+        return minutes
+
+    def test_it_counts_down_to_nothing(self):
+        minutes = self.follow(1, *range(10, 101))
+        self.assertEqual(minutes, sorted(minutes, reverse=True))
+        self.assertEqual((minutes[0], minutes[-1]), (round(_between(10, 100)), 0))
+
+    def test_a_slow_charger_is_noticed(self):
+        self.assertEqual(self.follow(3, 40, 41, 42, 43, 44)[-1], round(3 * _between(44, 100)))
+
+    def test_the_wait_before_the_first_step_says_nothing(self):
+        charge = Charge()
+        for percent, now in ((40, 0), (40, 9000), (41, 9001), (44, 9001 + 60 * _between(41, 44))):
+            minutes = charge.note(Battery(percent, True), now).minutes
+        self.assertEqual(minutes, round(_between(44, 100)))
+
+    def test_each_charge_starts_afresh(self):
+        charge = Charge()
+        for percent, charging, now in ((40, True, 0), (41, True, 1), (50, True, 9e5), (49, False, 1e6)):
+            battery = charge.note(Battery(percent, charging), now)
+        self.assertIsNone(battery.minutes)
+        self.assertEqual(charge.note(Battery(49, True), 1e6 + 1).minutes, round(_between(49, 100)))
+
+    def test_how_it_is_told(self):
+        for level, text in ((Battery(45, True, 82), "45%, charging, full in about 1h 20m"),
+                              (Battery(45, True, 58), "45%, charging, full in about 1h"),
+                              (Battery(99, True, 1), "99%, charging, full in about 5m"),
+                              (Battery(100, True, 0), "100%, charging"), (Battery(45, False), "45%")):
+            self.assertEqual(str(level), text)
+
+    def test_the_toad_shows_it_only_when_it_has_nothing_better_to_do(self):
+        for level, look in ((None, Look.READY), (Battery(6, False), Look.READY), (Battery(5, False), Look.EMPTY),
+                              (Battery(5, True), Look.CHARGING)):
+            self.assertIs(with_battery(Look.READY, level), look)
+            self.assertIs(with_battery(Look.LISTENING, level), Look.LISTENING)
 
 
 class WarningsTest(unittest.TestCase):
@@ -76,6 +123,17 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(self.battery, Battery(9, False))
         self.assertIn("9%", self.shown[0].cards[0][0][0])
         self.assertTrue(self.monitor.warning, "so that nothing else takes its place")
+
+    def test_it_is_read_oftener_on_the_charger(self):
+        waits = []
+        self.monitor._phrase_done = mock.Mock(wait=waits.append)
+        for level in (Battery(50, False), Battery(50, True)):
+            self.level, self.monitor._read_at = level, None
+            with mock.patch("natterpad.battery_monitor.time.sleep", side_effect=[SystemExit]), \
+                 self.assertRaises(SystemExit):
+                self.monitor._run()
+        self.assertEqual(waits, [600, 60])
+        self.assertIsNotNone(self.battery.minutes)
 
     def test_never_during_a_phrase(self):
         self.busy = True

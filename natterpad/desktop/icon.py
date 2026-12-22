@@ -12,6 +12,7 @@ _SMOOTH = 4  # drawn larger, then shrunk, for smooth edges
 _GRID = 64  # the square that the shapes are drawn in
 _SMALL = 32  # pixels, up to which the app icon shows the simpler toad
 _BEND = 24  # straight pieces in each curve
+_CLEAR = (0, 0, 0, 0)
 
 
 def draw_icon(look: Look) -> Image.Image:
@@ -44,15 +45,15 @@ def _draw_shape(draw: ImageDraw.ImageDraw, shape: Shape, scale: float) -> None:
     if isinstance(shape, Curve):
         points = [(x * scale, y * scale) for x, y in _points(shape)]
         if shape.width:
-            _draw_line(draw, points, shape.width * scale, shape.colour)
+            _draw_line(draw, points, shape.width * scale, shape.colour or _CLEAR)
         else:
-            draw.polygon(points, fill=shape.colour)
+            draw.polygon(points, fill=shape.colour or _CLEAR)
         return
     x, y, across, down = (value * scale for value in shape[:4])
-    draw.ellipse((x - across, y - down, x + across, y + down), fill=shape.colour or (0, 0, 0, 0))
+    draw.ellipse((x - across, y - down, x + across, y + down), fill=shape.colour or _CLEAR)
 
 
-def _draw_line(draw: ImageDraw.ImageDraw, points: list[Point], width: float, colour: str) -> None:
+def _draw_line(draw: ImageDraw.ImageDraw, points: list[Point], width: float, colour: str | tuple[int, ...]) -> None:
     """A line with round ends."""
     draw.line(points, fill=colour, width=round(width), joint="curve")
     reach = width / 2

@@ -2,13 +2,24 @@
 from enum import Enum, auto
 from typing import Protocol
 
+from ..battery import Battery
+
 
 class Look(Enum):
-    """What the toad is doing: asleep, awake, calling, or wearing a warning."""
+    """What the toad is doing: asleep, awake, calling, or wearing a warning. Or else how its keypad is."""
     BUSY = auto()
     READY = auto()
     LISTENING = auto()
     PROBLEM = auto()
+    CHARGING = auto()
+    EMPTY = auto()  # nearly
+
+
+def with_battery(look: Look, battery: Battery | None) -> Look:
+    """Whatever the toad is doing is more important than the battery."""
+    if look is not Look.READY or not battery:
+        return look
+    return Look.CHARGING if battery.charging else Look.EMPTY if battery.nearly_empty else look
 
 
 class Status(Protocol):

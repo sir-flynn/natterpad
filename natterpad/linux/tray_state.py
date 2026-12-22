@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 from ..battery import Battery
-from ..desktop.look import Look
+from ..desktop.look import Look, with_battery
 from ..version import Version
 
 
@@ -47,7 +47,7 @@ class State(NamedTuple):
             return Look.BUSY, self.loading
         if not self.keypad:
             return Look.BUSY, "Waiting for the keypad"
-        return Look.READY, self.ready
+        return with_battery(Look.READY, self.battery), self.ready
 
     def menu(self) -> tuple[Row, ...]:
         """Always the same rows in the same places, so that an open menu can follow a change."""

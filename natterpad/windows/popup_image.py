@@ -26,8 +26,8 @@ def draw_popup(view: View, battery: Battery | None, font_path: str, scale: float
     font = _font(font_path, round(_FONT * scale))
     newest = len(view.cards) - 1
     glowing = max((index for index, card in enumerate(view.cards) if any(piece.corrected for piece in card)), default=0)
-    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, scale, level,
-                         glow if index == glowing else 1.0)
+    panels = [_draw_card(card, None if index else battery, index == newest, view.listening, font, font_path, scale,
+                         level, glow if index == glowing else 1.0)
               for index, card in reversed(list(enumerate(view.cards)))]
     gap = round(_BETWEEN * scale)
     image = Image.new("RGBA", (panels[0].width, sum(panel.height + gap for panel in panels) - gap))
@@ -44,7 +44,7 @@ def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: bool, font: ImageFont.FreeTypeFont,
-               scale: float, level: int, glow: float) -> Image.Image:
+               font_path: str, scale: float, level: int, glow: float) -> Image.Image:
     def px(size: float) -> int:
         return round(size * scale)
 
@@ -59,7 +59,7 @@ def _draw_card(card: Card, battery: Battery | None, newest: bool, listening: boo
     image.alpha_composite(panel, corner)
     hearing = listening and newest
     image.alpha_composite(draw_throat(battery, STRIPE if hearing else edge, image.height, scale,
-                                      level if hearing else 0))
+                                      font_path, level if hearing else 0))
     draw = ImageDraw.Draw(image)
     top = (height - text_height) / 2
     for number, line in enumerate(lines):

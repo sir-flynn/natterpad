@@ -164,7 +164,7 @@ The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0
 journalctl --user -u natterpad -f
 ```
 
-**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
+**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 5% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
 
 Ubuntu and KDE show such icons by themselves. On GNOME elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without anything to show it, dictation works as usual. The icon has been tried on GNOME, but not on KDE or other desktops yet.
 
@@ -197,7 +197,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 5% or less, and it holds a lightning bolt while that is charging. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon for the [most used ones](#settings), or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
@@ -321,7 +321,7 @@ Your words appear in a small window at the bottom of the screen instead of where
 - On Linux it needs X11 support (XWayland) and the system package `gir1.2-gtk-3.0`. Without them, words are typed live.
 - With several screens, Windows shows it on the one you are typing on. On Linux it is shown on all of them, because Wayland doesn't say which one is in use. On GNOME 49 or later, `install.sh` adds a small extension that does, so there it appears only on yours once you have logged out and back in. The extension shares the screen's name and nothing about your windows. To add it by itself, run `gnome/install.sh`.
 - You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it listens, which swells with your voice so that you can see it hears you, even in a whisper, and meanwhile the phrases waiting are lighter green.
-- The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
+- The battery below the microphone shows how full the keypad is. It is red at 10% or less. While charging it is green with a lightning bolt, and the time until it is full is under it.
 
 This has not been tried with a real keypad on Windows yet.
 
@@ -357,7 +357,7 @@ To turn it off, run `natterpad settings set email off`.
 
 Linux and Windows only. It is not on the Mac yet.
 
-A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, or every minute while charging. The keypad doesn't say when it will be full, so that time is an estimate: from a charge that we measured, corrected by how fast yours goes. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 

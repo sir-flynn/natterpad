@@ -1,11 +1,19 @@
 """The real pop-up window on a hidden screen."""
 import json
 import subprocess
+import sys
 import time
 import unittest
 from pathlib import Path
 
+from PIL import ImageColor, ImageGrab
+
+from natterpad.battery import Battery
+from natterpad.palette import CHARGING
 from tests.hidden_screen import SYSTEM_PYTHON, Screen, skip_without
+
+if sys.platform == "linux":
+    from natterpad.linux.popup import battery_picture
 
 _WINDOW = Path(__file__).parents[1] / "natterpad/linux/popup_window.py"
 _HEIGHT, _MARGIN = 600, 56  # of the screen, and what is left free below the pop-up
@@ -28,9 +36,11 @@ class PopupWindowTest(unittest.TestCase):
         self.addCleanup(self.window.communicate)  # which closes its input, so it ends
         self.assertEqual(self.window.stdout.readline(), "ready\n")
 
+    battery = None
+
     def show(self, *phrases, hop=False):
         cards = [[[phrase, False, 1.0]] if phrase else [] for phrase in phrases]
-        request = {"cards": cards, "listening": True, "seconds": 0, "hop": hop, "battery": [60, False]}
+        request = {"cards": cards, "listening": True, "seconds": 0, "hop": hop, "battery": self.battery}
         self.window.stdin.write(json.dumps(request) + "\n")
         time.sleep(0.06)
 
@@ -53,6 +63,18 @@ class PopupWindowTest(unittest.TestCase):
         self.assertEqual(set(map(_lower_edge, places)), {_HEIGHT - _MARGIN}, f"its lower edge never moves: {places}")
         self.assertGreater(places[-1][3], places[1][3], "several lines need more room")
         self.assertLess(places[-1][3], 200)
+
+    def test_the_battery_and_its_time_fit_beside_one_line(self):
+        self.show("one")
+        self.wait_until_risen()
+        before = self.screen.window()
+        self.battery = [battery_picture(Battery(60, True)), "1h 20m"]
+        self.show("one")
+        time.sleep(0.5)
+        self.assertEqual(self.screen.window(), before)
+        shown = ImageGrab.grab(xdisplay=self.screen.name)
+        colours = {colour for _, colour in shown.getcolors(shown.width * shown.height)}
+        self.assertIn(ImageColor.getrgb(CHARGING), colours)
 
     def test_it_rises_into_place_and_hears_the_voice(self):
         self.show("one")

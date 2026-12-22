@@ -1,13 +1,14 @@
 """Draws the pop-up. Run as a script by the system Python, which has GTK.
 
 Each line of input is a JSON object: {"cards": [[[text, corrected, shown], ...], ...], "seconds": 1.5,
-"listening": true, "battery": [percent, charging], "hop": false} shows the window, and {} hides it.
+"listening": true, "battery": [PICTURE, "1h 20m"], "hop": false} shows the window, and {} hides it.
 {"level": 3} says how loud the voice is, from 0 to 5.
 The words are only ever in memory.
 
 GTK uses X11 here, because only there can a window stay out of the way of the keyboard focus on
 every desktop.
 """
+import base64
 import ctypes
 import json
 import math
@@ -33,12 +34,8 @@ window { background: transparent; }
           transition: box-shadow 120ms ease-out; }
 .waiting .throat { border-color: #222a12; }
 .hearing .throat { border-color: #f2dc3c; }
-.battery { border: 1px solid #222a12; border-radius: 4px; padding: 2px; }
-.battery.low { border-color: #c62828; }
-.tip { background: #222a12; border-radius: 0 1px 1px 0; }
-.level { background: #222a12; border-radius: 1px; }
-.level.low { background: #c62828; }
-.level.charging { background: #2c7a34; }
+.battery { margin: -7px 0; }
+.time { font-size: 10px; margin: -2px 0; }
 """ + b"".join(b".hearing .throat.level-%d { box-shadow: inset 0 0 0 %.1fpx #f2dc3c; }\n" % (level, 1.5 * level)
            for level in range(1, 6))  # the ring swells with the voice
 _PLAIN = '<span alpha="{alpha}">{text}</span>'
@@ -46,10 +43,9 @@ _CORRECTED = '<span background="#f2dc3c" foreground="{colour}" alpha="{alpha}" b
 _CREAM, _POND = (0xf7, 0xef, 0xd0), (0x22, 0x2a, 0x12)
 _OPAQUE = 65535
 _LISTENING = '<span foreground="#b4bd85">Listening…</span>'
-_LOW_PERCENT = 10
-_BATTERY_WIDTH, _LEAST_FILL = 19, 4
 _WIDTH, _BETWEEN, _MARGIN = 656, 4, 56
-_THROAT, _MICROPHONE = 64, 20
+_THROAT, _MICROPHONE, _SMALL_MICROPHONE = 64, 20, 15
+_BATTERY_WIDTH = 28
 _EXTENSION = "io.github.sir_flynn.Natterpad"
 _ANSWER_MS = 200
 _INPUT_SHAPE = 2
@@ -148,7 +144,7 @@ class Card(Gtk.Overlay):
         add_class(self, "see-through", not listening)
         add_class(self, "waiting", listening and not newest)
         add_class(self, "hearing", listening and newest)
-        self._throat.battery.set_level(battery)
+        self._throat.show_battery(battery)
 
     def clear(self) -> None:
         """Hide it, and don't keep its words in memory."""
@@ -172,14 +168,22 @@ class Throat(Gtk.Box):
         super().__init__(halign=Gtk.Align.START)
         self.set_size_request(_THROAT, _THROAT)
         microphone = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
-        microphone.set_pixel_size(_MICROPHONE)
-        self.battery = BatteryIcon()
-        contents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
+        self._microphone = microphone
+        self._battery = BatteryIcon()
+        self._contents = contents = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
         contents.add(microphone)
-        contents.add(self.battery)
+        contents.add(self._battery)
         self.add(contents)
         add_class(self, "throat")
         self._level = 0
+        self.show_battery(None)
+
+    def show_battery(self, battery: list | None) -> None:
+        """The time needs some of the microphone's room."""
+        timed = bool(battery and battery[1])
+        self._microphone.set_pixel_size(_SMALL_MICROPHONE if timed else _MICROPHONE)
+        self._contents.set_spacing(2 if timed else 4)
+        self._battery.set_level(battery)
 
     def hear(self, level: int) -> None:
         add_class(self, f"level-{self._level}", False)
@@ -188,30 +192,28 @@ class Throat(Gtk.Box):
 
 
 class BatteryIcon(Gtk.Box):
-    """An outline filled as far as the battery is. Red when nearly empty, green while charging."""
+    """The battery as natterpad/desktop/battery_image.py draws it, with the time until it is full under it."""
 
     def __init__(self) -> None:
-        super().__init__(halign=Gtk.Align.CENTER, spacing=1)
-        self._fill = Gtk.Box(halign=Gtk.Align.START)
-        self._case = case = Gtk.Box()
-        case.set_size_request(_BATTERY_WIDTH + 6, 14)  # with the border and a gap inside it
-        case.pack_start(self._fill, False, False, 0)
-        tip = Gtk.Box(valign=Gtk.Align.CENTER)
-        tip.set_size_request(2, 5)
-        self.add(case)
-        self.add(tip)
-        for widget, name in ((case, "battery"), (tip, "tip"), (self._fill, "level")):
-            add_class(widget, name)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self._picture = Gtk.Image(pixel_size=_BATTERY_WIDTH)
+        self._time = Gtk.Label()
+        self._shown: list | None = None
+        self.add(self._picture)
+        self.add(self._time)
+        add_class(self._picture, "battery")
+        add_class(self._time, "time")
 
     def set_level(self, level: list | None) -> None:
         self.set_visible(level is not None)
-        if level is None:
+        if level is None or level == self._shown:
             return
-        percent, charging = level
-        self._fill.set_size_request(max(_LEAST_FILL, round(_BATTERY_WIDTH * percent / 100)), -1)
-        add_class(self._fill, "charging", charging)
-        for widget in (self._case, self._fill):
-            add_class(widget, "low", percent <= _LOW_PERCENT and not charging)
+        self._shown = level
+        picture, time_left = level
+        icon = Gio.BytesIcon.new(GLib.Bytes.new(base64.b64decode(picture)))
+        self._picture.set_from_gicon(icon, Gtk.IconSize.BUTTON)  # unlike a pixbuf, this is sharp at any scaling
+        self._time.set_text(time_left)
+        self._time.set_visible(bool(time_left))
 
 
 class Stack:
