@@ -75,6 +75,13 @@ class StatsWindowTest(unittest.TestCase):
         left, top, right, bottom = part
         return round((left + right) / 2 * area.right / WIDTH), round((top + bottom) / 2 * area.bottom / HEIGHT)
 
+    def point_at_today(self, handle):
+        """Moves the real pointer, as Windows says at once that it left if only a message says that it came."""
+        point = wintypes.POINT(*self.middle(handle, WEEK_COLUMNS[-1]))
+        user32.ClientToScreen(handle, ctypes.byref(point))
+        self.addCleanup(user32.SetCursorPos, 0, 0)
+        user32.SetCursorPos(point.x, point.y)
+
     def colours(self, handle):
         area = wintypes.RECT()
         user32.GetWindowRect(handle, ctypes.byref(area))
@@ -98,9 +105,7 @@ class StatsWindowTest(unittest.TestCase):
         self.path.write_text(json.dumps({"days": today, "hours": [900] + [0] * 23}))
         handle = self.open()
         self.expect(handle, POND=0.1)
-        point = wintypes.POINT(*self.middle(handle, WEEK_COLUMNS[-1]))
-        user32.ClientToScreen(handle, ctypes.byref(point))
-        user32.SetCursorPos(point.x, point.y)
+        self.point_at_today(handle)
         self.expect(handle, THROAT=0.03)
         user32.SetCursorPos(0, 0)
         self.wait(lambda: self.colours(handle).get(ImageColor.getrgb(palette.THROAT), 0) < 0.02)
@@ -141,9 +146,8 @@ class StatsWindowTest(unittest.TestCase):
         self.record()
         handle = self.open()
         self.expect(handle, POND=0.1)
-        x, y = self.middle(handle, WEEK_COLUMNS[-1])
         with patch.object(stats_hover, "paint_layer", wraps=stats_hover.paint_layer) as paint:
-            user32.PostMessageW(handle, WM_MOUSEMOVE, 0, y << 16 | x)
+            self.point_at_today(handle)
             self.wait(lambda: paint.call_count == 1)
             self.record()
             self.wait(lambda: paint.call_count == 2)
