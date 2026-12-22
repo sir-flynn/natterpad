@@ -17,13 +17,14 @@ from ctypes import wintypes
 from PIL import ImageColor, ImageGrab
 
 from natterpad import palette, stats
-from natterpad.desktop import stats_screen
+from natterpad.desktop import stats_screen, stats_watch
 from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
-from natterpad.windows import stats_hover
+from natterpad.windows import stats_hover, stats_view
 from natterpad.windows.stats_window import StatsWindow
 from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, WM_MOUSEMOVE, user32
 
 _SECONDS = 15
+_GDI_OBJECTS = 0
 _TOPMOST, _KEEP_PLACE_AND_SIZE = -1, 3
 
 
@@ -32,8 +33,13 @@ class StatsWindowTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name, "stats.json")
-        patcher = patch.object(stats_screen, "load", lambda: stats.load(self.path))
-        patcher.start()
+        for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
+                                       (stats_watch, "STATS_FILE", self.path)):
+            patcher = patch.object(module, name, stand_in)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(stats_view.user32, "SetWindowTextW", wraps=user32.SetWindowTextW)
+        self.set_text = patcher.start()
         self.addCleanup(patcher.stop)
         self.window = StatsWindow()
         self.addCleanup(self.shut)
@@ -109,6 +115,78 @@ class StatsWindowTest(unittest.TestCase):
             user32.PostMessageW(handle, WM_MOUSEMOVE, 0, y << 16 | x)
             time.sleep(1)
         self.assertTrue(user32.IsWindow(handle))
+
+    def record(self, words=900):
+        stats.record_phrase("word " * words, 300.0, words, 0, 0, path=self.path)
+
+    def text(self):
+        """What screen readers were last given. Wine doesn't keep the text of a picture, so it can't be asked for."""
+        return self.set_text.call_args.args[1]
+
+    def place(self, handle):
+        area = wintypes.RECT()
+        user32.GetWindowRect(handle, ctypes.byref(area))
+        return area.left, area.top, area.right, area.bottom
+
+    def test_a_phrase_appears_while_it_is_open(self):
+        handle = self.open()
+        self.assertIn("No stats yet", self.text())
+        place, focused = self.place(handle), user32.GetForegroundWindow()
+        self.record()
+        self.wait(lambda: "900 words" in self.text())
+        self.expect(handle, REED=0.3, STRIPE=0.005)
+        self.assertEqual((self.place(handle), user32.GetForegroundWindow()), (place, focused))
+
+    def test_the_details_under_a_resting_pointer_are_renewed(self):
+        self.record()
+        handle = self.open()
+        self.expect(handle, POND=0.1)
+        x, y = self.middle(handle, WEEK_COLUMNS[-1])
+        with patch.object(stats_hover, "paint_layer", wraps=stats_hover.paint_layer) as paint:
+            user32.PostMessageW(handle, WM_MOUSEMOVE, 0, y << 16 | x)
+            self.wait(lambda: paint.call_count == 1)
+            self.record()
+            self.wait(lambda: paint.call_count == 2)
+        (_, before, corner), (_, after, new_corner) = (call.args for call in paint.call_args_list)
+        self.assertNotEqual(before.tobytes(), after.tobytes())
+        self.assertEqual((corner.x, corner.y), (new_corner.x, new_corner.y))
+
+    def test_updates_leave_no_bitmaps_behind(self):
+        self.record()
+        handle = self.open()
+        self.expect(handle, POND=0.1)
+        process = ctypes.windll.kernel32.GetCurrentProcess
+        process.restype = wintypes.HANDLE
+        counts = []
+        for words in range(1, 7):
+            before = self.text()
+            self.record(words)
+            self.wait(lambda before=before: self.text() != before)
+            time.sleep(0.1)
+            counts.append(user32.GetGuiResources(wintypes.HANDLE(process()), _GDI_OBJECTS))
+        self.assertLessEqual(counts[-1], counts[0], counts)
+
+    def test_a_picture_that_cannot_be_shown_leaves_the_last_one(self):
+        self.record()
+        handle = self.open()
+        before = self.text()
+        with patch.object(stats_view, "create_bitmap", side_effect=OSError("private words")), \
+                self.assertLogs(level="WARNING") as logs:
+            self.record()
+            self.wait(lambda: logs.output)
+        self.assertNotIn("private", logs.output[0])
+        self.assertEqual(self.text(), before)
+        self.expect(handle, REED=0.3, STRIPE=0.005)
+
+    def test_closing_it_ends_the_watching(self):
+        with patch.object(stats_watch, "saved_state", wraps=stats_watch.saved_state) as look:
+            self.open()
+            self.wait(lambda: look.call_count > 2)
+            self.shut()
+            looks = look.call_count
+            self.record()
+            time.sleep(1)
+            self.assertEqual(look.call_count, looks)
 
     def test_opening_it_again_replaces_it(self):
         first = self.open()
