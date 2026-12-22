@@ -19,8 +19,9 @@ from PIL import ImageColor, ImageGrab
 from natterpad import palette, stats
 from natterpad.desktop import stats_screen
 from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
+from natterpad.windows import stats_hover
 from natterpad.windows.stats_window import StatsWindow
-from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, user32
+from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, WM_MOUSEMOVE, user32
 
 _SECONDS = 15
 _TOPMOST, _KEEP_PLACE_AND_SIZE = -1, 3
@@ -61,10 +62,18 @@ class StatsWindowTest(unittest.TestCase):
         wanted = {ImageColor.getrgb(getattr(palette, name)): part for name, part in least.items()}
         self.wait(lambda: all(self.colours(handle).get(colour, 0) > part for colour, part in wanted.items()))
 
+    def middle(self, handle, part):
+        """Where the middle of this part of the picture is in the window."""
+        area = wintypes.RECT()
+        user32.GetClientRect(handle, ctypes.byref(area))
+        left, top, right, bottom = part
+        return round((left + right) / 2 * area.right / WIDTH), round((top + bottom) / 2 * area.bottom / HEIGHT)
+
     def colours(self, handle):
         area = wintypes.RECT()
         user32.GetWindowRect(handle, ctypes.byref(area))
-        picture = ImageGrab.grab((area.left, area.top, area.right, area.bottom), all_screens=True).convert("RGB")
+        picture = ImageGrab.grab((area.left, area.top, area.right, area.bottom), all_screens=True,
+                                 include_layered_windows=True).convert("RGB")
         return {colour: count / (picture.width * picture.height)
                 for count, colour in picture.getcolors(picture.width * picture.height)}
 
@@ -83,16 +92,23 @@ class StatsWindowTest(unittest.TestCase):
         self.path.write_text(json.dumps({"days": today, "hours": [900] + [0] * 23}))
         handle = self.open()
         self.expect(handle, POND=0.1)
-        area = wintypes.RECT()
-        user32.GetClientRect(handle, ctypes.byref(area))
-        left, top, right, bottom = WEEK_COLUMNS[-1]
-        point = wintypes.POINT(round((left + right) / 2 * area.right / WIDTH),
-                               round((top + bottom) / 2 * area.bottom / HEIGHT))
+        point = wintypes.POINT(*self.middle(handle, WEEK_COLUMNS[-1]))
         user32.ClientToScreen(handle, ctypes.byref(point))
         user32.SetCursorPos(point.x, point.y)
         self.expect(handle, THROAT=0.03)
         user32.SetCursorPos(0, 0)
         self.wait(lambda: self.colours(handle).get(ImageColor.getrgb(palette.THROAT), 0) < 0.02)
+
+    def test_details_that_cannot_be_drawn_leave_the_window_open(self):
+        today = {date.today().isoformat(): {"typed": 900}}
+        self.path.write_text(json.dumps({"days": today, "hours": [900] + [0] * 23}))
+        handle = self.open()
+        x, y = self.middle(handle, WEEK_COLUMNS[-1])
+        with patch.object(stats_hover, "paint_layer", side_effect=OSError("not drawn")), \
+                self.assertLogs(level="WARNING"):
+            user32.PostMessageW(handle, WM_MOUSEMOVE, 0, y << 16 | x)
+            time.sleep(1)
+        self.assertTrue(user32.IsWindow(handle))
 
     def test_opening_it_again_replaces_it(self):
         first = self.open()

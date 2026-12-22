@@ -1,4 +1,6 @@
 """What is in the stats window: the picture, and the details of whatever the pointer is over."""
+import logging
+
 import objc
 from AppKit import (
     NSImageView, NSTrackingActiveInKeyWindow, NSTrackingArea, NSTrackingInVisibleRect, NSTrackingMouseEnteredAndExited,
@@ -9,6 +11,8 @@ from PIL import Image
 from ..desktop.stats_screen import StatsScreen
 from ..desktop.stats_tips import Tip, find_tip
 from .picture import to_nsimage
+
+log = logging.getLogger(__name__)
 
 
 class StatsView(NSView):
@@ -40,9 +44,17 @@ class StatsView(NSView):
 
     @objc.python_method
     def show(self, tip: Tip | None) -> None:
+        """Never raises: on the main thread that would bring up an alert."""
         if tip is self._shown:
             return
         self._shown = tip
+        try:
+            self._show_details(tip)
+        except Exception:
+            log.exception("the details could not be shown")
+
+    @objc.python_method
+    def _show_details(self, tip: Tip | None) -> None:
         self.details.setHidden_(tip is None)
         if tip:
             size = _points(tip.picture, self._scale)

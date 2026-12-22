@@ -1,5 +1,6 @@
 """Shows the details of whatever the pointer is over in the stats window."""
 import ctypes
+import logging
 from ctypes import wintypes
 
 from ..desktop.stats_tips import Tip, find_tip
@@ -8,6 +9,8 @@ from .winapi import (
     SW_HIDE, SW_SHOWNOACTIVATE, TME_LEAVE, TRACKMOUSEEVENT, WM_MOUSELEAVE, WM_MOUSEMOVE, WS_EX_LAYER, WS_POPUP,
     user32,
 )
+
+log = logging.getLogger(__name__)
 
 
 class StatsHover:
@@ -36,5 +39,9 @@ class StatsHover:
             return
         corner = wintypes.POINT(*tip.corner)
         user32.ClientToScreen(self._stats_window, ctypes.byref(corner))
-        paint_layer(self.handle, tip.picture, corner)
+        try:
+            paint_layer(self.handle, tip.picture, corner)
+        except OSError as err:  # the stats themselves can still be read
+            log.warning("the details could not be shown: %s", err)
+            return
         user32.ShowWindow(self.handle, SW_SHOWNOACTIVATE)
