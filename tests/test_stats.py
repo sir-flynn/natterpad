@@ -1,6 +1,7 @@
 """Run with: uv run python -m unittest discover tests"""
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -37,6 +38,18 @@ class StatsTest(unittest.TestCase):
         })
         self.assertEqual(data["hours"][14], 7)
         self.assertEqual(total(data["days"], date(2026, 12, 20))["typed"], 2)
+
+    def test_a_phrase_is_kept_when_the_file_is_in_use_for_a_moment(self):
+        replace, refusals = os.replace, [PermissionError, PermissionError]
+
+        def refuse_twice(*paths):
+            if refusals:
+                raise refusals.pop()
+            replace(*paths)
+
+        with mock.patch.object(stats.os, "replace", refuse_twice):
+            self.record("Hello there. ")
+        self.assertEqual(stats.load(self.path)["hours"][14], 2)
 
     def test_nothing_said_is_saved(self):
         self.record("Zebra marmalade. ")

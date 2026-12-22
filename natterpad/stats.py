@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -17,6 +18,7 @@ COUNTS = ("phrases", "spoken", "typed", "characters", "seconds", "fillers", "cor
 LONGEST = "longest"
 AVERAGE_WPM = 40  # a common estimate for an average typist
 _LOCK_SECONDS = 1.0
+_REPLACE_TRIES = 20
 
 
 def empty() -> dict:
@@ -120,4 +122,15 @@ def _save(data: dict, path: Path) -> None:
         json.dump(data, file)
         file.flush()
         os.fsync(file.fileno())  # a power cut must not leave an empty file
+    _replace(temporary, path)
+
+
+def _replace(temporary: Path, path: Path) -> None:
+    """Windows refuses this while another program, or our own stats window, looks at the file. That is soon over."""
+    for _ in range(_REPLACE_TRIES - 1):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            time.sleep(0.01)
     os.replace(temporary, path)
