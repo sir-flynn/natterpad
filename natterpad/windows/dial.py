@@ -47,7 +47,8 @@ class Dial:
         window = user32.CreateWindowExW(0, "Static", None, 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
         watch(("dial",), [], lambda: bool(user32.PostMessageW(window, WM_APP, 0, 0)))  # it begins with a look
         in_front = WINEVENTPROC(lambda *_: user32.PostMessageW(window, WM_APP, 0, 0))
-        user32.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, in_front, 0, 0, 0)
+        if not user32.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, in_front, 0, 0, 0):
+            log.warning("the talk key may not work while a window of Natterpad is in front")
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             try:

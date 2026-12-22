@@ -80,7 +80,8 @@ class DialTest(unittest.TestCase):
         self.assertEqual(self.turn(VK_LEFT), 0, "it stays at the start")
 
     def test_from_inside_and_next_to_a_word(self):
-        for start, end in (10, 8), (9, 8), (8, 4), (7, 4):
+        # Not from 9, where Ctrl with the arrow skips a word in Tk. From 6, this fails if the letter isn't undone.
+        for start, end in (10, 8), (8, 4), (7, 4), (6, 4):
             with self.subTest(start=start):
                 self.put(start)
                 self.assertEqual(self.turn(VK_LEFT), end, self.keys)
