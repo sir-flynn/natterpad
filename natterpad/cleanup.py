@@ -14,6 +14,8 @@ _MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six
 
 
 _SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
+# The speech model doesn't know this word, and writes "Nutterpad", "natapad", "Natto Pad" or "Netopad".
+_HEARD_AS = {"Natterpad": r"n[aeu]tt?(?:er|or|[aeo]h?)[ -]?pad"}
 
 
 def _spelling_pattern(name: str) -> re.Pattern[str]:
@@ -21,6 +23,8 @@ def _spelling_pattern(name: str) -> re.Pattern[str]:
     letters = r"[.'’ -]?".join(map(re.escape, name))
     if len(name) >= _SPELLED_OUT and name.isalnum():
         letters = f"(?:{letters}|{r"[.,'’ -]{1,3}".join(name)})"
+    if name in _HEARD_AS:
+        letters = f"(?:{letters}|{_HEARD_AS[name]})"
     return re.compile(rf"(?<![A-Za-z])(?<![A-Za-z]['’]){letters}(?![A-Za-z])", re.IGNORECASE)
 
 
