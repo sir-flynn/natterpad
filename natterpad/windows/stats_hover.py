@@ -34,8 +34,8 @@ class StatsHover:
         if tip is self._shown:
             return
         self._shown = tip
+        user32.ShowWindow(self.handle, SW_HIDE)
         if tip is None:
-            user32.ShowWindow(self.handle, SW_HIDE)
             return
         corner = wintypes.POINT(*tip.corner)
         user32.ClientToScreen(self._stats_window, ctypes.byref(corner))

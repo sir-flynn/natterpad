@@ -55,11 +55,12 @@ class StatsView(NSView):
 
     @objc.python_method
     def _show_details(self, tip: Tip | None) -> None:
-        self.details.setHidden_(tip is None)
+        self.details.setHidden_(True)
         if tip:
             size = _points(tip.picture, self._scale)
             self.details.setImage_(to_nsimage(tip.picture, size))
             self.details.setFrame_(((tip.corner[0] / self._scale, tip.corner[1] / self._scale), size))
+            self.details.setHidden_(False)
 
 
 def _image_view(picture: Image.Image, scale: float) -> NSImageView:
