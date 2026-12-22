@@ -11,7 +11,7 @@ from natterpad.desktop.stats_tips import draw_tips
 from natterpad.pace import SHOWN, Pace, PaceMeter, against_keyboard, against_usual
 from natterpad.stats import add, empty, phrase_counts
 
-_USUAL = {"spoken": 1000, "seconds": 600.0}  # 100 words a minute
+_USUAL = 100.0
 
 
 class PaceTest(unittest.TestCase):
@@ -26,6 +26,12 @@ class PaceTest(unittest.TestCase):
         meter = PaceMeter()
         meter.note(8, 4.5, 4.0)
         self.assertEqual(meter.read(), Pace(7, 4, [1, 2, 2, 2]))  # the eighth ended as the fifth second began
+
+    def test_words_after_a_pause_are_not_put_into_it(self):
+        meter = PaceMeter()
+        meter.note(2, 1.5, 0.9)
+        meter.note(4, 9.5, 8.9)
+        self.assertEqual(meter.read().each, [2, 0, 0, 0, 0, 0, 0, 0, 2])
 
     def test_a_cancelled_word_is_not_counted_twice(self):
         meter = PaceMeter()
@@ -53,13 +59,16 @@ class PaceTest(unittest.TestCase):
             self.assertEqual(against_usual(Pace(0, 5, [each] * 5), _USUAL), said)
         self.assertEqual(against_usual(Pace(0, 5, [2, 2, 1, 2, 1]), _USUAL), "Your usual pace is 100 wpm")
 
+    def test_the_first_phrase_is_not_compared_with_itself(self):
+        self.assertIn("first phrase", against_usual(Pace(6, 3, [2, 2, 2]), 0))
+
     def test_it_takes_the_place_of_the_week(self):
         data, today = empty(), date(2026, 12, 19)
         add(phrase_counts("word " * 50, 20.0), data, datetime(2026, 12, 19, 14))
         with mock.patch.object(canvas.Canvas, "_font", lambda _self, size, _bold: ImageFont.load_default(size)):
             week, details = draw_stats(data, today, None, 1.0), len(draw_tips(data, today, None, 1.0))
             for each in ([0, 0], [3] * 34, [40] * 5):
-                data["pace"] = Pace(sum(each), len(each), each)
+                data.update(usual=100.0, pace=Pace(sum(each), len(each), each))
                 self.assertNotEqual(draw_stats(data, today, None, 1.0).tobytes(), week.tobytes())
             self.assertEqual((details, len(draw_tips(data, today, None, 1.0))), (33, 2))
 

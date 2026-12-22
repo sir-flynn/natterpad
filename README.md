@@ -399,7 +399,7 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, where the numbers go up as you talk. A graph of your pace appears there while you do, with how many words behind your keyboard would be. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
+`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, where the numbers go up as you talk. A graph of your pace appears there while you do, with how many words behind your keyboard would be. Point at a speed, a day or an hour there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, in the settings or as below, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.
@@ -423,7 +423,7 @@ natterpad stats --json    # the saved counts, for scripts
 natterpad stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. To stop counting, run `natterpad settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
 
 ## Troubleshooting
 

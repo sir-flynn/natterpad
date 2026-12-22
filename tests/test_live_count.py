@@ -1,9 +1,11 @@
 """The words of a phrase that is still being said."""
+import gc
 import json
 import sys
 import tempfile
 import threading
 import unittest
+import weakref
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -48,9 +50,11 @@ class LiveCountTest(unittest.TestCase):
     def test_it_counts_like_a_saved_phrase(self):
         self.live.update("phrase", "Send it to Sam.", 2.0, 2.0)
         record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
+        self.assertEqual(json.loads(self.path.read_text())["phrases"][0]["characters"], 0,
+                         "word after word, they would say too much")
         shown, saved = with_live(empty(), _NOW, self.path), load(self.saved)
-        self.assertEqual(shown["days"]["2026-12-19"].pop("characters"), 0, "word after word, they would say too much")
-        del saved["days"]["2026-12-19"]["characters"], shown["pace"]
+        self.assertEqual(shown["days"]["2026-12-19"].pop("characters"), 20, "an estimate")
+        del saved["days"]["2026-12-19"]["characters"], shown["pace"], shown["usual"]
         self.assertEqual(shown, saved)
 
     @unittest.skipIf(sys.platform == "win32", "Windows has no such modes")
@@ -103,6 +107,59 @@ class LiveCountTest(unittest.TestCase):
         self.end_reading_time()
         self.assertEqual(self.pace().words, 3)
 
+    def test_the_end_of_an_older_phrase_leaves_the_one_that_is_being_said(self):
+        self.live.update("first", "one two", 3.0, 2.5)
+        self.live.update("second", "one two three", 3.0, 1.9)
+        self.live.drop("first")
+        self.timer.assert_not_called()
+        self.live.update("second", "one two three four", 4.0, 2.9)
+        self.assertEqual(self.pace().words, 4)
+
+    def test_a_pace_ends_when_its_phrase_is_typed_after_the_next_one_began(self):
+        self.live.update("first", "one two", 3.0, 2.5)
+        self.live.update("second", "", 1.0, 0.0)
+        self.live.drop("first")
+        self.live.drop("second")
+        self.end_reading_time()
+        self.assertIsNone(self.pace())
+
+    def test_the_last_pace_stays_until_there_is_a_new_one(self):
+        self.live.update("first", "one two", 3.0, 2.5)
+        self.live.drop("first")
+        self.live.update("second", "hi", 1.0, 0.5)
+        self.assertEqual(self.pace().words, 1)
+        self.assertEqual(self.words(), 1)
+
+    def test_no_recording_is_kept(self):
+        class Phrase:
+            pass
+        for text in ("one two", ""):
+            for counting in (True, False):
+                phrase = Phrase()
+                gone = weakref.ref(phrase)
+                with mock.patch.object(live_count, "is_on", return_value=counting):
+                    self.live.update(phrase, text, 3.0, 2.5)
+                del phrase
+                gc.collect()
+                self.assertIsNone(gone())
+
+    def test_the_time_saved_never_goes_down_while_somebody_talks(self):
+        record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
+        self.live.update("phrase", "word " * 8, 4.0, 4.0)
+        counts = with_live(load(self.saved), _NOW, self.path)["days"]["2026-12-19"]
+        self.assertEqual(counts["characters"], 15 + 30, "as long as this person's words usually are")
+
+    def test_the_usual_pace_is_without_this_phrase(self):
+        self.live.update("phrase", "word " * 9, 3.0, 2.9)
+        self.assertEqual(with_live(empty(), _NOW, self.path)["usual"], 0)
+        record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
+        self.assertEqual(with_live(load(self.saved), _NOW, self.path)["usual"], 120)
+
+    def test_a_problem_with_the_pace_never_stops_a_phrase(self):
+        with (mock.patch.object(live_count.PaceMeter, "note", side_effect=IndexError),
+              self.assertLogs(live_count.log, "WARNING")):
+            self.live.update("phrase", "hello", 1.0, 1.0)
+
     def test_a_phrase_without_words_does_not_keep_the_last_pace(self):
         self.live.update("first", "one two", 3.0, 2.5)
         self.live.drop("first")
@@ -134,7 +191,7 @@ class LiveCountTest(unittest.TestCase):
         self.path.parent.mkdir()
         for text in ("{", "3", '[{"typed": 5}]', '{"phrases": [{"typed": 5}]}',
                      '{"phrases": [], "pace": [1, 1e999, []]}',
-                     '{"phrases": [], "pace": ["x"]}'):
+                     '{"phrases": [], "pace": ["x"]}', '{"phrases": [], "pace": [1, 2, []]}'):
             self.path.write_text(text)
             self.assertEqual(self.words(), 0, text)
         blocked = LiveCount(self.path / "below a file/talking.json")

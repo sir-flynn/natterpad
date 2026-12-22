@@ -5,12 +5,12 @@ Only the number of words in each whole second is kept, as the exact time of ever
 from typing import NamedTuple
 
 from .config import COMMIT_LAG
-from .summary import per
 
 SHOWN = 30  # seconds in the graph
 _WINDOW = 5  # seconds that each pace is the average of
 _ENOUGH = 2  # seconds before there is a pace
 _USUAL = 0.05  # this near to the usual pace is the usual pace
+_LONGEST_WORD = 0.6  # seconds, with the gap before it
 
 
 class Pace(NamedTuple):
@@ -37,8 +37,9 @@ class PaceMeter:
         until = int(max(heard, seconds - COMMIT_LAG))
         self._each += [0] * (until + 1 - len(self._each))
         new = max(0, words - self._words)  # fewer if one was cancelled
+        start = max(self._heard, heard - new * _LONGEST_WORD)  # before that was a pause
         for number in range(1, new + 1):  # several can arrive together
-            self._each[int(self._heard + (heard - self._heard) * number / new)] += 1
+            self._each[int(start + (heard - start) * number / new)] += 1
         self._words, self._heard = words, heard
 
     def read(self) -> Pace | None:
@@ -53,12 +54,14 @@ def against_keyboard(pace: Pace, wpm: int) -> str:
     return f"Your keyboard would be {behind:,} {'word' if behind == 1 else 'words'} behind"
 
 
-def against_usual(pace: Pace, counts: dict) -> str:
-    """counts are those of all time."""
-    now, usual = pace.columns()[-1], per(counts["spoken"], counts["seconds"] / 60)
+def against_usual(pace: Pace, usual: float) -> str:
+    """usual is the pace of all earlier phrases, or 0 if there are none."""
+    now = pace.columns()[-1]
     if not now:
         return "A pause to think"
-    change = now / usual - 1 if usual else 0
+    if not usual:
+        return "Your first phrase, so there is nothing to compare it with yet"
+    change = now / usual - 1
     if abs(change) < _USUAL:
         return f"Your usual pace is {usual:,.0f} wpm"
     return f"{abs(change):.0%} {'faster' if change > 0 else 'slower'} than your usual {usual:,.0f} wpm"

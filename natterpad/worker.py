@@ -73,7 +73,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             continue
         rec.stop()
         if rec.aborted:
-            return
+            break
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
             _explain_too_short(rec)
             session.revert(rec)
@@ -93,6 +93,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         _settle(rec, session, live, review.text,
                 lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped))
         return
+    live.drop(rec)
 
 
 def _settle(rec: Recording, session: Dictation, live: LiveCount, reviewed: str, on_typed: Callable[[], None]) -> None:

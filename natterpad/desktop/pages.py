@@ -5,12 +5,13 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import settings, stats
+from .. import settings
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .settings_image import draw_settings
 from .stats_screen import draw_saved
 from .stats_tips import Tip
+from .typing_speed import change_typing_speed
 
 
 log = logging.getLogger(__name__)
@@ -47,8 +48,8 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
         match action:
             case "set", name, value:
                 settings.change(name, value)
-            case "typing", wpm:
-                stats.remember_wpm(int(wpm))
+            case "typing", direction:
+                change_typing_speed(direction)
             case "open", what:
                 open_file(what)
     except ValueError as err:

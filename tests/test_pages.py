@@ -64,18 +64,28 @@ class PagesTest(unittest.TestCase):
         return [action[1] for action in self.actions(Page.SETTINGS) if action[0] == "typing"]
 
     def test_the_typing_speed_goes_up_and_down_in_fives(self):
-        self.assertEqual(self.typing(), ["35", "45"])
-        for speed, choices in ((68, ["65", "70"]), (3, ["5"]), (250, ["245"]), (900, [])):
-            self.assertEqual(perform(("typing", str(speed)), None), "")
-            self.assertEqual(self.typing(), choices)
-        self.assertIn("My own typing speed: 900 wpm", draw_page(Page.SETTINGS, None, 1.0).text)
+        for speed, down, up in ((40, 35, 45), (68, 65, 70), (62.5, 60, 65), (3, 3, 5), (250, 245, 250)):
+            for direction, wanted in (("down", down), ("up", up)):
+                _REMEMBER(speed, self.stats)
+                self.assertEqual(direction in self.typing(), wanted != speed)
+                self.assertEqual(perform(("typing", direction), None), "")
+                self.assertIn(f"My own typing speed: {wanted} wpm", draw_page(Page.SETTINGS, None, 1.0).text)
+
+    def test_quick_clicks_on_the_typing_speed_all_count(self):
+        watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)
+        area = next(click.area for click in watch.draw().clicks if click.action == ("typing", "up"))
+        for _ in range(3):
+            watch.click(area[0] + 1, area[1] + 1)
+        self.assertEqual(_LOAD(self.stats)["wpm"], 55)
 
     def test_a_damaged_stats_file_leaves_the_other_settings(self):
+        self.stats.write_text('{"days": {}, "hours": [' + "0," * 23 + '0], "wpm": Infinity}')
+        self.assertEqual(self.typing(), [])
         self.stats.write_text("{")
         self.assertEqual(self.typing(), [])
         self.assertIn(("set", "stats", "off"), self.actions(Page.SETTINGS))
         with self.assertLogs(level="WARNING"):
-            self.assertIn("The stats file is damaged", perform(("typing", "45"), None))
+            self.assertIn("The stats file is damaged", perform(("typing", "up"), None))
         self.assertEqual(self.stats.read_text(), "{")
 
     def test_the_tabs_and_the_buttons(self):

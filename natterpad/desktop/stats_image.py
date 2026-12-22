@@ -48,7 +48,7 @@ def draw_stats(data: dict, today: date, fonts: Fonts, scale: float) -> Image.Ima
     _totals(canvas, facts.totals(days, today, wpm))
     if pace := data.get("pace"):
         _panel(canvas, _RIGHT, _UPPER, _UPPER_HEIGHT, "Right now")
-        draw_pace(canvas, (_RIGHT, _UPPER, _RIGHT + _PANEL, _UPPER + _UPPER_HEIGHT), pace, everything, wpm)
+        draw_pace(canvas, (_RIGHT, _UPPER, _RIGHT + _PANEL, _UPPER + _UPPER_HEIGHT), pace, data["usual"], wpm)
     else:
         _week(canvas, facts.week(days, today))
     _hours(canvas, data["hours"])

@@ -76,7 +76,7 @@ class StatsView(Gtk.Overlay):
             pointer.connect(event, lambda _pointer, x, y: self._follow(x, y))
         pointer.connect("leave", lambda _pointer: self._details.point(None))
         press = Gtk.GestureClick()
-        press.connect("pressed", lambda _press, count, x, y: count == 1 and self._click(x, y))
+        press.connect("pressed", lambda _press, count, x, y: self._click(x, y, count))
         self.set_child(self._room)
         self.add_overlay(self._picture)
         self.add_overlay(self._details)
@@ -87,8 +87,10 @@ class StatsView(Gtk.Overlay):
         self._details.point((x, y))
         self.set_cursor_from_name("pointer" if self._find(x, y) else None)
 
-    def _click(self, x: float, y: float) -> None:
-        if action := self._find(x, y):
+    def _click(self, x: float, y: float, count: int) -> None:
+        """The second half of a double click must not open something twice, but it can count twice."""
+        action = self._find(x, y)
+        if action and (count == 1 or action[0] == "typing"):
             self._on_click(action)
 
     def _find(self, x: float, y: float) -> list[str] | None:

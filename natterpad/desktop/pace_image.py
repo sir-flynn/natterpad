@@ -10,8 +10,7 @@ _FULL = 200  # words a minute at the top, unless somebody is faster; most people
 _THICK = 8
 
 
-def draw_pace(canvas: Canvas, panel: Area, pace: Pace, counts: dict, wpm: int) -> None:
-    """counts are those of all time."""
+def draw_pace(canvas: Canvas, panel: Area, pace: Pace, usual: float, wpm: int) -> None:
     left, top, right, _ = panel
     left, right = left + _PAD, right - _PAD
     columns = pace.columns()
@@ -29,4 +28,4 @@ def draw_pace(canvas: Canvas, panel: Area, pace: Pace, counts: dict, wpm: int) -
     canvas.line(left, right - _NAME + 6, base - wpm * each, THROAT)
     canvas.text(right, base - wpm * each, f"typing {wpm}", 12, THROAT, align="r")
     canvas.text(left, top + 198, against_keyboard(pace, wpm), 15, THROAT, bold=True)
-    canvas.text(left, top + 222, against_usual(pace, counts), 13, QUIET)
+    canvas.text(left, top + 222, against_usual(pace, usual), 13, QUIET)

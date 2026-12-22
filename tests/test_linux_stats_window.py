@@ -190,6 +190,16 @@ class StatsWindowTest(unittest.TestCase):
         saved = self.home / "natterpad/settings.json"
         self.wait(lambda: saved.exists() and json.loads(saved.read_text()) == wanted)
 
+    def test_quick_clicks_on_the_typing_speed_all_count(self):
+        place = self.open(_DRAW, "settings")
+        before = json.loads(self.path.read_text())["wpm"]
+        x, y = self.middle_of(("typing", "up"), Page.SETTINGS)
+        self.screen.point(place[0] + (place[2] - WIDTH) / 2 + x, place[1] + (place[3] - HEIGHT) / 2 + y)
+        time.sleep(0.05)
+        for _ in range(3):
+            self.screen.click()
+        self.wait(lambda: json.loads(self.path.read_text())["wpm"] == before + 15)
+
     def test_a_page_asked_for_during_a_drawing_is_the_one_that_stays(self):
         place = self.open(("/bin/sh", "-c", 'sleep 0.5; exec "$@"', "sh", *_DRAW))
         self.record(5000)
