@@ -33,6 +33,8 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 >
 > *Flynn, who makes Natterpad*
 
+You can dictate in Claude, ChatGPT and Grok too, but each has its own button to find and its own way of doing it. Natterpad is one key that works the same in all of them, and in your other apps as well.
+
 Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. That needs a window for each agent: tabs and panes of one window aren't told apart, so wait there until your words are typed. With [live typing](#live-typing), always wait, as starting a phrase in another window drops what is left of the last one.
 
 ## Features
