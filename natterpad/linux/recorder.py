@@ -3,6 +3,7 @@ import logging
 import re
 import signal
 import subprocess
+import tempfile
 import threading
 from collections.abc import Callable
 from functools import cache, partial
@@ -27,7 +28,7 @@ def find_mic_node() -> str | None:
 @cache
 def _raw_option() -> list[str]:
     """Newer versions of pw-record need --raw for plain samples. Older ones send nothing else, and refuse it."""
-    usage = subprocess.run(["pw-record", "--help"], capture_output=True, text=True, timeout=5).stdout
+    usage = subprocess.run(["pw-record", "--help"], capture_output=True, text=True, timeout=5, check=True).stdout
     return ["--raw"] if "--raw" in usage else []
 
 
@@ -35,20 +36,22 @@ class PipeWireSource:
     def __init__(self, node: str, feed: Callable[[bytes], None]) -> None:
         self._feed = feed
         self._closing = False
+        self._errors = tempfile.TemporaryFile()  # a pipe could fill up and stop the sound
         self._proc = subprocess.Popen(
             ["pw-record", "--target", node, "-P", "{ node.dont-fallback = true }",
              "--rate", str(SAMPLE_RATE), "--channels", "1", "--format", "s16",
              "--latency", "40ms", *_raw_option(), "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=self._errors,
         )
         self._reader = threading.Thread(target=self._read, daemon=True)
         self._reader.start()
 
     def _read(self) -> None:
-        with self._proc.stdout as sound, self._proc.stderr as errors:
+        with self._proc.stdout as sound, self._errors as errors:
             while chunk := sound.read(SAMPLE_RATE * 2 // 10):  # 0.1s of mono s16
                 self._feed(chunk)
             if not self._closing:
+                errors.seek(0)
                 reason = errors.readline().decode(errors="replace").strip()
                 log.warning("pw-record stopped by itself: %s", reason or "it gave no reason")
 

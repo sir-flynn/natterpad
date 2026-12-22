@@ -16,8 +16,8 @@ class WorkerLogTest(unittest.TestCase):
         """What is logged for a phrase whose key was let go a while ago."""
         samples = np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
         released = time.monotonic() - 1
-        rec = SimpleNamespace(aborted=False, released=True, pressed_at=released - held, released_at=released, text="", screen="",
-                              samples=lambda: samples, stop=lambda: None)
+        rec = SimpleNamespace(aborted=False, released=True, pressed_at=released - held, released_at=released,
+                              text="", screen="", samples=lambda: samples, stop=lambda: None)
         transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review(heard, 1, 0))
         with self.assertLogs("natterpad.worker", "INFO") as logs:
             worker.log.info("begin")

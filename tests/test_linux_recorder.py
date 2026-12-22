@@ -24,6 +24,11 @@ case "$*" in
   *) head -c 3200 /dev/zero | tr '\\0' h; exec sleep 30;;
 esac
 """
+_CHATTY = """#!/bin/sh
+[ "$*" = --help ] && exit
+head -c 200000 /dev/zero >&2
+head -c 3200 /dev/zero | tr '\\0' s; exec sleep 30
+"""
 _BROKEN = """#!/bin/sh
 [ "$*" = --help ] || echo "error: no such target" >&2
 """
@@ -56,6 +61,9 @@ class RecorderTest(unittest.TestCase):
         for name, script in ("old", _OLD), ("new", _NEW):
             with self.subTest(name), self.assertNoLogs(recorder.log):
                 self.assertEqual(self.first_sound(script), b"s" * 3200)
+
+    def test_many_complaints_do_not_stop_the_sound(self):
+        self.assertEqual(self.first_sound(_CHATTY), b"s" * 3200)
 
     def test_says_why_it_stopped_by_itself(self):
         self.install(_BROKEN)
