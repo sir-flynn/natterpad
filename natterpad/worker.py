@@ -22,6 +22,7 @@ NO_ROOM = ("There is too little free GPU memory for the speech model. "
            "Close an app that uses a lot of it, then try again.")
 
 _LAST_WORDS_SECONDS = 10.0  # for typing what was heard, before the process ends
+_HELD_LONG_ENOUGH = 1.0  # for some sound to arrive, even from a microphone that starts slowly
 _IDLE_LOOK = 10.0  # between looks at whether the model has been idle for long enough
 _WAKE_SECONDS = 3.0  # after the key release; another app may be about to let go of the GPU memory
 _WAKE_RETRY = 0.25
@@ -72,7 +73,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         if rec.aborted:
             return
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
-            log.info("the talk key was let go too soon for a phrase")
+            _explain_too_short(rec)
             session.revert(rec)
             return
         pump(True)
@@ -83,9 +84,21 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         if not (review.text or rec.text):
             log.info("no words were heard in %.1fs of sound, at %.0f%% of full volume", seconds,
                      100 * float(np.abs(samples).max()))
+        else:
+            log.info("%.1fs of sound; its words were ready %.1fs after the key was let go", seconds,
+                     time.monotonic() - rec.released_at)
         session.settle(rec, review.text, lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers,
                                                                rec.retyped))
         return
+
+
+def _explain_too_short(rec: Recording) -> None:
+    held = rec.released_at - rec.pressed_at
+    if held < _HELD_LONG_ENOUGH:
+        log.info("the talk key was let go too soon for a phrase")
+    else:
+        log.warning("the key was held for %.1fs, but the microphone sent only %.1fs of sound", held,
+                    len(rec.samples()) / SAMPLE_RATE)
 
 
 def _keep_words(rec: Recording, session: Dictation) -> None:

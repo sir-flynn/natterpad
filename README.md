@@ -109,7 +109,7 @@ The Whisper in "Whisper speech-to-text" is only the name of the speech model. It
 These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a [Mac](#install-on-a-mac) also needs Apple silicon.
 
 - The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
-- Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland; other setups are untested.
+- Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland. Recording has also been tried with the older PipeWire of Ubuntu 24.04, but other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
