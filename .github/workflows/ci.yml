@@ -113,6 +113,13 @@ jobs:
           Get-ChildItem dist\*.exe | ForEach-Object { '{0}: {1:N0} MB' -f $_.Name, ($_.Length / 1MB) }
           $file = Get-Item "dist\Natterpad-Setup-$version.exe"
           "built=$((Get-FileHash $file).Hash.ToLower()) $($file.Name)" | Tee-Object -Append $env:GITHUB_OUTPUT
+      - name: Let Windows Defender scan the app and its installer
+        run: |
+          $defender = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $defender -SignatureUpdate
+          # Also scans folders that the machine excludes. It exits with 2 for a threat, or if it can't scan.
+          & $defender -Scan -ScanType 3 -File (Resolve-Path dist) -DisableRemediation
+          exit $LASTEXITCODE
       - name: Install, test and uninstall
         run: |
           $installer = (Get-ChildItem dist\Natterpad-Setup-*.exe).FullName
