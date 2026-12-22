@@ -1,5 +1,6 @@
 """Typing into a program that fetches several key presses before it reads any, as Notepad does in Windows 11."""
 import ctypes
+import itertools
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ user32.DefWindowProcW.argtypes = wintypes.HWND, wintypes.UINT, wintypes.WPARAM, 
 
 class HoardingWindow:
     """Fetches all the key presses there are, then reads them, then is busy for a while."""
+    _numbers = itertools.count()  # a class name that is used again would keep the code of the window before
 
     def __init__(self, busy):
         self._busy = busy
@@ -66,7 +68,7 @@ class HoardingWindow:
 
     def _run(self):
         procedure = _WNDPROC(self._on_message)
-        kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{id(self)}",
+        kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{next(self._numbers)}",
                          hInstance=kernel32.GetModuleHandleW(None))
         user32.RegisterClassW(ctypes.byref(kind))
         self.window = self.create(kind.lpszClassName)
