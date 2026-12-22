@@ -285,7 +285,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `lights` | `unchanged` | `on` keeps the dial and keys lit, `keys` lights each key only when it is used, and `off` turns them all off. `unchanged` leaves the keypad as it is. The keypad remembers your choice. If it has no effect on Linux, run `./install.sh` again to allow it. Not on the Mac yet |
 | `light-level` | `high` | Brightness when `lights` is `on`: `low`, `high` or `max`, which is far brighter and uses more of the battery. Not on the Mac yet |
 | `talk-light` | `off` | `on` makes the lights as bright as `max` when you start to dictate, and sets them back a minute after your last phrase, when `lights` is `on`. The keypad seems to store each change, which could wear out its memory for good, and nobody knows how soon. If Natterpad stops while they are bright, they stay so until it next starts. Not on the Mac yet |
-| `dial` | `word` | Linux only. How far one click of the knob moves the cursor: `word` or `letter`. The arrow keys on your keyboard are not changed |
+| `dial` | `word` | How far one click of the knob moves the cursor: `word` or `letter`. The arrow keys on your keyboard are not changed. Not on the Mac yet |
 | `tray` | `on` | Linux only. Show the toad in the [top bar](#install-on-linux) |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 

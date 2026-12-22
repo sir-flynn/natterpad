@@ -17,6 +17,7 @@ from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings import keys
 from ..talk_light import TalkLight
+from .dial import Dial
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
@@ -57,6 +58,7 @@ class WindowsEngine(Engine):
         self._talk_light.start()
         self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
         KeyboardHook(self._keys).start()
+        Dial().start()
 
     def _act(self, action: Action) -> None:
         super()._act(action)

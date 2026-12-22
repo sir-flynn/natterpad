@@ -15,6 +15,7 @@ HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.L
 
 WH_KEYBOARD_LL = 13
 WM_NULL = 0x0000
+WM_INPUT = 0x00FF
 WM_CLOSE = 0x0010
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
@@ -28,6 +29,8 @@ LLKHF_ALTDOWN = 0x20
 OWN_KEYS = 0x4E617474  # marks the keys that Natterpad sends, so that its own hook can tell them apart
 GA_ROOT = 2
 VK_ESCAPE = 0x1B
+VK_LEFT = 0x25
+VK_RIGHT = 0x27
 
 THREAD_PRIORITY_TIME_CRITICAL = 15
 
@@ -42,8 +45,16 @@ ES_READONLY = 0x0800
 GWL_STYLE = -16
 
 INPUT_KEYBOARD = 1
+KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
+
+HWND_MESSAGE = -3  # the parent of a window that only gets messages
+RIDEV_INPUTSINK = 0x0100  # also while another program is in front
+RID_INPUT = 0x10000003
+RIDI_DEVICENAME = 0x20000007
+RIM_TYPEKEYBOARD = 1
+RI_KEY_BREAK = 1
 
 MB_ICONINFORMATION = 0x40
 MB_SETFOREGROUND = 0x10000
@@ -85,6 +96,26 @@ DPI_PER_MONITOR_AWARE_V2 = -4
 class KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
                 ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+
+class RAWINPUTDEVICE(ctypes.Structure):
+    _fields_ = [("usUsagePage", wintypes.USHORT), ("usUsage", wintypes.USHORT), ("dwFlags", wintypes.DWORD),
+                ("hwndTarget", wintypes.HWND)]
+
+
+class RAWINPUTHEADER(ctypes.Structure):
+    _fields_ = [("dwType", wintypes.DWORD), ("dwSize", wintypes.DWORD), ("hDevice", wintypes.HANDLE),
+                ("wParam", wintypes.WPARAM)]
+
+
+class RAWKEYBOARD(ctypes.Structure):
+    _fields_ = [("MakeCode", wintypes.USHORT), ("Flags", wintypes.USHORT), ("Reserved", wintypes.USHORT),
+                ("VKey", wintypes.USHORT), ("Message", wintypes.UINT), ("ExtraInformation", wintypes.ULONG)]
+
+
+class RAWINPUT(ctypes.Structure):
+    """As a keyboard fills it. A mouse would need more room, and isn't asked for."""
+    _fields_ = [("header", RAWINPUTHEADER), ("keyboard", RAWKEYBOARD), ("_room", ctypes.c_ubyte * 16)]
 
 
 class GUITHREADINFO(ctypes.Structure):
@@ -155,6 +186,11 @@ _declare(user32.CallNextHookEx, LRESULT, wintypes.HHOOK, ctypes.c_int, wintypes.
 _declare(user32.GetMessageW, ctypes.c_int, ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
 _declare(user32.SetTimer, ULONG_PTR, wintypes.HWND, ULONG_PTR, wintypes.UINT, ctypes.c_void_p)
 _declare(user32.SendInput, wintypes.UINT, wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
+_declare(user32.RegisterRawInputDevices, wintypes.BOOL, ctypes.POINTER(RAWINPUTDEVICE), wintypes.UINT, wintypes.UINT)
+_declare(user32.GetRawInputData, wintypes.UINT, wintypes.HANDLE, wintypes.UINT, ctypes.c_void_p,
+         ctypes.POINTER(wintypes.UINT), wintypes.UINT)
+_declare(user32.GetRawInputDeviceInfoW, wintypes.UINT, wintypes.HANDLE, wintypes.UINT, ctypes.c_void_p,
+         ctypes.POINTER(wintypes.UINT))
 _declare(user32.GetForegroundWindow, wintypes.HWND)
 _declare(user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT))
 _declare(user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
