@@ -10,7 +10,7 @@ except ImportError:
 from unittest.mock import patch
 
 from natterpad import stats
-from natterpad.desktop import canvas
+from natterpad.desktop import canvas, stats_screen
 from natterpad.desktop.stats_image import HEIGHT, WIDTH, draw_stats
 from natterpad.palette import LEAF, POND, REED, STRIPE
 
@@ -42,6 +42,12 @@ class StatsImageTest(unittest.TestCase):
             for day, hours in (({}, [0] * 24), (_DAY, [1] * 24), (huge, [10 ** 9] * 24)):
                 with self.subTest(scale=scale, typed=day.get("typed")):
                     self.assertGreater(self.draw({"2026-12-19": day}, hours, scale)[ImageColor.getrgb(POND)], 1000)
+
+    def test_impossible_figures_count_as_damaged(self):
+        for number in (float("inf"), 10 ** 400):
+            data = {"days": {"2026-12-19": {**_DAY, "characters": number}}, "hours": [0] * 24, "wpm": 40}
+            with self.subTest(number=str(number)[:4]), patch.object(stats_screen, "load", lambda data=data: data):
+                self.assertIn("damaged", stats_screen.draw_saved(None, 1.0)[1])
 
     def test_no_stats_yet(self):
         self.assertNotIn(ImageColor.getrgb(REED), self.draw({}, [0] * 24))  # no panels

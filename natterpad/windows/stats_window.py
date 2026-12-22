@@ -40,6 +40,7 @@ class StatsWindow:
 
     def _run(self) -> None:
         user32.SetThreadDpiAwarenessContext(DPI_PER_MONITOR_AWARE_V2)
+        bitmap = None
         try:
             with self._opening:
                 if self.handle:
@@ -49,11 +50,12 @@ class StatsWindow:
                 image, text = draw_saved(_fonts(), min(scale, room))
                 bitmap = create_bitmap(image.size, solid_pixels(image))
                 handle = self.handle = _create(area, image.size, bitmap, text)
+            _wait(handle)
         except Exception:
             log.exception("the stats could not be shown")
             return
-        _wait(handle)
-        gdi32.DeleteObject(bitmap)
+        finally:
+            gdi32.DeleteObject(bitmap)
         with self._opening:
             if self.handle == handle:
                 self.handle = None

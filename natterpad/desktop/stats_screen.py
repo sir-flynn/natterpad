@@ -15,7 +15,7 @@ def draw_saved(fonts: Fonts, scale: float) -> tuple[Image.Image, str]:
     today = date.today()
     try:
         data = load()
-    except ValueError:
+        return draw_stats(data, today, fonts, scale), render(data, today)
+    except (ValueError, ArithmeticError, RecursionError):  # not a stats file, or impossible figures
         title, text = "The stats file is damaged", str(STATS_FILE)
         return draw_message(title, text, fonts, scale), f"{title}: {text}"
-    return draw_stats(data, today, fonts, scale), render(data, today)

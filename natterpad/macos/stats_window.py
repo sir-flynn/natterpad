@@ -1,4 +1,6 @@
 """The stats, in a window of their own. Used on the main thread only."""
+import logging
+
 from AppKit import (
     NSAppearance, NSAppearanceNameDarkAqua, NSApplication, NSBackingStoreBuffered, NSImageView, NSScreen, NSWindow,
     NSWindowStyleMaskClosable, NSWindowStyleMaskTitled,
@@ -8,6 +10,8 @@ from ..desktop.canvas import Fonts
 from ..desktop.stats_image import HEIGHT, WIDTH
 from ..desktop.stats_screen import draw_saved
 from .picture import to_nsimage
+
+log = logging.getLogger(__name__)
 
 _HELVETICA = "/System/Library/Fonts/HelveticaNeue.ttc"
 FONTS = Fonts((_HELVETICA, 0), (_HELVETICA, 1))
@@ -20,6 +24,13 @@ class StatsWindow:
         self.window: NSWindow | None = None
 
     def open(self) -> None:
+        """Never raises: on the main thread that would bring up an alert."""
+        try:
+            self._show()
+        except Exception:
+            log.exception("the stats could not be shown")
+
+    def _show(self) -> None:
         if self.window is None:
             self.window = _create()
         image, text = draw_saved(FONTS, NSScreen.mainScreen().backingScaleFactor())

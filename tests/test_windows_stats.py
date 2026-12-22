@@ -16,13 +16,13 @@ from ctypes import wintypes
 
 from PIL import ImageColor, ImageGrab
 
-from natterpad import stats
+from natterpad import palette, stats
 from natterpad.desktop import stats_screen
-from natterpad.palette import POND, REED, STRIPE
 from natterpad.windows.stats_window import StatsWindow
 from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, user32
 
 _SECONDS = 15
+_TOPMOST, _KEEP_PLACE_AND_SIZE = -1, 3
 
 
 class StatsWindowTest(unittest.TestCase):
@@ -51,8 +51,14 @@ class StatsWindowTest(unittest.TestCase):
         before = self.window.handle
         self.window.open()
         self.wait(lambda: self.window.handle not in (None, before) and user32.IsWindowVisible(self.window.handle))
-        time.sleep(0.5)  # to be painted
+        user32.SetWindowPos(wintypes.HWND(self.window.handle), wintypes.HWND(_TOPMOST), 0, 0, 0, 0,
+                            _KEEP_PLACE_AND_SIZE)  # nothing may cover it while its picture is taken
         return self.window.handle
+
+    def expect(self, handle, **least):
+        """Waits until each colour fills at least this part of the window."""
+        wanted = {ImageColor.getrgb(getattr(palette, name)): part for name, part in least.items()}
+        self.wait(lambda: all(self.colours(handle).get(colour, 0) > part for colour, part in wanted.items()))
 
     def colours(self, handle):
         area = wintypes.RECT()
@@ -66,10 +72,7 @@ class StatsWindowTest(unittest.TestCase):
                 for ago in range(5)}
         self.path.write_text(json.dumps({"days": days, "hours": [0] * 9 + [4500] + [0] * 14}))
         handle = self.open()
-        shares = self.colours(handle)
-        self.assertGreater(shares[ImageColor.getrgb(POND)], 0.1)
-        self.assertGreater(shares[ImageColor.getrgb(REED)], 0.3)
-        self.assertGreater(shares[ImageColor.getrgb(STRIPE)], 0.005)
+        self.expect(handle, POND=0.1, REED=0.3, STRIPE=0.005)
         user32.PostMessageW(handle, WM_KEYDOWN, VK_ESCAPE, 0)
         self.wait(lambda: self.window.handle is None)
         self.assertFalse(user32.IsWindow(handle))
@@ -82,4 +85,4 @@ class StatsWindowTest(unittest.TestCase):
 
     def test_a_damaged_file_still_opens_a_window(self):
         self.path.write_text("{")
-        self.assertGreater(self.colours(self.open())[ImageColor.getrgb(POND)], 0.5)
+        self.expect(self.open(), POND=0.5)

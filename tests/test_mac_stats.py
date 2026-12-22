@@ -47,6 +47,10 @@ class StatsWindowTest(unittest.TestCase):
         self.assertTrue(shown.window.isVisible())
         self.assertIn("1,234 words", shown.window.contentView().accessibilityLabel())
 
+    def test_a_failure_is_only_logged(self):
+        with patch.object(stats_screen, "load", side_effect=OSError), self.assertLogs(level="ERROR"):
+            StatsWindow().open()
+
     def test_a_damaged_file_still_opens_a_window(self):
         self.path.write_text("{")
         shown = StatsWindow()
