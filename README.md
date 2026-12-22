@@ -33,7 +33,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 >
 > *Flynn, who makes Natterpad*
 
-Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back, so they don't end up with the wrong agent.
+Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. This works between windows, not between tabs or panes of one window: there, wait until your words are typed.
 
 ## Features
 
