@@ -68,8 +68,8 @@ class HoardingWindow:
 
     def _run(self):
         procedure = _WNDPROC(self._on_message)
-        kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{next(self._numbers)}",
-                         hInstance=kernel32.GetModuleHandleW(None))
+        kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p),
+                         lpszClassName=f"Hoarding{next(self._numbers)}", hInstance=kernel32.GetModuleHandleW(None))
         user32.RegisterClassW(ctypes.byref(kind))
         self.window = self.create(kind.lpszClassName)
         self._opened.set()
