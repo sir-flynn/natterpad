@@ -36,6 +36,9 @@ TH32CS_SNAPPROCESS = 0x2
 OWN_KEYS = 0x4E617474  # marks the keys that Natterpad sends, so that its own hook can tell them apart
 GA_ROOT = 2
 VK_ESCAPE = 0x1B
+VK_BACK, VK_RETURN = 0x08, 0x0D
+VK_0 = 0x30
+VK_NUMPAD0 = 0x60
 VK_LEFT = 0x25
 VK_RIGHT = 0x27
 

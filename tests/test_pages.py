@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -13,7 +14,7 @@ from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
 from natterpad.version import VERSION
 
-_LOAD, _REMEMBER = stats.load, stats.remember_wpm
+_LOAD, _REMEMBER, _FEEL = stats.load, stats.remember_wpm, stats.remember_feeling
 
 
 class PagesTest(unittest.TestCase):
@@ -27,6 +28,8 @@ class PagesTest(unittest.TestCase):
                         mock.patch.object(stats_watch, "STATS_FILE", self.stats),
                         mock.patch.object(typing_speed.stats, "load", lambda path=self.stats: _LOAD(path)),
                         mock.patch.object(typing_speed.stats, "remember_wpm", lambda wpm: _REMEMBER(wpm, self.stats)),
+                        mock.patch.object(typing_speed.stats, "remember_feeling",
+                                          lambda feeling: _FEEL(feeling, self.stats)),
                         mock.patch.object(canvas.Canvas, "_font",
                                           lambda _self, size, _bold: ImageFont.load_default(size))):
             patcher.start()
@@ -84,6 +87,37 @@ class PagesTest(unittest.TestCase):
         for _ in range(3):
             watch.click(area[0] + 1, area[1] + 1)
         self.assertEqual(_LOAD(self.stats)["wpm"], 55)
+
+    def test_a_typing_speed_can_be_typed(self):
+        for typed, problem, saved in (("68", "", 68), ("4", "from 5 to 250", 68), ("251", "from 5 to 250", 68),
+                                      ("x", "from 5 to 250", 68), ("250", "", 250)):
+            self.assertIn(problem, perform(("typing", typed), None))
+            self.assertEqual(_LOAD(self.stats)["wpm"], saved)
+
+    def test_a_click_on_the_typing_speed_lets_it_be_typed(self):
+        watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)
+        clicks = {click.action: click.area for click in watch.draw().clicks}
+
+        def click(*action):
+            watch.click(clicks[action][0] + 1, clicks[action][1] + 1)
+        self.assertFalse(watch.key("6"), "nothing is being typed yet")
+        for keys, saved in (("61\b8\r", 68), ("99\x1b", 68), ("\r", 68), ("1234\r", 123)):
+            click("ask", "typing")
+            self.assertTrue(all([watch.key(key) for key in keys]))
+            self.assertEqual(_LOAD(self.stats)["wpm"], saved)
+            self.assertFalse(watch.key("\x1b"), "so that Escape closes the window again")
+        click("ask", "typing")
+        watch.key("7")
+        with mock.patch.object(stats_watch, "draw_page") as draw:
+            watch.draw()
+        self.assertEqual(draw.call_args.args[-1], "7")
+        click("set", "updates", "off")
+        self.assertEqual((_LOAD(self.stats)["wpm"], settings.saved()["updates"]), (7, "off"), "a click saves it too")
+
+    def test_how_the_mind_feels_is_saved_with_a_click(self):
+        self.assertEqual(perform(("feel", "3"), None), "")
+        today = date.today().isoformat()
+        self.assertEqual(_LOAD(self.stats)["feelings"], {today: 3})
 
     def test_a_damaged_stats_file_leaves_the_other_settings(self):
         self.stats.write_text('{"days": {}, "hours": [' + "0," * 23 + '0], "wpm": Infinity}')

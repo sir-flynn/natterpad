@@ -10,19 +10,23 @@ from AppKit import (
 from PIL import Image
 
 from ..desktop.pages import Screen
+from ..desktop.stats_watch import BACKSPACE, ENTER
 from ..desktop.stats_tips import Tip, find_tip
 from .picture import to_nsimage
 
 log = logging.getLogger(__name__)
+
+_KEYS = {"\x7f": BACKSPACE, "\x03": ENTER}  # as a Mac calls its delete key, and the Enter of the number pad
 
 
 class StatsView(NSView):
     """Measures from the top left, like the picture does. scale is how many pixels there are to a point."""
 
     @objc.python_method
-    def fill(self, screen: Screen, scale: float, on_click: Callable[[float, float], None]) -> None:
-        """on_click is given the place in pixels, and must never raise."""
-        self._scale, self._on_click = scale, on_click
+    def fill(self, screen: Screen, scale: float, on_click: Callable[[float, float], None],
+             on_key: Callable[[str], bool]) -> None:
+        """on_click is given the place in pixels, and on_key says whether it could use the key. Neither may raise."""
+        self._scale, self._on_click, self._on_key = scale, on_click, on_key
         self._pointer: tuple[float, float] | None = None  # in pixels, while it is over the picture
         self._shown: Tip | None = None
         self.picture = NSImageView.alloc().init()
@@ -51,6 +55,14 @@ class StatsView(NSView):
     def hitTest_(self, point):
         """The pictures would keep the clicks to themselves."""
         return self if objc.super(StatsView, self).hitTest_(point) else None
+
+    def acceptsFirstResponder(self) -> bool:
+        return True
+
+    def keyDown_(self, event) -> None:
+        key = event.charactersIgnoringModifiers()
+        if not self._on_key(_KEYS.get(key, key)):
+            objc.super(StatsView, self).keyDown_(event)
 
     def mouseDown_(self, event) -> None:
         self._on_click(*self._place(event))

@@ -21,9 +21,9 @@ class Measure(NamedTuple):
     more_is_flow: bool
 
 
-PACE, FLOW, PAUSES, VARIETY = MEASURES = (
+PACE, FLOW, HESITATION, VARIETY = MEASURES = (
     Measure("Pace", "{:.0f} words a minute", True), Measure("Flow", "{:.0f} words in one go", True),
-    Measure("Pauses", "{:.1f} s between phrases", False),
+    Measure("Hesitation", "{:.0f}% silence in a phrase", False),
     Measure("Variety", f"{{:.0f}} of {SPAN} words differ", True))
 
 
@@ -31,6 +31,7 @@ class Day(NamedTuple):
     when: date
     phrases: int
     values: dict[Measure, float]  # those that were measured
+    feeling: int = 0  # as in stats.FEELINGS, from 1, if they told
 
 
 class Reading(NamedTuple):
@@ -44,19 +45,21 @@ class Reading(NamedTuple):
 def measured_days(data: dict, today: date) -> list[Day]:
     """Those of the last weeks on which enough was said, oldest first."""
     first = (today - timedelta(days=_WINDOW - 1)).isoformat()
-    return [_day(date.fromisoformat(name), counts) for name, counts in sorted(data["days"].items())
+    feelings = data.get("feelings", {})
+    return [_day(date.fromisoformat(name), counts, feelings.get(name, 0))
+            for name, counts in sorted(data["days"].items())
             if first <= name <= today.isoformat() and counts.get("phrases", 0) >= _PHRASES]
 
 
-def _day(when: date, counts: dict) -> Day:
+def _day(when: date, counts: dict, feeling: int) -> Day:
     def of(name: str) -> float:
         return counts.get(name, 0)
-    shares = {PACE: (60 * of("typed"), of("seconds")), FLOW: (of("typed"), of("phrases")),
-              PAUSES: (of("gap_seconds"), of("gaps")), VARIETY: (of("different"), of("spans"))}
+    shares = {PACE: (60 * of("said"), of("talked")), FLOW: (of("typed"), of("phrases")),
+              HESITATION: (100 * of("silent"), of("silent") + of("talked")), VARIETY: (of("different"), of("spans"))}
     values = {measure: per(*share) for measure, share in shares.items() if share[1]}
     if not all(map(isfinite, values.values())):
         raise ValueError("impossible figures")
-    return Day(when, of("phrases"), values)
+    return Day(when, of("phrases"), values, feeling)
 
 
 def read(days: list[Day]) -> list[Reading]:

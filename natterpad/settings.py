@@ -106,7 +106,7 @@ SETTINGS = {
     "language": Setting("english", _one_of("english", "american"), "english for British spelling, or american"),
     "email": Setting("on", _switch, "put the greeting and sign-off of an email on their own lines"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
-    "mind": Setting("off", _switch, "also measure your pauses and word variety, as numbers"),
+    "mind": Setting("off", _switch, "also measure your hesitation and word variety, as numbers"),
     "updates": Setting("on", _switch, "ask GitHub once a day if there is a new version"),
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),
     "model": Setting(AUTOMATIC, _text, "faster-whisper model name or Hugging Face repo"),

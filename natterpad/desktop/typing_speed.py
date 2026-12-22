@@ -1,6 +1,6 @@
 """The user's own typing speed on the settings page. It is kept with the stats, which it is there for."""
 from .. import stats
-from ..palette import GRASS, QUIET, THROAT
+from ..palette import GRASS, POND, QUIET, THROAT
 from .canvas import Canvas
 from .clicks import Click
 
@@ -13,19 +13,33 @@ def typing_speed() -> str:
     return f"{speed} wpm" if speed else "unknown"
 
 
-def change_typing_speed(direction: str) -> None:
-    """From what is saved now, as several clicks can come before the next drawing. Raises ValueError for a bad file."""
+def change_typing_speed(change: str) -> str:
+    """To a number, or "up" or "down" from what is saved now, as several clicks can come before the next drawing.
+
+    Returns why it can't be. Raises ValueError for a bad file.
+    """
     speed = round(stats.load()["wpm"])
-    stats.remember_wpm(_next(speed, direction) or speed)
+    if change in ("up", "down"):
+        stats.remember_wpm(_next(speed, change) or speed)
+    elif change.isdecimal() and _SLOWEST <= int(change) <= _FASTEST:
+        stats.remember_wpm(int(change))
+    else:
+        return f"A typing speed is a number from {_SLOWEST} to {_FASTEST}."
+    return ""
 
 
-def draw_typing_speed(canvas: Canvas, right: float, middle: float) -> list[Click]:
-    """A button for less and one for more, with the speed between them."""
+def draw_typing_speed(canvas: Canvas, right: float, middle: float, typed: str | None) -> list[Click]:
+    """A button for less and one for more. The speed between them can be clicked, and is typed then."""
     speed, clicks = _load(), []
     minus, plus = right - 2 * _BUTTON - _VALUE, right - _BUTTON
-    canvas.text((minus + _BUTTON + plus) / 2, middle, typing_speed(), 14, THROAT, bold=True, align="m")
+    value = (minus + _BUTTON + 2, middle - _HEIGHT / 2, plus - 2, middle + _HEIGHT / 2)
+    if typed is not None:
+        canvas.box(*value, POND, 6)
+    canvas.text((minus + _BUTTON + plus) / 2, middle, typing_speed() if typed is None else f"{typed}|", 14, THROAT,
+                bold=True, align="m")
     if not speed:
         return []
+    clicks.append(Click(value, ("ask", "typing")))
     for x, sign, direction in ((minus, "–", "down"), (plus, "+", "up")):
         possible = _next(speed, direction)
         area = (x, middle - _HEIGHT / 2, x + _BUTTON, middle + _HEIGHT / 2)

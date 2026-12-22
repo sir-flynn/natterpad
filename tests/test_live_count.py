@@ -210,7 +210,7 @@ class LiveCountTest(unittest.TestCase):
         session = mock.Mock(stale=lambda _rec: False, settle=settle)
         transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review("", 0, 0))
         with mock.patch.object(worker, "record_phrase"):
-            worker.stream_utterance(rec, session, transcriber, self.live, lambda _text: None)
+            worker.stream_utterance(rec, session, transcriber, self.live, lambda _text, _timing: None)
 
     def test_every_end_of_a_phrase_takes_it_out(self):
         typed = threading.Event()

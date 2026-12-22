@@ -6,16 +6,17 @@ import time
 import unittest
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 if sys.platform != "darwin":
     raise unittest.SkipTest("Mac only")
 
-from AppKit import NSEvent, NSEventTypeLeftMouseDown, NSEventTypeMouseMoved, NSMakeRect
+from AppKit import NSEvent, NSEventTypeKeyDown, NSEventTypeLeftMouseDown, NSEventTypeMouseMoved, NSMakeRect
 from PIL import ImageFont
 
 from natterpad import settings, stats
-from natterpad.desktop import stats_screen, stats_watch
+from natterpad.desktop import stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
@@ -35,6 +36,9 @@ class StatsWindowTest(unittest.TestCase):
         self.live = Path(folder.name, "talking.json")
         self.path, self.settings = Path(folder.name, "stats.json"), Path(folder.name, "settings.json")
         for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
+                                       (typing_speed, "stats", SimpleNamespace(
+                                           load=lambda: stats.load(self.path),
+                                           remember_wpm=lambda wpm: stats.remember_wpm(wpm, self.path))),
                                        (stats_watch, "STATS_FILE", self.path),
                                        (stats_watch, "LIVE_FILE", self.live),
                                        (stats_screen, "with_live",
@@ -125,6 +129,19 @@ class StatsWindowTest(unittest.TestCase):
         self.click(("set", "updates", "off"), Page.SETTINGS, shown.window)
         self.wait(lambda: "Look for updates: Off" in picture.accessibilityLabel())
         self.assertEqual(json.loads(self.settings.read_text()), {"updates": "off"})
+
+    def test_a_typing_speed_is_typed(self):
+        shown = StatsWindow(lambda _what: None)
+        shown.open(Page.SETTINGS)
+        self.addCleanup(shown.window.close)
+        self.click(("ask", "typing"), Page.SETTINGS, shown.window)
+        make = NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_
+        for key in ("6", "9", "\x7f", "8", "\r"):
+            shown.window.sendEvent_(make(NSEventTypeKeyDown, (0, 0), 0, 0, shown.window.windowNumber(), None, key, key,
+                                         False, 0))
+        picture = shown.window.contentView().picture
+        self.wait(lambda: "My own typing speed: 68 wpm" in picture.accessibilityLabel())
+        self.assertEqual(stats.load(self.path)["wpm"], 68)
 
     def test_a_phrase_appears_while_it_is_open(self):
         shown = StatsWindow(lambda _what: None)

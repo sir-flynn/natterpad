@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 COUNTS = ("phrases", "spoken", "typed", "characters", "seconds", "fillers", "corrected", "retyped")
 LONGEST = "longest"
 AVERAGE_WPM = 40  # a common estimate for an average typist
+FEELINGS = ("Foggy", "Normal", "Sharp")  # what somebody can say about their mind today, saved as 1 to 3
 _LOCK_SECONDS = 1.0
 _REPLACE_TRIES = 20
 
@@ -41,6 +42,17 @@ def remember_wpm(wpm: int, path: Path = STATS_FILE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with _lock(path):
         _save({**load(path), "wpm": wpm}, path)
+
+
+def remember_feeling(feeling: int, path: Path = STATS_FILE, today: date | None = None) -> None:
+    """How the user says that their mind is today, or 0 to take that back."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with _lock(path):
+        data = load(path)
+        feelings = data.setdefault("feelings", {})
+        feelings[(today or date.today()).isoformat()] = feeling
+        data["feelings"] = {day: felt for day, felt in feelings.items() if felt}
+        _save(data, path)
 
 
 def reset(path: Path = STATS_FILE) -> None:
@@ -71,7 +83,7 @@ def record_phrase(screen: str, seconds: float, spoken: int, fillers: int, retype
             add(phrase, data, now)
             day = data["days"][now.date().isoformat()]
             for name, amount in (thinking or {}).items():
-                day[name] = round(day.get(name, 0) + amount, 1)
+                day[name] = round(day.get(name, 0) + amount, 2)
             _save(data, path)
     except Exception as err:
         log.warning("could not save the usage counts: %s", type(err).__name__)
@@ -104,6 +116,9 @@ def _valid(data: object) -> bool:
     if not isinstance(days, dict) or not isinstance(hours, list) or len(hours) != 24:
         return False
     if not all(isinstance(counts, dict) for counts in days.values()):
+        return False
+    feelings = data.get("feelings", {})
+    if not isinstance(feelings, dict) or not all(felt in (1, 2, 3) for felt in feelings.values()):
         return False
     try:
         for day in days:

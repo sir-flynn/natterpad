@@ -11,17 +11,20 @@ from pathlib import Path
 
 from ..desktop.canvas import Fonts
 from ..desktop.clicks import HEIGHT, WIDTH, Page
-from ..desktop.stats_watch import CHECK_SECONDS, StatsWatch
+from ..desktop.stats_watch import BACKSPACE, CHECK_SECONDS, ENTER, ESCAPE, StatsWatch
 from .screen import screen_in_use
 from .stats_view import StatsView
 from .winapi import (
-    DPI_PER_MONITOR_AWARE_V2, DWMWA_USE_IMMERSIVE_DARK_MODE, IDC_ARROW, SW_SHOWNORMAL, VK_ESCAPE, WM_CLOSE,
-    WM_KEYDOWN, WM_LBUTTONDOWN, WM_TIMER, WNDCLASSW, WS_FIXED_WINDOW, dwmapi, kernel32, shell32, user32,
+    DPI_PER_MONITOR_AWARE_V2, DWMWA_USE_IMMERSIVE_DARK_MODE, IDC_ARROW, SW_SHOWNORMAL, VK_0, VK_BACK, VK_ESCAPE,
+    VK_NUMPAD0, VK_RETURN, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_TIMER, WNDCLASSW, WS_FIXED_WINDOW, dwmapi,
+    kernel32, shell32, user32,
 )
 
 log = logging.getLogger(__name__)
 
 _CLASS = "NatterpadStats"
+_KEYS = {VK_BACK: BACKSPACE, VK_RETURN: ENTER, VK_ESCAPE: ESCAPE,
+         **{first + digit: str(digit) for first in (VK_0, VK_NUMPAD0) for digit in range(10)}}
 _CHECK = 1  # the number of the timer
 _TITLE_BAR = 40  # points, more than Windows needs, so that the whole window fits on a small screen
 
@@ -105,8 +108,11 @@ def _wait(handle: int, view: StatsView, watch: StatsWatch) -> None:
     user32.SetTimer(handle, _CHECK, int(CHECK_SECONDS * 1000), None)
     message = wintypes.MSG()
     while user32.IsWindow(handle) and user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-        if message.message == WM_KEYDOWN and message.wParam == VK_ESCAPE:
-            user32.DestroyWindow(handle)
+        if message.message == WM_KEYDOWN and message.wParam in _KEYS:
+            if watch.key(_KEYS[message.wParam]):
+                _refresh(view, watch)
+            elif message.wParam == VK_ESCAPE:
+                user32.DestroyWindow(handle)
         elif message.message == WM_TIMER:
             _refresh(view, watch)
         elif message.message == WM_LBUTTONDOWN:

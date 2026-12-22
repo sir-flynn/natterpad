@@ -288,7 +288,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `stats` | `on` | Count words and time |
-| `mind` | `off` | Also measure your [pauses and word variety](#your-mind), which needs `stats` to be on |
+| `mind` | `off` | Also measure your [hesitation and word variety](#your-mind), which needs `stats` to be on |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
@@ -412,7 +412,7 @@ If the power goes during an update:
 
 *The numbers in the picture are made up.*
 
-- **Time saved,** today, over seven days and in total. Set your own typing speed first, in the settings or as below, or it assumes 40 words a minute.
+- **Time saved,** today, over seven days and in total. Set your own typing speed first, as below or in the settings, where you can click the number and type it, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.
 - **Habits:** your streak of days in a row, best day and busiest hour, so you can see whether talking is becoming natural.
 - **Words by day and by hour,** with your longest and average phrase.
@@ -438,13 +438,17 @@ Only counts are kept, such as words per day and which hours you dictate in. What
 
 ### Your mind
 
-**Mind**, the page between the stats and the settings, shows how your thoughts flow. It gives each day a score from your pace, how much you say in one go, your pauses and your word variety. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It takes a clear change to be called a trend, but it can still be chance. It compares you with yourself, and says nothing about your health.
+**Mind**, the page between the stats and the settings, shows how your thoughts flow. It gives each day a score from your pace, how much you say in one go, how much you hesitate and how varied your words are. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It takes a clear change to be called a trend, but it can still be chance. It compares you with yourself, and says nothing about your health.
 
-<img src="docs/images/mind-window.png" width="830" alt="The Mind page, with made-up numbers. The score is 70, where 50 is a usual day, inside a round shape that is wider where the day was above the usual. Beside it: The next phrase came sooner, 4.5 seconds between phrases against 7.4 usually. A line of the last two weeks is rising by about 16 points a week, most of all from shorter pauses.">
+<img src="docs/images/mind-window.png" width="830" alt="The Mind page, with made-up numbers. The score is 64, where 50 is a usual day, inside a shape that is wider where the day was above the usual. Beside it: You hesitated less, 13% silence in a phrase against 19% usually. Sharp days have less hesitation. A line of the last two weeks is rising by about 17 points a week. At the top it asks: How does your mind feel today?">
 
 *The numbers in the picture are made up.*
 
-**Pauses and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you pause and how you vary your words can hint at how you are feeling. Four more numbers are then saved for each day: how many pauses of up to a minute there were between your phrases, how long those were together, how many stretches of 50 words were looked at, and how many different words were in them. To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved. `natterpad stats --reset` deletes it, with all your other stats.
+**Hesitation, pace without it, and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you hesitate and vary your words can hint at how you are feeling. A hesitation is a silence of at least 0.3 seconds between two words of a phrase. Five more numbers are then saved for each day: how many words were timed, how long you talked, how long you were silent in between, how many stretches of 50 words were looked at, and how many different words were in them. Hesitation and pace need the `correction` setting to be on.
+
+**How your mind feels** is for you to say: foggy, normal or sharp, with one click a day, and another click takes it back. Only you can know that, and a high score need not be a good day. After 14 rated days, Mind says which of the four goes with your answers, or that none does. Your answers are saved with your stats.
+
+To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved, your answers too. `natterpad stats --reset` deletes it, with all your other stats.
 
 ## Troubleshooting
 
@@ -513,7 +517,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
-- With the `mind` setting on, which it isn't by default, [your pauses and word variety](#your-mind) are measured. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
+- With the `mind` setting on, which it isn't by default, [your hesitation and word variety](#your-mind) are measured, and you can say how your mind feels. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. With the pop-up, the phrase waits there even if you dictate in another window meanwhile, and it is already corrected. With live typing, starting a new phrase in another window drops the rest of the old one, and after you come back the final correction happens only in terminals, because clicking back into other apps can move the cursor.
 - The pop-up corrects a phrase before any of it is typed. With live typing, if you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.

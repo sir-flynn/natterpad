@@ -24,6 +24,7 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 _BARS = 100  # points, more than the title bar and the desktop's own bars need
 _CHECK_MS = 250
 _PAUSE = 0.5  # seconds between drawings, as each one keeps a processor busy while somebody talks
+_DIGITS, _FIELD = 3, (76, 32)  # of a number that is typed, and the size of the field for it in points
 _PAGES = ("stats", "mind", "settings")
 
 
@@ -68,6 +69,7 @@ class StatsView(Gtk.Overlay):
         self._on_click = on_click
         self._clicks: list = []
         self._scale = 1.0
+        self._field: Gtk.Entry | None = None  # while a number is being typed
         self._room = Gtk.Box()  # the picture itself would ask for as many points as it has pixels
         self._picture = Gtk.Picture()
         self._details = Details()
@@ -90,8 +92,35 @@ class StatsView(Gtk.Overlay):
     def _click(self, x: float, y: float, count: int) -> None:
         """The second half of a double click must not open something twice, but it can count twice."""
         action = self._find(x, y)
-        if action and (count == 1 or action[0] == "typing"):
+        self._answer(save=True)
+        if action and action[0] == "ask":
+            self._ask(action[1])
+        elif action and (count == 1 or action[0] == "typing"):
             self._on_click(action)
+
+    def _ask(self, what: str) -> None:
+        """A field over the number. Enter or a click elsewhere saves what is typed there, and Escape doesn't."""
+        area = next(area for area, action in self._clicks if action == ["ask", what])
+        left, top = ((area[side] + area[side + 2]) / 2 / self._scale - _FIELD[side] / 2 for side in (0, 1))
+        self._field = Gtk.Entry(name=what, max_length=_DIGITS, max_width_chars=_DIGITS, xalign=0.5,
+                                input_purpose=Gtk.InputPurpose.DIGITS, halign=Gtk.Align.START, valign=Gtk.Align.START,
+                                margin_start=round(left), margin_top=round(top))
+        self._field.set_size_request(*_FIELD)
+        self._field.connect("activate", lambda _field: self._answer(save=True))
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", lambda _keys, key, *_: key == Gdk.KEY_Escape and self._answer(save=False))
+        self._field.add_controller(keys)
+        self.add_overlay(self._field)
+        self._field.grab_focus()
+
+    def _answer(self, save: bool) -> bool:
+        """Takes the field away again. True, so that Escape doesn't close the window as well."""
+        if field := self._field:
+            self._field = None
+            self.remove_overlay(field)
+            if save and field.get_text():
+                self._on_click([field.get_name(), field.get_text()])
+        return True
 
     def _find(self, x: float, y: float) -> list[str] | None:
         x, y = x * self._scale, y * self._scale

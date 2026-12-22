@@ -15,12 +15,12 @@ from .recording import Recording
 from .settings import gpu_sleep_seconds, is_on
 from .sessions import Sessions
 from .stats import record_phrase
-from .thinking import Thinking
+from .thinking import Thinking, Timing
 from .transcriber import Review, Transcriber
 
 log = logging.getLogger(__name__)
 
-Measure = Callable[[str], dict[str, float] | None]  # how a phrase's words flow, if that is wanted
+Measure = Callable[[str, Timing], dict[str, float] | None]  # how a phrase's words flow, if that is wanted
 
 NO_ROOM = ("There is too little free GPU memory for the speech model. "
            "Close an app that uses a lot of it, then try again.")
@@ -96,17 +96,17 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
                      time.monotonic() - rec.released_at)
         _settle(rec, session, live, review.text,
                 lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped,
-                                      measure(rec.screen)))
+                                      measure(rec.screen, review.timing)))
         return
     live.drop(rec)
 
 
-def _begin(rec: Recording, thinking: Thinking) -> Measure:
+def _begin(thinking: Thinking) -> Measure:
     if is_on("mind") and is_on("stats"):
-        pause = thinking.begin(rec.pressed_at)
-        return lambda text: thinking.measure(text, pause)
+        thinking.begin()
+        return thinking.measure
     thinking.forget()
-    return lambda _text: None
+    return lambda _text, _timing: None
 
 
 def _settle(rec: Recording, session: Dictation, live: LiveCount, reviewed: str, on_typed: Callable[[], None]) -> None:
@@ -205,7 +205,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         session = sessions.current  # it can't change before this phrase is finished
         no_room = False
         try:
-            measure = _begin(rec, thinking)
+            measure = _begin(thinking)
             _wake(rec, transcriber, on_room)
             stream_utterance(rec, session, transcriber, live, measure)
             failures = 0
@@ -227,7 +227,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         finally:
             rec.stop()
             session.finish_job(rec)
-            thinking.end(rec.released_at if rec.released else time.monotonic())
+            thinking.end()
             on_done()
             del rec  # so that its sound and words don't stay in memory until the next phrase
         if no_room:

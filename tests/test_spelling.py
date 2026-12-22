@@ -86,6 +86,7 @@ class SpellingTest(unittest.TestCase):
                 transcriber = Transcriber(model, voice)
                 self.assertEqual(transcriber.extend(sound, 0.0, True)[0], wanted)
                 review = transcriber.review(sound)
+            self.assertEqual(review.timing.said, 3)
             self.assertEqual((review.text, review.opening), (wanted, wanted.split()[0].lower()))
 
 

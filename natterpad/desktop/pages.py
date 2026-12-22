@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import settings
+from .. import settings, stats
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .settings_image import draw_settings
@@ -27,14 +27,14 @@ class Screen(NamedTuple):
     clicks: list[Click]
 
 
-def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "") -> Screen:
-    """problem is why the last click had no effect."""
+def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "", typed: str | None = None) -> Screen:
+    """problem is why the last click had no effect, and typed what was typed so far after a click on a number."""
     if page is Page.STATS:
         picture, text, tips = draw_saved(fonts, scale)
         clicks = []
     else:
-        draw = draw_mind_saved if page is Page.MIND else draw_settings
-        picture, text, clicks = draw(fonts, scale, problem)
+        picture, text, clicks = (draw_mind_saved(fonts, scale, problem) if page is Page.MIND
+                                 else draw_settings(fonts, scale, problem, typed))
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
     tabs = draw_tabs(canvas, page)
@@ -49,13 +49,15 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
         match action:
             case "set", name, value:
                 settings.change(name, value)
-            case "typing", direction:
-                change_typing_speed(direction)
+            case "typing", change:
+                return change_typing_speed(change)
+            case "feel", feeling:
+                stats.remember_feeling(int(feeling))
             case "open", what:
                 open_file(what)
     except ValueError as err:
         log.warning("a click had no effect: %s", err)
-        if action[0] == "typing":
+        if action[0] in ("typing", "feel"):
             return "The stats file is damaged. To start again, run natterpad stats --reset in a terminal."
         return "The settings file is damaged. To start again, run natterpad settings reset in a terminal."
     except OSError as err:

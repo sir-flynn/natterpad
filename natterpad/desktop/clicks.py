@@ -20,7 +20,9 @@ class Page(StrEnum):
 
 
 class Click(NamedTuple):
-    """The first part of the action is "page", "set", "typing" or "open"."""
+    """The first part of the action is "page", "set", "typing", "ask", "feel" or "open". The window itself does "ask":
+    it lets the user type what belongs there.
+    """
     area: Area
     action: tuple[str, ...]
 

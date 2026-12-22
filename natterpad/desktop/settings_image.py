@@ -10,12 +10,12 @@ from .artwork import toad
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click
 from .icon import draw_shapes
+from .pills import Pill, draw_pills
 from .typing_speed import draw_typing_speed, typing_speed
 
 _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _TOP, _HEAD, _ROW = 120, 44, 44
-_CHOICE_HEIGHT = 28
 _TYPING = "My own typing speed"
 _RIGHT_COLUMN = "Natterpad"  # the first panel there
 
@@ -31,7 +31,7 @@ _EXPLAINED = {("mind", "on"): ("page", "mind")}  # which says what is saved befo
 _SWITCH = (("on", "On"), ("off", "Off"))
 _PANELS = (
     ("Typing", (
-        Row("language", "Language", "how words are spelled", (("english", "English"),
+        Row("language", "Dictionary", "British or American spelling", (("english", "English"),
                                                               ("american", "English (American)"))),
         Row("display", "Show my words", "first in the pop-up, or at once", (("popup", "Pop-up"),
                                                                              ("live", "As I talk"))),
@@ -48,7 +48,7 @@ _PANELS = (
     )),
     ("Natterpad", (
         Row("stats", "Count my words", "numbers only, never the words", _SWITCH),
-        Row("mind", "Follow my mind", "pauses and word variety, only as numbers", _SWITCH),
+        Row("mind", "Follow my mind", "hesitation and word variety, as numbers", _SWITCH),
         Row("updates", "Look for updates", "asks GitHub once a day", _SWITCH),
         Row("gpu-sleep", "Free the GPU after", "minutes without dictation", (("1", "1"), ("5", "5"), ("30", "30"),
                                                                              ("off", "Never"))),
@@ -57,8 +57,11 @@ _PANELS = (
 )
 
 
-def draw_settings(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Image, str, list[Click]]:
-    """The picture, its text for screen readers, and what can be clicked, in points."""
+def draw_settings(fonts: Fonts, scale: float, problem: str, typed: str | None) -> tuple[Image.Image, str, list[Click]]:
+    """The picture, its text for screen readers, and what can be clicked, in points.
+
+    typed is what has been typed of the typing speed, while that is being changed.
+    """
     canvas = Canvas(WIDTH, HEIGHT, POND, fonts, scale)
     canvas.picture(_EDGE, 26, draw_shapes(toad(), canvas.px(78)))
     canvas.text(_EDGE + 96, 53, "Settings", 34, THROAT, bold=True)
@@ -74,7 +77,7 @@ def draw_settings(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Image
             left, top = _EDGE + _PANEL + _GAP, _TOP
         clicks += _panel(canvas, left, top, title, rows)
         top += _HEAD + len(rows) * _ROW + 8 + _GAP
-    clicks += _more(canvas, left, top)
+    clicks += _more(canvas, left, top, typed)
     return canvas.image, "\n".join([*([problem] if problem else []), _as_text()]), clicks
 
 
@@ -122,23 +125,14 @@ def _hint(row: Row, fixed: bool) -> str:
 
 
 def _choices(canvas: Canvas, right: float, middle: float, row: Row, fixed: bool) -> list[Click]:
-    widths = [max(38, 18 + 7.6 * len(name)) for _, name in row.choices]
-    x, top, bottom = right - sum(widths), middle - _CHOICE_HEIGHT / 2, middle + _CHOICE_HEIGHT / 2
-    canvas.box(x - 2, top - 2, right + 2, bottom + 2, POND, 16)
-    clicks: list[Click] = []
-    for (value, name), width in zip(row.choices, widths):
-        chosen = value == get(row.setting)
-        if chosen:
-            canvas.box(x, top, x + width, bottom, QUIET if fixed else STRIPE, 14)
-        elif not fixed:
-            action = _EXPLAINED.get((row.setting, value), ("set", row.setting, value))
-            clicks.append(Click((x, top, x + width, bottom), action))
-        canvas.text(x + width / 2, middle, name, 13, POND if chosen else QUIET, bold=chosen, align="m")
-        x += width
-    return clicks
+    now = get(row.setting)
+    return draw_pills(canvas, right, middle, [
+        Pill(name, value == now, None if value == now else
+             _EXPLAINED.get((row.setting, value), ("set", row.setting, value)))
+        for value, name in row.choices], POND, fixed)
 
 
-def _more(canvas: Canvas, left: float, top: float) -> list[Click]:
+def _more(canvas: Canvas, left: float, top: float, typed: str | None) -> list[Click]:
     canvas.box(left, top, left + _PANEL, top + 174, REED, 12)
     canvas.text(left + _PAD, top + 24, "More", 15, THROAT, bold=True)
     for number, (label, key) in enumerate((("Hold to talk", "talk-key"), ("Delete the last word", "cancel-key"))):
@@ -149,7 +143,7 @@ def _more(canvas: Canvas, left: float, top: float) -> list[Click]:
     middle = top + 115
     canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 15, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
-    clicks = draw_typing_speed(canvas, left + _PANEL - _PAD, middle)
+    clicks = draw_typing_speed(canvas, left + _PANEL - _PAD, middle, typed)
     for x, name, what in ((left + _PAD, "Edit my names", "names"), (left + _PAD + 146, "All settings", "settings")):
         area = (x, top + 136, x + 134, top + 164)
         canvas.box(*area, GRASS, 14)

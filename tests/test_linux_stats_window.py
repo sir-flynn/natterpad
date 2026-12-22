@@ -200,6 +200,28 @@ class StatsWindowTest(unittest.TestCase):
             self.screen.click()
         self.wait(lambda: json.loads(self.path.read_text())["wpm"] == before + 15)
 
+    def test_a_typing_speed_is_typed(self):
+        place = self.open(_COUNTED, "settings")
+        x, y = self.middle_of(("ask", "typing"), Page.SETTINGS)
+
+        def speed():
+            return json.loads(self.path.read_text())["wpm"]
+        self.click(place, x, y)
+        time.sleep(0.3)
+        self.screen.press("9", "9", "Escape")
+        self.click(place, x, y)
+        time.sleep(0.3)
+        self.screen.press("6", "8", "Return")
+        self.wait(lambda: speed() == 68)
+        self.wait(lambda: self.drawings() == 2)
+        self.assertEqual(self.screen.window(), place, "Escape closed only the field")
+        self.click(place, x, y)
+        time.sleep(0.3)
+        self.screen.press("7", "2")
+        self.click(place, *self.middle_of(("set", "dial", "letter"), Page.SETTINGS))
+        self.wait(lambda: speed() == 72)
+        self.wait((self.home / "natterpad/settings.json").exists)
+
     def test_a_page_asked_for_during_a_drawing_is_the_one_that_stays(self):
         place = self.open(("/bin/sh", "-c", 'sleep 0.5; exec "$@"', "sh", *_DRAW))
         self.record(5000)

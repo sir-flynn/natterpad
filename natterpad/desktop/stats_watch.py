@@ -15,6 +15,8 @@ from .pages import Screen, draw_page, perform
 log = logging.getLogger(__name__)
 
 CHECK_SECONDS = 0.25
+ENTER, ESCAPE, BACKSPACE = "\r", "\x1b", "\b"
+_DIGITS = 3
 _AGAIN = 1.0  # seconds in which the second half of a double click arrives
 
 
@@ -41,6 +43,7 @@ class StatsWatch:
     def __init__(self, fonts: Fonts, scale: float, page: Page, open_file: Callable[[str], None]) -> None:
         self._fonts, self._scale, self._page, self._open_file = fonts, scale, page, open_file
         self._problem = ""
+        self._typed: str | None = None  # so far, after a click on a number
         self._opened = -_AGAIN  # when a file or terminal was, last
         self._shown: Screen | None = None
         self._seen: list | None = None
@@ -49,12 +52,14 @@ class StatsWatch:
 
     def draw(self) -> Screen:
         self._seen = saved_state(self._page)  # first, so that a phrase saved during the drawing is noticed afterwards
-        screen = draw_page(self._page, self._fonts, self._scale, self._problem)
+        screen = draw_page(self._page, self._fonts, self._scale, self._problem, self._typed)
         self._shown = self._shown or screen
         return screen
 
     def click(self, x: float, y: float) -> None:
         """In pixels of the picture. What it changes is there with the next newer(). Never raises."""
+        if self._typed is not None:
+            self.key(ENTER)
         found = find_click(self._shown.clicks, x, y) if self._shown else None
         if not found:
             return
@@ -65,9 +70,26 @@ class StatsWatch:
                 return
         if kind == "page":
             self._page, self._problem = Page(rest[0]), ""
+        elif kind == "ask":
+            self._typed, self._problem = "", ""
         else:
             self._problem = perform(found.action, self._open_file)
         self._seen = None
+
+    def key(self, key: str) -> bool:
+        """A digit, or one of the three keys above. False if nothing is being typed here. Never raises."""
+        if self._typed is None:
+            return False
+        if key == BACKSPACE:
+            self._typed = self._typed[:-1]
+        elif key in (ENTER, ESCAPE):
+            typed, self._typed = self._typed, None
+            if key == ENTER and typed:
+                self._problem = perform(("typing", typed), self._open_file)
+        elif key.isdecimal():
+            self._typed = (self._typed + key)[:_DIGITS]
+        self._seen = None
+        return True
 
     def newer(self) -> Screen | None:
         """To be asked every CHECK_SECONDS. Drawing can take half a second, so it never waits for that."""

@@ -22,7 +22,7 @@ class WorkerLogTest(unittest.TestCase):
         with self.assertLogs("natterpad.worker", "INFO") as logs:
             worker.log.info("begin")
             worker.stream_utterance(rec, mock.Mock(stale=lambda _rec: False), transcriber, mock.Mock(),
-                                    lambda _text: None)
+                                    lambda _text, _timing: None)
         return logs.output[1:]
 
     def test_says_when_nothing_was_heard(self):

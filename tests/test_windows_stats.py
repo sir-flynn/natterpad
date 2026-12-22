@@ -6,6 +6,7 @@ import time
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 if sys.platform != "win32":
@@ -17,14 +18,16 @@ from ctypes import wintypes
 from PIL import ImageColor, ImageGrab
 
 from natterpad import palette, settings, stats
-from natterpad.desktop import stats_screen, stats_watch
+from natterpad.desktop import stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
 from natterpad.live_count import LiveCount, with_live
 from natterpad.windows import stats_hover, stats_view
 from natterpad.windows.stats_window import StatsWindow, _fonts
-from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, user32
+from natterpad.windows.winapi import (
+    VK_BACK, VK_ESCAPE, VK_NUMPAD0, VK_RETURN, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, user32,
+)
 
 _SECONDS = 15
 _GDI_OBJECTS = 0
@@ -38,6 +41,9 @@ class StatsWindowTest(unittest.TestCase):
         self.live = Path(folder.name, "talking.json")
         self.path, self.settings = Path(folder.name, "stats.json"), Path(folder.name, "settings.json")
         for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
+                                       (typing_speed, "stats", SimpleNamespace(
+                                           load=lambda: stats.load(self.path),
+                                           remember_wpm=lambda wpm: stats.remember_wpm(wpm, self.path))),
                                        (stats_watch, "STATS_FILE", self.path),
                                        (stats_watch, "LIVE_FILE", self.live),
                                        (stats_screen, "with_live",
@@ -178,6 +184,21 @@ class StatsWindowTest(unittest.TestCase):
         self.wait(lambda: "Dial moves by: Letter" in self.text())
         self.assertEqual(json.loads(self.settings.read_text()), {"dial": "letter"})
         self.assertEqual(self.window.handle, handle)
+
+    def test_a_typing_speed_is_typed(self):
+        self.record()
+        handle = self.open()
+        self.click(handle, ("page", "settings"), Page.STATS)
+        self.wait(lambda: "Dial moves by" in self.text())
+        self.click(handle, ("ask", "typing"), Page.SETTINGS)
+        for key in (0x39, VK_ESCAPE):
+            user32.PostMessageW(handle, WM_KEYDOWN, key, 0)
+        self.click(handle, ("ask", "typing"), Page.SETTINGS)
+        for key in (0x36, 0x39, VK_BACK, VK_NUMPAD0 + 8, VK_RETURN):
+            user32.PostMessageW(handle, WM_KEYDOWN, key, 0)
+        self.wait(lambda: "My own typing speed: 68 wpm" in self.text())
+        self.assertEqual(stats.load(self.path)["wpm"], 68)
+        self.assertEqual(self.window.handle, handle, "Escape closed only the field")
 
     def test_the_words_go_up_while_somebody_talks(self):
         self.record(1000)

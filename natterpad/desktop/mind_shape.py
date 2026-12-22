@@ -1,13 +1,13 @@
 """Draws a day as a shape: a circle on a usual day, wider where the thoughts flow more and narrower where less."""
 import math
 
-from ..mind import FLOW, PACE, PAUSES, VARIETY, Reading
+from ..mind import FLOW, HESITATION, PACE, VARIETY, Reading
 from ..palette import LEAF, QUIET, STRIPE, THROAT
 from .canvas import Canvas
 from .clicks import Area
 from .smooth import Smooth, ease
 
-_ROUND = (PACE, FLOW, PAUSES, VARIETY)  # clockwise from the top
+_ROUND = (PACE, FLOW, HESITATION, VARIETY)  # clockwise from the top
 _RADIUS, _BULGE = 108, 0.2  # of the circle in points, and how much of it one spread from the usual adds
 _LAYERS = ((1.0, 0.25), (0.8, 0.3), (0.6, 0.4))  # how large each is, and how solid
 

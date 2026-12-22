@@ -16,6 +16,7 @@ from .config import (
 from .names import load_names
 from .prosody import laugh_span
 from .spelling import respell
+from .thinking import Timing, time_words
 from .tone import Voice
 from .trail import opening
 
@@ -182,6 +183,7 @@ class Review(NamedTuple):
     spoken: int  # words heard, fillers included
     fillers: int
     opening: str = ""  # its first word as written in the middle of a sentence, if that differs
+    timing: Timing = Timing()
 
 
 class Transcriber:
@@ -253,4 +255,4 @@ class Transcriber:
 
         text = phrase_from_words(words, audio, end_mark=end_mark)
         first = opening(text, load_names(), self._model.hf_tokenizer.token_to_id)
-        return Review(respell(text), len(words), count_fillers(words), respell(first))
+        return Review(respell(text), len(words), count_fillers(words), respell(first), time_words(words))

@@ -1,4 +1,4 @@
-"""Measures how somebody's thoughts flow: the pauses between their phrases, and how varied their words are.
+"""Measures how somebody's thoughts flow: how much they hesitate, and how varied their words are.
 
 Only sums are saved. To compare the newest words with each other, they are kept in memory as numbers, until nobody has
 talked for a minute. Those are made with a key that is new each time, so they mean nothing anywhere else.
@@ -8,10 +8,30 @@ import secrets
 import threading
 from collections import deque
 from hashlib import blake2b
+from typing import NamedTuple
 
 SPAN = 50  # words that are compared with each other, as longer texts always repeat more
-LONGEST_PAUSE = 60.0  # seconds; after that, it was a break and not a thought
-MEASURES = ("gaps", "gap_seconds", "spans", "different")  # different is the sum of the different words in each span
+_QUIET = 60.0  # seconds until the words are forgotten
+_HESITATION = 0.3  # seconds of silence between two words; less is just how somebody speaks
+# The words that were timed, the seconds that they took, the silence between them, and how many different words there
+# were in each span, with the number of spans.
+MEASURES = ("said", "talked", "silent", "spans", "different")
+
+
+class Timing(NamedTuple):
+    """Of one phrase, from its first word to its last."""
+    said: int = 0
+    talked: float = 0.0  # without the hesitations
+    silent: float = 0.0
+
+
+def time_words(words: list[tuple[float, float, str]]) -> Timing:
+    """Each word is its start, its end and its text."""
+    if not words:
+        return Timing()
+    gaps = (after[0] - before[1] for before, after in zip(words, words[1:]))
+    silent = sum(gap for gap in gaps if gap >= _HESITATION)
+    return Timing(len(words), max(0.0, words[-1][1] - words[0][0] - silent), silent)
 
 
 class Thinking:
@@ -20,28 +40,19 @@ class Thinking:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._recent: deque[bytes] = deque(maxlen=SPAN)
-        self._key = b""
-        self._ended_at: float | None = None
         self._timer: threading.Timer | None = None  # there is none while somebody talks
-        self._clear()
+        self.forget()
 
-    def begin(self, now: float) -> float | None:
-        """The seconds since the last phrase, or None if that was a break."""
+    def begin(self) -> None:
         with self._lock:
             self._stop_timer()
-            pause = None if self._ended_at is None else now - self._ended_at
-            if pause is not None and 0 <= pause <= LONGEST_PAUSE:
-                return pause
-            self._clear()
-            return None
 
-    def end(self, now: float) -> None:
+    def end(self) -> None:
         with self._lock:
-            self._ended_at = now
             self._start_timer()
 
-    def measure(self, text: str, pause: float | None) -> dict[str, float]:
-        """What a phrase that came after this pause adds to MEASURES."""
+    def measure(self, text: str, timing: Timing) -> dict[str, float]:
+        """What a phrase adds to MEASURES."""
         spans = different = 0
         with self._lock:
             for word in re.findall(r"[^\W_]+(?:['’][^\W_]+)*", text.casefold()):
@@ -51,21 +62,17 @@ class Thinking:
                     different += len(set(self._recent))
             if self._timer:
                 self._start_timer()
-        return {"gaps": int(pause is not None), "gap_seconds": round(pause or 0, 1), "spans": spans,
+        return {"said": timing.said, "talked": timing.talked, "silent": timing.silent, "spans": spans,
                 "different": different}
 
     def forget(self) -> None:
         with self._lock:
-            self._clear()
-
-    def _clear(self) -> None:
-        self._recent.clear()
-        self._key = secrets.token_bytes(16)
-        self._ended_at = None
+            self._recent.clear()
+            self._key = secrets.token_bytes(16)
 
     def _start_timer(self) -> None:
         self._stop_timer()
-        self._timer = threading.Timer(LONGEST_PAUSE, self.forget)
+        self._timer = threading.Timer(_QUIET, self.forget)
         self._timer.daemon = True
         self._timer.start()
 

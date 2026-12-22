@@ -71,6 +71,16 @@ class Screen:
             tester.XTestFakeButtonEvent(self._display, 1, down, ctypes.c_ulong(0))
         self._x11.XSync(self._display, False)
 
+    def press(self, *keys):
+        """Each is a digit, "Return" or "Escape"."""
+        tester = ctypes.CDLL("libXtst.so.6")
+        self._x11.XStringToKeysym.restype = ctypes.c_ulong
+        for key in keys:
+            code = self._x11.XKeysymToKeycode(self._display, ctypes.c_ulong(self._x11.XStringToKeysym(key.encode())))
+            for down in (1, 0):
+                tester.XTestFakeKeyEvent(self._display, code, down, ctypes.c_ulong(0))
+        self._x11.XSync(self._display, False)
+
     def close_window(self):
         """Asks our window to close, like the button in its title bar does."""
         window = self._find()[0]

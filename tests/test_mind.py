@@ -1,26 +1,30 @@
 """The page about how thoughts flow: its score, its trend and its words."""
 import random
+import tempfile
 import unittest
 from datetime import date, timedelta
 from itertools import permutations
+from pathlib import Path
 from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import mind_words
+from natterpad import mind_words, stats
 from natterpad.desktop import canvas, mind_image
 from natterpad.desktop.canvas import Fonts
 from natterpad.desktop.clicks import HEIGHT, WIDTH
-from natterpad.mind import FLOW, PACE, PAUSES, VARIETY, measured_days, read
-from natterpad.trend import chance, slope
+from natterpad.feeling import feeling_in_words
+from natterpad.mind import FLOW, HESITATION, PACE, VARIETY, measured_days, read
+from natterpad.trend import chance, chance_with_ties, slope
 
 _TODAY = date(2026, 12, 22)
 
 
-def _counts(pace=140, flow=20, pause=8, variety=34, phrases=50):
+def _counts(pace=140, flow=20, silent=20, variety=34, phrases=50):
     words = phrases * flow
-    return {"phrases": phrases, "typed": words, "seconds": 60 * words / pace, "gaps": 40, "gap_seconds": 40 * pause,
-            "spans": 100, "different": 100 * variety}
+    talked = 60 * words / pace
+    return {"phrases": phrases, "typed": words, "said": words, "talked": talked,
+            "silent": talked * silent / (100 - silent), "spans": 100, "different": 100 * variety}
 
 
 def _data(*days):
@@ -44,6 +48,18 @@ class TrendTest(unittest.TestCase):
         self.assertEqual(chance([1], [1]), 1)
         self.assertEqual(chance([1, 2, 3], [5, 5, 5]), 1)
 
+    def test_chance_with_ties_is_close_to_shuffling(self):
+        felt, values = [1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 2, 1, 3], [5, 3, 6, 4, 8, 9, 7, 12, 8, 13, 9, 10, 6, 7]
+
+        def score(one):
+            return abs(sum(((a > c) - (a < c)) * ((b > d) - (b < d)) for i, (a, b) in enumerate(zip(one, values))
+                           for c, d in list(zip(one, values))[:i]))
+        shuffler, found = random.Random(1), 0
+        for _ in range(4000):
+            found += score(shuffler.sample(felt, len(felt))) >= score(felt)
+        self.assertAlmostEqual(chance_with_ties(felt, values), found / 4000, delta=0.01)
+        self.assertEqual(chance_with_ties([2] * 14, values), 1)
+
     def test_one_odd_day_doesnt_change_the_slope(self):
         self.assertEqual(slope([0, 1, 2, 3, 4, 5, 6], [0, 2, 4, 90, 8, 10, 12]), 2)
         self.assertEqual(slope([1], [1]), 0)
@@ -56,10 +72,10 @@ class MindTest(unittest.TestCase):
     def test_more_flow_scores_higher_and_longer_pauses_lower(self):
         usual = [_counts()] * 4
         for better, worse in (({"pace": 160}, {"pace": 120}), ({"flow": 26}, {"flow": 14}),
-                              ({"pause": 5}, {"pause": 12}), ({"variety": 40}, {"variety": 28})):
+                              ({"silent": 10}, {"silent": 30}), ({"variety": 40}, {"variety": 28})):
             self.assertGreater(_readings(*usual, _counts(**better))[-1].score, 50, better)
             self.assertLess(_readings(*usual, _counts(**worse))[-1].score, 50, worse)
-        wild = _readings(*usual, _counts(pace=900, flow=300, pause=0.1, variety=50))[-1].score
+        wild = _readings(*usual, _counts(pace=900, flow=300, silent=1, variety=50))[-1].score
         self.assertEqual(wild, 90, "the most there is")
 
     def test_it_needs_three_days_with_enough_phrases(self):
@@ -67,16 +83,18 @@ class MindTest(unittest.TestCase):
         self.assertEqual(len(_readings(_counts(), None, _counts(), _counts())), 3)
 
     def test_days_from_before_the_new_numbers_count_for_what_they_have(self):
-        old = {name: _counts()[name] for name in ("phrases", "typed", "seconds")}
-        newest = _readings(old, old, old, _counts(pace=170))[-1]
-        self.assertEqual(set(newest.lean), {PACE, FLOW})
-        self.assertEqual(set(newest.day.values), {PACE, FLOW, PAUSES, VARIETY})
+        old = {name: _counts()[name] for name in ("phrases", "typed")}
+        newest = _readings(old, old, old, _counts(flow=25))[-1]
+        self.assertEqual(set(newest.lean), {FLOW})
+        self.assertEqual(set(newest.day.values), {PACE, FLOW, HESITATION, VARIETY})
 
     def test_the_words_match_the_numbers(self):
-        said = dict(mind_words.today_in_words(_readings(*[_counts()] * 4, _counts(flow=30, pause=14))[-1]))
+        newest = _readings(*[_counts()] * 4, _counts(flow=30, silent=35))[-1]
+        said = dict(mind_words.today_in_words(newest, 3))
         self.assertEqual(said, {"You said more in one go.": "30 words in one go, against 20 usually.",
-                                "You left longer pauses.": "14.0 s between phrases, against 8.0 usually."})
-        self.assertEqual(mind_words.today_in_words(_readings(*[_counts()] * 4)[-1])[0][0], "Much like your other days.")
+                                "You hesitated more.": "35% silence in a phrase, against 20% usually."})
+        plain = _readings(*[_counts()] * 4)[-1]
+        self.assertEqual(mind_words.today_in_words(plain, 3)[0][0], "Much like your other days.")
 
     def test_a_trend_and_what_is_behind_it(self):
         rising = [_counts(flow=15 + number) for number in range(12)]
@@ -90,7 +108,7 @@ class MindTest(unittest.TestCase):
                          ("Too early for a trend.", "It takes 2 more days of dictation."))
         self.assertEqual(mind_words.trend_in_words(_readings(*[_counts()] * 9))[0], "No clear trend.")
         chances = random.Random(1)
-        found = sum(chance(list(range(14)), [chances.random() for _ in range(14)]) <= mind_words._CHANCE
+        found = sum(chance(list(range(14)), [chances.random() for _ in range(14)]) <= mind_words.CHANCE
                     for _ in range(300))
         self.assertLess(found, 6, "about one in 200")
 
@@ -98,6 +116,43 @@ class MindTest(unittest.TestCase):
         days = [_counts(flow=flow, phrases=5 * flow) for flow in (20, 28, 17, 25, 19, 27, 16, 26, 18, 24, 21, 22)]
         self.assertEqual(mind_words.trend_in_words(_readings(*days)),
                          ("No clear trend.", "You flow more on days when you dictate more often."))
+
+
+class FeelingTest(unittest.TestCase):
+    def words(self, feelings, silent):
+        data = _data(*[_counts(silent=share) for share in silent])
+        data["feelings"] = {day: felt for day, felt in zip(data["days"], feelings) if felt}
+        return feeling_in_words(read(measured_days(data, _TODAY)))
+
+    def test_nothing_until_a_day_is_rated(self):
+        self.assertIsNone(self.words([0] * 14, [20] * 14))
+        self.assertEqual(self.words([0] * 13 + [2], [20] * 14),
+                         ("How you felt is noted.", "After 13 more rated days, you see what goes with it."))
+
+    def test_a_link_is_told_in_its_direction(self):
+        feelings = [1, 2, 3, 2] * 5
+        for step, wanted in ((-5, "Sharp days have less hesitation."), (5, "Sharp days have more hesitation.")):
+            silent = [30 + step * felt + number % 3 for number, felt in enumerate(feelings)]
+            self.assertEqual(self.words(feelings, silent)[0], wanted)
+
+    def test_no_link_is_made_up(self):
+        self.assertEqual(self.words([1, 2, 3, 2] * 5, [20] * 20)[0], "No link with how you felt.")
+        self.assertEqual(self.words([2] * 20, range(10, 30))[0], "No link with how you felt.")
+
+    def test_it_is_saved_changed_and_taken_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "new/stats.json")
+            for felt, saved in ((1, {"2026-12-22": 1}), (3, {"2026-12-22": 3}), (0, {})):
+                stats.remember_feeling(felt, path, _TODAY)
+                self.assertEqual(stats.load(path)["feelings"], saved)
+            self.assertEqual(stats.load(path)["days"], {}, "it is no day of dictation")
+            stats.remember_feeling(2, path, _TODAY)
+            stats.remember_wpm(50, path)
+            self.assertEqual(stats.load(path)["feelings"], {"2026-12-22": 2})
+            for bad in ('[]', '{"2026-12-22": 9}', '{"2026-12-22": "x"}'):
+                path.write_text('{"days": {}, "hours": [' + "0," * 23 + '0], "feelings": ' + bad + "}")
+                with self.assertRaises(ValueError):
+                    stats.load(path)
 
 
 class MindImageTest(unittest.TestCase):
@@ -116,16 +171,22 @@ class MindImageTest(unittest.TestCase):
         self.assertEqual(actions, [("set", "mind", "on")])
         self.assertEqual(self.draw(_data(), on=())[1], [], "nothing to turn on while words aren't counted")
 
-    def test_it_says_since_when_there_are_pauses(self):
-        old = {name: _counts()[name] for name in ("phrases", "typed", "seconds")}
-        for days, said in (((old, old, _counts(), _counts()), "pauses and variety since 21 Dec"),
+    def test_it_says_since_when_all_is_measured(self):
+        old = {name: _counts()[name] for name in ("phrases", "typed")}
+        for days, said in (((old, old, _counts(), _counts()), "all but the flow since 21 Dec"),
                            ((_counts(),) * 4, ""), ((old,) * 4, "")):
             self.assertEqual(mind_image._since(_readings(*days)), said)
 
     def test_impossible_figures_are_damage(self):
         for typed in (float("inf"), 1e308):
             with self.assertRaises((ValueError, ArithmeticError)):
-                _readings(_counts(), _counts(), _counts() | {"typed": typed})
+                _readings(_counts(), _counts(), _counts() | {"said": typed})
+
+    def test_the_answer_of_today_can_be_taken_back(self):
+        data = _data(*[_counts()] * 4) | {"feelings": {_TODAY.isoformat(): 3}}
+        text, actions = self.draw(data)
+        self.assertIn("How does your mind feel today? Sharp.", text)
+        self.assertEqual(actions, [("feel", "1"), ("feel", "2"), ("feel", "0")])
 
     def test_too_few_days(self):
         self.assertIn("1 more day ", self.draw(_data(_counts(), _counts()))[0])
@@ -135,7 +196,7 @@ class MindImageTest(unittest.TestCase):
         self.assertIn("where 50 is a usual day. Today, from 50 phrases.", text)
         self.assertIn("Rising by about", text)
         self.assertIn("It says nothing about your health.", text)
-        self.assertEqual(actions, [])
+        self.assertEqual(actions, [("feel", "1"), ("feel", "2"), ("feel", "3")])
         self.assertIn("Monday 21 December", self.draw(_data(*[_counts()] * 4, None))[0])
 
 
