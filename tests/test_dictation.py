@@ -507,9 +507,9 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(spell_names("whatsapp's S.C.O.S and git hub"), "WhatsApp's scOS and GitHub")
         for spelled in ("S -C -O -S", "S, C, O, S", "S. C. O. S", "s c o s", "S -C, -O -S"):
             self.assertEqual(spell_names(f"the {spelled} monitor."), "the scOS monitor.")
-        for heard in ("Nutterpad", "natapad", "Natto Pad", "Netopad", "natter pad", "Natter-Pad", "Nata Pad"):
+        for heard in ("Nutterpad", "natapad", "Natto Pad", "Netopad", "natter pad", "Natter-Pad", "Natta Pad"):
             self.assertEqual(spell_names(f"Restart {heard}'s window."), "Restart Natterpad's window.")
-        for text in ("It's not a pad.", "Put a pad on it.", "a neat pad", "natterpads"):
+        for text in ("It's not a pad.", "Put a pad on it.", "a neat pad", "natterpads", "Did Nate pad it?", "The NATO pad."):
             self.assertEqual(spell_names(text), text)
         self.assertEqual(spell_names("That's cos it’s cos"), "That's cos it’s cos")
         self.assertEqual(spell_names("what's apparent, discos"), "what's apparent, discos")

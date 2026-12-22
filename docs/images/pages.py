@@ -26,7 +26,8 @@ def _day(chances: random.Random, number: int) -> dict:
     phrases = chances.randint(40, 140)
     words = round(phrases * (15 + number * 0.6 + chances.gauss(0, 1.5)))
     pauses = phrases // 2
-    return {"phrases": phrases, "typed": words, "spoken": words, "characters": 5 * words, "fillers": 9, "retyped": 200,
+    return {"phrases": phrases, "typed": words, "spoken": words, "characters": 5 * words, "fillers": 9,
+            "corrected": phrases // 4, "retyped": 200,
             "seconds": 60 * words / (128 + number + chances.gauss(0, 5)), "longest": 74, "gaps": pauses,
             "gap_seconds": pauses * (9 - number * 0.25 + chances.gauss(0, 0.7)), "spans": words,
             "different": words * chances.gauss(34, 1.5)}

@@ -14,8 +14,9 @@ _MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six
 
 
 _SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
-# The speech model doesn't know this word, and writes "Nutterpad", "natapad", "Natto Pad" or "Netopad".
-_HEARD_AS = {"Natterpad": r"n[aeu]tt?(?:er|or|[aeo]h?)[ -]?pad"}
+# The speech model doesn't know this word, and writes "Nutterpad", "natapad", "Natto Pad" or "Netopad". In two words,
+# it needs both of the letters t, as "Nate" and "NATO" can come before "pad".
+_HEARD_AS = {"Natterpad": r"n[aeu](?:tt?(?:er|or|[aeo]h?)|tt(?:er|or|[ao]h?)[ -])pad"}
 
 
 def _spelling_pattern(name: str) -> re.Pattern[str]:

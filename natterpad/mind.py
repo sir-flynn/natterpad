@@ -23,7 +23,7 @@ class Measure(NamedTuple):
 
 PACE, FLOW, PAUSES, VARIETY = MEASURES = (
     Measure("Pace", "{:.0f} words a minute", True), Measure("Flow", "{:.0f} words in one go", True),
-    Measure("Thinking pauses", "{:.1f} s between phrases", False),
+    Measure("Pauses", "{:.1f} s between phrases", False),
     Measure("Variety", f"{{:.0f}} of {SPAN} words differ", True))
 
 
