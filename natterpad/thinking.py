@@ -13,6 +13,7 @@ from typing import NamedTuple
 SPAN = 50  # words that are compared with each other, as longer texts always repeat more
 _QUIET = 60.0  # seconds until the words are forgotten
 _HESITATION = 0.3  # seconds of silence between two words; less is just how somebody speaks
+_SENTENCE_ENDS = (".", "?", "!")
 # The words that were timed, the seconds that they took, the silence between them, and how many different words there
 # were in each span, with the number of spans.
 MEASURES = ("said", "talked", "silent", "spans", "different")
@@ -21,17 +22,23 @@ MEASURES = ("said", "talked", "silent", "spans", "different")
 class Timing(NamedTuple):
     """Of one phrase, from its first word to its last."""
     said: int = 0
-    talked: float = 0.0  # without the hesitations
-    silent: float = 0.0
+    talked: float = 0.0  # without the silences
+    silent: float = 0.0  # inside sentences
 
 
 def time_words(words: list[tuple[float, float, str]]) -> Timing:
-    """Each word is its start, its end and its text."""
+    """Each word is its start, its end and its text. A silence after a sentence is no hesitation, but isn't talk."""
     if not words:
         return Timing()
-    gaps = (after[0] - before[1] for before, after in zip(words, words[1:]))
-    silent = sum(gap for gap in gaps if gap >= _HESITATION)
-    return Timing(len(words), max(0.0, words[-1][1] - words[0][0] - silent), silent)
+    silent = between = 0.0
+    for (_, end, word), (start, _, _) in zip(words, words[1:]):
+        if start - end < _HESITATION:
+            continue
+        if word.rstrip().endswith(_SENTENCE_ENDS):
+            between += start - end
+        else:
+            silent += start - end
+    return Timing(len(words), max(0.0, words[-1][1] - words[0][0] - silent - between), silent)
 
 
 class Thinking:

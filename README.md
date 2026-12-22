@@ -430,23 +430,23 @@ On the days [described above](#how-much-time-can-dictation-save), one person spo
 ```bash
 natterpad stats           # time saved, charts, streaks and more
 natterpad stats --wpm 60  # set your typing speed, remembered from then on
-natterpad stats --json    # the saved counts, for scripts
+natterpad stats --json    # all that is saved, for scripts, with your answers on how your mind feels
 natterpad stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in, and your answers if you tell [Mind](#your-mind) how your mind feels. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
 
 ### Your mind
 
 **Mind**, the page between the stats and the settings, shows how your thoughts flow. It gives each day a score from your pace, how much you say in one go, how much you hesitate and how varied your words are. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It takes a clear change to be called a trend, but it can still be chance. It compares you with yourself, and says nothing about your health.
 
-<img src="docs/images/mind-window.png" width="830" alt="The Mind page, with made-up numbers. The score is 64, where 50 is a usual day, inside a shape that is wider where the day was above the usual. Beside it: You hesitated less, 13% silence in a phrase against 19% usually. Sharp days have less hesitation. A line of the last two weeks is rising by about 17 points a week. At the top it asks: How does your mind feel today?">
+<img src="docs/images/mind-window.png" width="830" alt="The Mind page, with made-up numbers. The score is 64, where 50 is a usual day, inside a shape that is wider where the day was above the usual. Beside it: You hesitated less, 13% silence in sentences against 19% usually. Sharp days have less hesitation. A line of the last two weeks is rising by about 17 points a week. At the top it asks: How does your mind feel today?">
 
 *The numbers in the picture are made up.*
 
-**Hesitation, pace without it, and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you hesitate and vary your words can hint at how you are feeling. A hesitation is a silence of at least 0.3 seconds between two words of a phrase. Five more numbers are then saved for each day: how many words were timed, how long you talked, how long you were silent in between, how many stretches of 50 words were looked at, and how many different words were in them. Hesitation and pace need the `correction` setting to be on.
+**Hesitation, pace without it, and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you hesitate and vary your words can hint at how you are feeling. A hesitation is a silence of at least 0.3 seconds between two words of a sentence. The silence after a sentence doesn't count. Five more numbers are then saved for each day: how many words were timed, how long you talked, how long you were silent in between, how many stretches of 50 words were looked at, and how many different words were in them. Hesitation and pace need the `correction` setting to be on.
 
-**How your mind feels** is for you to say: foggy, normal or sharp, with one click a day, and another click takes it back. Only you can know that, and a high score need not be a good day. After 14 rated days, Mind says which of the four goes with your answers, or that none does. Your answers are saved with your stats.
+**How your mind feels** is for you to say: foggy, normal or sharp, with one click a day, and another click takes it back. Only you can know that, and a high score need not be a good day. After 14 rated days within three months, each with at least ten phrases, Mind says which of the four goes with your answers, or that none does. Your answers are saved with your stats, and `natterpad stats --json` shows them too.
 
 To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved, your answers too. `natterpad stats --reset` deletes it, with all your other stats.
 

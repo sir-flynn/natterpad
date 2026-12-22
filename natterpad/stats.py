@@ -46,6 +46,8 @@ def remember_wpm(wpm: int, path: Path = STATS_FILE) -> None:
 
 def remember_feeling(feeling: int, path: Path = STATS_FILE, today: date | None = None) -> None:
     """How the user says that their mind is today, or 0 to take that back."""
+    if feeling and not _is_feeling(feeling):
+        raise ValueError(f"no such feeling: {feeling}")
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with _lock(path):
         data = load(path)
@@ -109,6 +111,10 @@ def _lock(path: Path) -> FileLock:
     return FileLock(path.with_suffix(".lock"), timeout=_LOCK_SECONDS)
 
 
+def _is_feeling(felt: object) -> bool:
+    return type(felt) is int and 1 <= felt <= len(FEELINGS)
+
+
 def _valid(data: object) -> bool:
     if not isinstance(data, dict):
         return False
@@ -118,7 +124,7 @@ def _valid(data: object) -> bool:
     if not all(isinstance(counts, dict) for counts in days.values()):
         return False
     feelings = data.get("feelings", {})
-    if not isinstance(feelings, dict) or not all(felt in (1, 2, 3) for felt in feelings.values()):
+    if not isinstance(feelings, dict) or not all(map(_is_feeling, feelings.values())):
         return False
     try:
         for day in days:

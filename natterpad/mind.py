@@ -23,7 +23,7 @@ class Measure(NamedTuple):
 
 PACE, FLOW, HESITATION, VARIETY = MEASURES = (
     Measure("Pace", "{:.0f} words a minute", True), Measure("Flow", "{:.0f} words in one go", True),
-    Measure("Hesitation", "{:.0f}% silence in a phrase", False),
+    Measure("Hesitation", "{:.0f}% silence in sentences", False),
     Measure("Variety", f"{{:.0f}} of {SPAN} words differ", True))
 
 
@@ -42,9 +42,9 @@ class Reading(NamedTuple):
     score: int  # 50 on a usual day
 
 
-def measured_days(data: dict, today: date) -> list[Day]:
-    """Those of the last weeks on which enough was said, oldest first."""
-    first = (today - timedelta(days=_WINDOW - 1)).isoformat()
+def measured_days(data: dict, today: date, window: int = _WINDOW) -> list[Day]:
+    """Those of the last window days on which enough was said, oldest first."""
+    first = (today - timedelta(days=window - 1)).isoformat()
     feelings = data.get("feelings", {})
     return [_day(date.fromisoformat(name), counts, feelings.get(name, 0))
             for name, counts in sorted(data["days"].items())

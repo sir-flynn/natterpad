@@ -14,7 +14,7 @@ _SAID = {  # when it leans towards flow, and when it leans away
     VARIETY: ("Your words were more varied.", "You used the same words more often."),
 }
 DRIVERS = {PACE: ("faster talking", "slower talking"), FLOW: ("longer phrases", "shorter phrases"),
-            HESITATION: ("less hesitation", "more hesitation"), VARIETY: ("more varied words", "words that you repeat")}
+           HESITATION: ("less hesitation", "more hesitation"), VARIETY: ("more varied words", "words that you repeat")}
 _TREND_DAYS, _LINK_DAYS = 7, 10  # the fewest that can show one
 CHANCE = 0.005  # so low because people look every day: 1 in 20 see a false one in a month, 1 in 5 if days are alike
 

@@ -38,6 +38,11 @@ class ThinkingTest(unittest.TestCase):
         self.assertEqual((said, round(talked, 6), round(silent, 6)), (4, 2.0, 1.0))
         self.assertEqual(time_words([]), Timing())
 
+    def test_a_silence_after_a_sentence_is_neither_talk_nor_hesitation(self):
+        for word in (" Yes.", "Yes?", "Yes! "):
+            said, talked, silent = time_words([(0.0, 0.5, word), (1.5, 2.0, "So"), (2.5, 3.0, "I")])
+            self.assertEqual((said, talked, silent), (3, 1.5, 0.5))
+
     def test_variety_is_counted_over_every_fifty_words(self):
         self.assertEqual(self.say(_VARIED + " word0", Timing(51, 20.5, 3.5)),
                          {"said": 51, "talked": 20.5, "silent": 3.5, "spans": 2, "different": 2 * SPAN})

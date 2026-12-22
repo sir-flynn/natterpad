@@ -13,7 +13,7 @@ from natterpad import mind_words, stats
 from natterpad.desktop import canvas, mind_image
 from natterpad.desktop.canvas import Fonts
 from natterpad.desktop.clicks import HEIGHT, WIDTH
-from natterpad.feeling import feeling_in_words
+from natterpad.feeling import WINDOW, feeling_in_words
 from natterpad.mind import FLOW, HESITATION, PACE, VARIETY, measured_days, read
 from natterpad.trend import chance, chance_with_ties, slope
 
@@ -92,7 +92,7 @@ class MindTest(unittest.TestCase):
         newest = _readings(*[_counts()] * 4, _counts(flow=30, silent=35))[-1]
         said = dict(mind_words.today_in_words(newest, 3))
         self.assertEqual(said, {"You said more in one go.": "30 words in one go, against 20 usually.",
-                                "You hesitated more.": "35% silence in a phrase, against 20% usually."})
+                                "You hesitated more.": "35% silence in sentences, against 20% usually."})
         plain = _readings(*[_counts()] * 4)[-1]
         self.assertEqual(mind_words.today_in_words(plain, 3)[0][0], "Much like your other days.")
 
@@ -122,7 +122,7 @@ class FeelingTest(unittest.TestCase):
     def words(self, feelings, silent):
         data = _data(*[_counts(silent=share) for share in silent])
         data["feelings"] = {day: felt for day, felt in zip(data["days"], feelings) if felt}
-        return feeling_in_words(read(measured_days(data, _TODAY)))
+        return feeling_in_words(measured_days(data, _TODAY, WINDOW))
 
     def test_nothing_until_a_day_is_rated(self):
         self.assertIsNone(self.words([0] * 14, [20] * 14))
@@ -135,6 +135,14 @@ class FeelingTest(unittest.TestCase):
             silent = [30 + step * felt + number % 3 for number, felt in enumerate(feelings)]
             self.assertEqual(self.words(feelings, silent)[0], wanted)
 
+    def test_the_best_answer_that_was_given_is_named(self):
+        feelings = [1, 2] * 8
+        self.assertEqual(self.words(feelings, [30 - 5 * felt + number % 3 for number, felt in enumerate(feelings)])[0],
+                         "Normal days have less hesitation.")
+
+    def test_somebody_who_rates_some_days_gets_there_too(self):
+        self.assertEqual(self.words([2, 0, 0, 0] * 15, [20] * 60)[0], "No link with how you felt.")
+
     def test_no_link_is_made_up(self):
         self.assertEqual(self.words([1, 2, 3, 2] * 5, [20] * 20)[0], "No link with how you felt.")
         self.assertEqual(self.words([2] * 20, range(10, 30))[0], "No link with how you felt.")
@@ -146,10 +154,12 @@ class FeelingTest(unittest.TestCase):
                 stats.remember_feeling(felt, path, _TODAY)
                 self.assertEqual(stats.load(path)["feelings"], saved)
             self.assertEqual(stats.load(path)["days"], {}, "it is no day of dictation")
+            with self.assertRaises(ValueError):
+                stats.remember_feeling(9, path, _TODAY)
             stats.remember_feeling(2, path, _TODAY)
             stats.remember_wpm(50, path)
             self.assertEqual(stats.load(path)["feelings"], {"2026-12-22": 2})
-            for bad in ('[]', '{"2026-12-22": 9}', '{"2026-12-22": "x"}'):
+            for bad in ('[]', '{"2026-12-22": 9}', '{"2026-12-22": 2.0}', '{"2026-12-22": "x"}'):
                 path.write_text('{"days": {}, "hours": [' + "0," * 23 + '0], "feelings": ' + bad + "}")
                 with self.assertRaises(ValueError):
                     stats.load(path)

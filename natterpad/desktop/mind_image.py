@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from PIL import Image
 
-from ..feeling import feeling_in_words
+from ..feeling import WINDOW, feeling_in_words
 from ..mind import HESITATION, NEEDED, Reading, measured_days, read
 from ..mind_words import Insight, title, today_in_words, trend_in_words
 from ..palette import GRASS, LEAF, POND, QUIET, REED, STRIPE, THROAT
@@ -27,8 +27,8 @@ _ABOUT = (
     "This page can show how your thoughts flow from day to day: how fast you talk, how much you say in one go,",
     "how much you hesitate, and how varied your words are. You can also tell it how your mind feels.",
     "",
-    "For that, Natterpad has to save numbers about your silences and words. They can hint at how you are feeling,",
-    "so this is off until you turn it on. The numbers stay on this computer, and what you said is never saved.",
+    "For that, Natterpad has to save numbers about your silences and words, and your answers. They can hint at how",
+    "you are feeling, so this is off until you turn it on. All of it stays on this computer. What you said is never saved.",
     "Your last 50 words stay in memory as numbers, until you haven't talked for a minute.",
     "",
     "You can turn it off again in the settings. That keeps what was saved: only a reset of your stats deletes it.",
@@ -50,7 +50,8 @@ def draw_mind(data: dict, today: date, fonts: Fonts, scale: float,
             f"It takes {left} more {'day' if left == 1 else 'days'} with ten phrases or more to know what is usual for "
             "you."])
         return canvas.image, "\n".join([text, felt]), clicks
-    return canvas.image, "\n".join([_page(canvas, readings, today), felt]), clicks
+    link = feeling_in_words(measured_days(data, today, WINDOW))
+    return canvas.image, "\n".join([_page(canvas, readings, link, today), felt]), clicks
 
 
 def _ask_feeling(canvas: Canvas, now: int) -> tuple[str, list[Click]]:
@@ -83,9 +84,8 @@ def _ask(canvas: Canvas, problem: str) -> tuple[str, list[Click]]:
     return text, [Click(area, ("set", "mind", "on"))]
 
 
-def _page(canvas: Canvas, readings: list[Reading], today: date) -> str:
-    newest = readings[-1]
-    link, trend = feeling_in_words(readings), trend_in_words(readings[-_DAYS:])
+def _page(canvas: Canvas, readings: list[Reading], link: Insight | None, today: date) -> str:
+    newest, trend = readings[-1], trend_in_words(readings[-_DAYS:])
     said = today_in_words(newest, 2) + [link] if link else today_in_words(newest, 3)
     when = "Today" if newest.day.when == today else f"{newest.day.when:%A} {newest.day.when.day} {newest.day.when:%B}"
     heading, below = title(newest.score), f"{when}, from {newest.day.phrases:,} phrases"
