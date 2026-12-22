@@ -20,27 +20,44 @@ class StatsView(NSView):
 
     @objc.python_method
     def fill(self, screen: StatsScreen, scale: float) -> None:
-        self._tips, self._scale = screen.tips, scale
+        self._scale = scale
+        self._pointer: tuple[float, float] | None = None  # in pixels, while it is over the picture
         self._shown: Tip | None = None
-        base = _image_view(screen.picture, scale)
-        base.setAccessibilityLabel_(screen.text)
-        self.addSubview_(base)
+        self.picture = NSImageView.alloc().init()
+        self.addSubview_(self.picture)
         self.details = NSImageView.alloc().init()
         self.details.setHidden_(True)
         self.addSubview_(self.details)
         self.addTrackingArea_(NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
             self.bounds(), NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow
             | NSTrackingInVisibleRect, self, None))
+        self.update(screen)
+
+    @objc.python_method
+    def update(self, screen: StatsScreen) -> None:
+        """Also renews the details of a bar that the pointer rests on."""
+        size = _points(screen.picture, self._scale)
+        self.picture.setImage_(to_nsimage(screen.picture, size))
+        self.picture.setFrame_(((0, 0), size))
+        self.picture.setAccessibilityLabel_(screen.text)
+        self._tips = screen.tips
+        self._point()
 
     def isFlipped(self) -> bool:
         return True
 
     def mouseMoved_(self, event) -> None:
         point = self.convertPoint_fromView_(event.locationInWindow(), None)
-        self.show(find_tip(self._tips, point.x * self._scale, point.y * self._scale))
+        self._pointer = point.x * self._scale, point.y * self._scale
+        self._point()
 
     def mouseExited_(self, _event) -> None:
-        self.show(None)
+        self._pointer = None
+        self._point()
+
+    @objc.python_method
+    def _point(self) -> None:
+        self.show(find_tip(self._tips, *self._pointer) if self._pointer else None)
 
     @objc.python_method
     def show(self, tip: Tip | None) -> None:
@@ -61,13 +78,6 @@ class StatsView(NSView):
             self.details.setImage_(to_nsimage(tip.picture, size))
             self.details.setFrame_(((tip.corner[0] / self._scale, tip.corner[1] / self._scale), size))
             self.details.setHidden_(False)
-
-
-def _image_view(picture: Image.Image, scale: float) -> NSImageView:
-    size = _points(picture, scale)
-    view = NSImageView.imageViewWithImage_(to_nsimage(picture, size))
-    view.setFrame_(((0, 0), size))
-    return view
 
 
 def _points(picture: Image.Image, scale: float) -> tuple[float, float]:

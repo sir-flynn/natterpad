@@ -8,7 +8,8 @@ from AppKit import (
 
 from ..desktop.canvas import Fonts
 from ..desktop.stats_image import HEIGHT, WIDTH
-from ..desktop.stats_screen import draw_saved
+from ..desktop.stats_watch import StatsWatch
+from .stats_timer import StatsTimer
 from .stats_view import StatsView
 
 log = logging.getLogger(__name__)
@@ -18,10 +19,11 @@ FONTS = Fonts((_HELVETICA, 0), (_HELVETICA, 1))
 
 
 class StatsWindow:
-    """Opening it again shows the newest figures."""
+    """It follows the figures while it is open."""
 
     def __init__(self) -> None:
         self.window: NSWindow | None = None
+        self.timer = StatsTimer.alloc().init()
 
     def open(self) -> None:
         """Never raises: on the main thread that would bring up an alert."""
@@ -33,12 +35,15 @@ class StatsWindow:
     def _show(self) -> None:
         if self.window is None:
             self.window = _create()
+            self.window.setDelegate_(self.timer)
         scale = NSScreen.mainScreen().backingScaleFactor()
+        watch = StatsWatch(FONTS, scale)
         view = StatsView.alloc().initWithFrame_(((0, 0), (WIDTH, HEIGHT)))
-        view.fill(draw_saved(FONTS, scale), scale)
+        view.fill(watch.draw(), scale)
         self.window.setContentView_(view)
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)
+        self.timer.start(lambda: _refresh(view, watch))
 
 
 def _create() -> NSWindow:
@@ -50,3 +55,12 @@ def _create() -> NSWindow:
     window.setAppearance_(NSAppearance.appearanceNamed_(NSAppearanceNameDarkAqua))
     window.center()
     return window
+
+
+def _refresh(view: StatsView, watch: StatsWatch) -> None:
+    """Never raises, like StatsWindow.open."""
+    try:
+        if screen := watch.newer():
+            view.update(screen)
+    except Exception as err:  # the last figures can still be read
+        log.warning("the new stats could not be shown: %s", type(err).__name__)

@@ -2,6 +2,7 @@
 import json
 import sys
 import tempfile
+import time
 import unittest
 from datetime import date
 from pathlib import Path
@@ -14,10 +15,13 @@ from AppKit import NSEvent, NSEventTypeMouseMoved
 from PIL import ImageFont
 
 from natterpad import stats
-from natterpad.desktop import stats_screen
+from natterpad.desktop import stats_screen, stats_watch
 from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
 from natterpad.macos import stats_view
 from natterpad.macos.stats_window import FONTS, StatsWindow
+from tests.mac_desktop import pump
+
+_SECONDS = 15
 
 
 class StatsWindowTest(unittest.TestCase):
@@ -25,9 +29,20 @@ class StatsWindowTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name, "stats.json")
-        patcher = patch.object(stats_screen, "load", lambda: stats.load(self.path))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
+                                       (stats_watch, "STATS_FILE", self.path)):
+            patcher = patch.object(module, name, stand_in)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def record(self, words):
+        stats.record_phrase("word " * words, 300.0, words, 0, 0, path=self.path)
+
+    def wait(self, ready):
+        end = time.monotonic() + _SECONDS
+        while not ready():
+            self.assertLess(time.monotonic(), end, "it took too long")
+            pump(0.05)
 
     def test_the_fonts_are_the_right_weights(self):
         weights = [ImageFont.truetype(path, 12, index=index).getname()[1] for path, index in FONTS]
@@ -40,7 +55,7 @@ class StatsWindowTest(unittest.TestCase):
         self.assertTrue(shown.window.isVisible())
         size = shown.window.contentView().frame().size
         self.assertEqual((size.width, size.height), (WIDTH, HEIGHT))
-        self.assertIn("No stats yet", shown.window.contentView().subviews()[0].accessibilityLabel())
+        self.assertIn("No stats yet", shown.window.contentView().picture.accessibilityLabel())
         shown.window.close()
         self.assertFalse(shown.window.isVisible())
         day = {date.today().isoformat(): {"typed": 1234}}
@@ -56,11 +71,53 @@ class StatsWindowTest(unittest.TestCase):
         self.assertGreater(view.details.frame().origin.y, top - 60)
         view.mouseExited_(None)
         self.assertTrue(view.details.isHidden())
-        self.assertIn("1,234 words", shown.window.contentView().subviews()[0].accessibilityLabel())
+        self.assertIn("1,234 words", shown.window.contentView().picture.accessibilityLabel())
 
     def pointer_at(self, x, y, window):
         make = NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_
         return make(NSEventTypeMouseMoved, (x, HEIGHT - y), 0, 0, window.windowNumber(), None, 0, 0, 0)
+
+    def test_a_phrase_appears_while_it_is_open(self):
+        shown = StatsWindow()
+        shown.open()
+        self.addCleanup(shown.window.close)
+        view, frame = shown.window.contentView(), shown.window.frame()
+        picture = view.picture.image()
+        self.record(1234)
+        self.wait(lambda: "1,234 words" in view.picture.accessibilityLabel())
+        self.assertIsNot(view.picture.image(), picture)
+        self.assertEqual(shown.window.frame(), frame)
+        self.assertTrue(view.details.isHidden())
+        left, top, right, bottom = WEEK_COLUMNS[-1]
+        view.mouseMoved_(self.pointer_at((left + right) / 2, (top + bottom) / 2, shown.window))
+        tip = view._shown
+        self.record(1000)  # while the pointer rests on today's bar
+        self.wait(lambda: "2,234 words" in view.picture.accessibilityLabel())
+        self.assertFalse(view.details.isHidden())
+        self.assertNotEqual(view._shown.picture.tobytes(), tip.picture.tobytes())
+
+    def test_new_figures_that_cannot_be_shown_leave_the_last_ones(self):
+        self.record(1234)
+        shown = StatsWindow()
+        shown.open()
+        self.addCleanup(shown.window.close)
+        with patch.object(stats_view, "to_nsimage", side_effect=OSError("private words")), \
+                self.assertLogs(level="WARNING") as logs:
+            self.record(1000)
+            self.wait(lambda: logs.output)
+        self.assertNotIn("private", logs.output[0])
+        self.assertIn("1,234 words", shown.window.contentView().picture.accessibilityLabel())
+
+    def test_closing_it_ends_the_watching(self):
+        shown = StatsWindow()
+        with patch.object(stats_watch, "saved_state", wraps=stats_watch.saved_state) as look:
+            shown.open()
+            self.wait(lambda: look.call_count > 2)
+            shown.window.close()
+            looks = look.call_count
+            pump(1)
+            self.assertEqual(look.call_count, looks)
+        self.assertIsNone(shown.timer.timer)
 
     def test_details_that_cannot_be_drawn_are_only_logged(self):
         self.path.write_text(json.dumps({"days": {date.today().isoformat(): {"typed": 1}}, "hours": [1] + [0] * 23}))
@@ -80,4 +137,4 @@ class StatsWindowTest(unittest.TestCase):
         shown = StatsWindow()
         shown.open()
         self.addCleanup(shown.window.close)
-        self.assertIn("damaged", shown.window.contentView().subviews()[0].accessibilityLabel())
+        self.assertIn("damaged", shown.window.contentView().picture.accessibilityLabel())
