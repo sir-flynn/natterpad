@@ -19,7 +19,7 @@ _AGAIN = 1.0  # seconds in which the second half of a double click arrives
 
 
 def watched_files(page: Page) -> list[Path]:
-    return [STATS_FILE, LIVE_FILE] if page is Page.STATS else [settings_file()]
+    return [STATS_FILE, LIVE_FILE] if page is Page.STATS else [settings_file(), STATS_FILE]
 
 
 def saved_state(page: Page) -> list:

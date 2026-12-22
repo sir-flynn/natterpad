@@ -59,7 +59,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             return
         seen = count
         committed_until = _type_new(rec, session, transcriber, committed_until, final)
-        live.update(rec, rec.text, count / SAMPLE_RATE)
+        live.update(rec, rec.text, count / SAMPLE_RATE, committed_until)
 
     while not rec.aborted:
         if not rec.released:

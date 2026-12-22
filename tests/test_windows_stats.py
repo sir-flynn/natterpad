@@ -182,7 +182,7 @@ class StatsWindowTest(unittest.TestCase):
     def test_the_words_go_up_while_somebody_talks(self):
         self.record(1000)
         self.open()
-        LiveCount(self.live).update("phrase", "word " * 234, 60.0)
+        LiveCount(self.live).update("phrase", "word " * 234, 60.0, 60.0)
         self.wait(lambda: "1,234" in self.text())
 
     def test_updates_leave_no_bitmaps_behind(self):

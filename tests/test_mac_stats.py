@@ -151,7 +151,7 @@ class StatsWindowTest(unittest.TestCase):
         shown.open()
         self.addCleanup(shown.window.close)
         picture = shown.window.contentView().picture
-        LiveCount(self.live).update("phrase", "word " * 234, 60.0)
+        LiveCount(self.live).update("phrase", "word " * 234, 60.0, 60.0)
         self.wait(lambda: "1,234 words" in picture.accessibilityLabel())
 
     def test_new_figures_that_cannot_be_shown_leave_the_last_ones(self):

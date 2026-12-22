@@ -10,11 +10,13 @@ from .artwork import toad
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click
 from .icon import draw_shapes
+from .typing_speed import draw_typing_speed, typing_speed
 
 _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _TOP, _HEAD, _ROW = 120, 44, 50
 _CHOICE_HEIGHT = 28
+_TYPING = "My own typing speed"
 _RIGHT_COLUMN = "Natterpad"  # the first panel there
 
 
@@ -91,7 +93,7 @@ def _as_text() -> str:
     lines = [f"{row.label}: {dict(row.choices).get(get(row.setting), get(row.setting))}"
              for _, rows in _PANELS for row in _here(rows)]
     title = f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal."
-    return "\n".join([title, *lines])
+    return "\n".join([title, *lines, f"{_TYPING}: {typing_speed()}"])
 
 
 def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row]) -> list[Click]:
@@ -132,17 +134,20 @@ def _choices(canvas: Canvas, right: float, middle: float, row: Row, fixed: bool)
 
 
 def _more(canvas: Canvas, left: float, top: float) -> list[Click]:
-    canvas.box(left, top, left + _PANEL, top + 144, REED, 12)
+    canvas.box(left, top, left + _PANEL, top + 174, REED, 12)
     canvas.text(left + _PAD, top + 24, "More", 15, THROAT, bold=True)
     for number, (label, key) in enumerate((("Hold to talk", "talk-key"), ("Delete the last word", "cancel-key"))):
         middle = top + 58 + number * 28
         canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 14, GRASS)
         canvas.text(left + _PAD, middle, label, 14, THROAT)
         canvas.text(left + _PANEL - _PAD, middle, get(key), 14, THROAT, bold=True, align="r")
-    clicks = []
+    middle = top + 115
+    canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 15, GRASS)
+    canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
+    clicks = draw_typing_speed(canvas, left + _PANEL - _PAD, middle)
     for x, name, what in ((left + _PAD, "Edit my names", "names"), (left + _PAD + 146, "All settings", "settings")):
-        area = (x, top + 106, x + 134, top + 134)
+        area = (x, top + 136, x + 134, top + 164)
         canvas.box(*area, GRASS, 14)
         clicks.append(Click(area, ("open", what)))
-        canvas.text(x + 67, top + 120, name, 13, THROAT, bold=True, align="m")
+        canvas.text(x + 67, top + 150, name, 13, THROAT, bold=True, align="m")
     return clicks

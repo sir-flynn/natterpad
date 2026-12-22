@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import settings
+from .. import settings, stats
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .settings_image import draw_settings
@@ -47,10 +47,14 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
         match action:
             case "set", name, value:
                 settings.change(name, value)
+            case "typing", wpm:
+                stats.remember_wpm(int(wpm))
             case "open", what:
                 open_file(what)
     except ValueError as err:
         log.warning("a click had no effect: %s", err)
+        if action[0] == "typing":
+            return "The stats file is damaged. To start again, run natterpad stats --reset in a terminal."
         return "The settings file is damaged. To start again, run natterpad settings reset in a terminal."
     except OSError as err:
         log.warning("a click had no effect: %s", err)

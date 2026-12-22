@@ -55,7 +55,7 @@ class StatsWatchTest(unittest.TestCase):
     def test_each_new_word_is_drawn_while_somebody_talks(self):
         live = LiveCount(self.live)
         for number, text in ((2, "hello"), (3, "hello there"), (4, "hello there Sam")):
-            live.update("phrase", text, 1.0)
+            live.update("phrase", text, 1.0, 1.0)
             self.assertEqual(self.next(), f"drawing {number}")
 
     def test_nothing_is_drawn_without_a_change(self):

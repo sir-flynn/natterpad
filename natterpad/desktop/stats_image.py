@@ -10,6 +10,7 @@ from .artwork import toad
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Area
 from .icon import draw_shapes
+from .pace_image import draw_pace
 
 _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
@@ -45,13 +46,16 @@ def draw_stats(data: dict, today: date, fonts: Fonts, scale: float) -> Image.Ima
     _header(canvas, *facts.headline(everything, wpm))
     _speeds(canvas, facts.speeds(everything, wpm))
     _totals(canvas, facts.totals(days, today, wpm))
-    _week(canvas, facts.week(days, today))
+    if pace := data.get("pace"):
+        _panel(canvas, _RIGHT, _UPPER, _UPPER_HEIGHT, "Right now")
+        draw_pace(canvas, (_RIGHT, _UPPER, _RIGHT + _PANEL, _UPPER + _UPPER_HEIGHT), pace, everything, wpm)
+    else:
+        _week(canvas, facts.week(days, today))
     _hours(canvas, data["hours"])
     _panel(canvas, _RIGHT, _LOWER, _LOWER_HEIGHT)
     _facts(canvas, _RIGHT + _PAD, 164, "Phrases", facts.phrases(everything))
     _facts(canvas, _RIGHT + _PAD + 180, _PANEL - 2 * _PAD - 180, "Habits", facts.habits(data, today))
-    canvas.text(_EDGE, HEIGHT - 17, f"Time saved assumes you type {wpm} words a minute. To change it, run "
-                "natterpad stats --wpm with your own speed.", _SMALL, QUIET)
+    canvas.text(_EDGE, HEIGHT - 17, f"Time saved assumes you type {wpm} words a minute.", _SMALL, QUIET)
     return canvas.image
 
 

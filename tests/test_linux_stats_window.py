@@ -110,7 +110,7 @@ class StatsWindowTest(unittest.TestCase):
     def test_the_words_go_up_while_somebody_talks(self):
         stats.reset(self.path)
         self.open(_COUNTED)
-        LiveCount(self.path.with_name("talking.json")).update("phrase", "word " * 1234, 300.0)
+        LiveCount(self.path.with_name("talking.json")).update("phrase", "word " * 1234, 300.0, 300.0)
         self.wait(lambda: self.drawn(STRIPE) > 8000)
 
     def test_a_failed_update_keeps_the_picture(self):

@@ -26,11 +26,12 @@ def draw_tips(data: dict, today: date, fonts: Fonts, scale: float) -> list[Tip]:
     days, hours, wpm = data["days"], data["hours"], data["wpm"]
     if not days:
         return []
-    details = [
-        *zip(SPEED_ROWS, facts.speed_details(total(days), wpm)),
-        *zip(WEEK_COLUMNS, (facts.day_details(days, day, wpm) for day, _ in facts.week(days, today))),
-        *zip(HOUR_COLUMNS, (facts.hour_details(hours, hour) for hour in range(24))),
-    ]
+    details = [*zip(SPEED_ROWS, facts.speed_details(total(days), wpm))]
+    if not data.get("pace"):  # those of the columns take longest to draw, which would hold up the graph
+        details += [
+            *zip(WEEK_COLUMNS, (facts.day_details(days, day, wpm) for day, _ in facts.week(days, today))),
+            *zip(HOUR_COLUMNS, (facts.hour_details(hours, hour) for hour in range(24))),
+        ]
     return [_draw_tip(area, detail, fonts, scale) for area, detail in details]
 
 

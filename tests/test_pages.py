@@ -7,21 +7,26 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import settings
-from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch
+from natterpad import settings, stats
+from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
 from natterpad.version import VERSION
+
+_LOAD, _REMEMBER = stats.load, stats.remember_wpm
 
 
 class PagesTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name, "settings.json")
+        self.path, self.stats = Path(folder.name, "settings.json"), Path(folder.name, "stats.json")
         for patcher in (mock.patch.object(settings, "settings_file", lambda: self.path),
                         mock.patch.object(stats_screen, "with_live", lambda data, _now: data),
                         mock.patch.object(stats_watch, "settings_file", lambda: self.path),
+                        mock.patch.object(stats_watch, "STATS_FILE", self.stats),
+                        mock.patch.object(typing_speed.stats, "load", lambda path=self.stats: _LOAD(path)),
+                        mock.patch.object(typing_speed.stats, "remember_wpm", lambda wpm: _REMEMBER(wpm, self.stats)),
                         mock.patch.object(canvas.Canvas, "_font",
                                           lambda _self, size, _bold: ImageFont.load_default(size))):
             patcher.start()
@@ -54,6 +59,24 @@ class PagesTest(unittest.TestCase):
     def test_a_setting_from_the_environment_cannot_be_clicked(self):
         with mock.patch.dict(os.environ, {"NATTERPAD_STATS": "off"}):
             self.assertNotIn(("set", "stats"), [action[:2] for action in self.actions(Page.SETTINGS)])
+
+    def typing(self):
+        return [action[1] for action in self.actions(Page.SETTINGS) if action[0] == "typing"]
+
+    def test_the_typing_speed_goes_up_and_down_in_fives(self):
+        self.assertEqual(self.typing(), ["35", "45"])
+        for speed, choices in ((68, ["65", "70"]), (3, ["5"]), (250, ["245"]), (900, [])):
+            self.assertEqual(perform(("typing", str(speed)), None), "")
+            self.assertEqual(self.typing(), choices)
+        self.assertIn("My own typing speed: 900 wpm", draw_page(Page.SETTINGS, None, 1.0).text)
+
+    def test_a_damaged_stats_file_leaves_the_other_settings(self):
+        self.stats.write_text("{")
+        self.assertEqual(self.typing(), [])
+        self.assertIn(("set", "stats", "off"), self.actions(Page.SETTINGS))
+        with self.assertLogs(level="WARNING"):
+            self.assertIn("The stats file is damaged", perform(("typing", "45"), None))
+        self.assertEqual(self.stats.read_text(), "{")
 
     def test_the_tabs_and_the_buttons(self):
         self.assertIn(("page", "settings"), self.actions(Page.STATS))

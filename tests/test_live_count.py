@@ -26,6 +26,9 @@ class LiveCountTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path, self.saved = Path(folder.name, "state/talking.json"), Path(folder.name, "state/stats.json")
         self.live = LiveCount(self.path)
+        timer = mock.patch.object(live_count.threading, "Timer")
+        self.timer = timer.start()
+        self.addCleanup(timer.stop)
 
     def words(self):
         """Of today, as the window shows them."""
@@ -33,9 +36,9 @@ class LiveCountTest(unittest.TestCase):
 
     def test_the_words_go_up_and_are_then_saved_once(self):
         shown = []
-        self.live.update("phrase", "Send it", 1.0)
+        self.live.update("phrase", "Send it", 1.0, 1.0)
         shown.append(self.words())
-        self.live.update("phrase", "Send it to Sam.", 2.0)
+        self.live.update("phrase", "Send it to Sam.", 2.0, 2.0)
         shown.append(self.words())
         self.live.drop("phrase")
         record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
@@ -43,59 +46,100 @@ class LiveCountTest(unittest.TestCase):
         self.assertEqual(shown, [2, 4, 4])
 
     def test_it_counts_like_a_saved_phrase(self):
-        self.live.update("phrase", "Send it to Sam.", 2.0)
+        self.live.update("phrase", "Send it to Sam.", 2.0, 2.0)
         record_phrase("Send it to Sam. ", 2.0, 4, 0, 0, path=self.saved, now=_NOW)
         shown, saved = with_live(empty(), _NOW, self.path), load(self.saved)
         self.assertEqual(shown["days"]["2026-12-19"].pop("characters"), 0, "word after word, they would say too much")
-        del saved["days"]["2026-12-19"]["characters"]
+        del saved["days"]["2026-12-19"]["characters"], shown["pace"]
         self.assertEqual(shown, saved)
 
     @unittest.skipIf(sys.platform == "win32", "Windows has no such modes")
     def test_nobody_else_can_read_it(self):
-        self.live.update("phrase", "hello", 1.0)
+        self.live.update("phrase", "hello", 1.0, 1.0)
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
 
     def test_a_reset_deletes_it(self):
-        self.live.update("phrase", "hello", 1.0)
+        self.live.update("phrase", "hello", 1.0, 1.0)
         reset(self.saved)
         self.assertEqual(self.words(), 0)
         self.assertFalse(self.path.exists())
 
     def test_a_phrase_can_begin_while_the_last_one_is_still_to_be_typed(self):
-        self.live.update("first", "one two", 1.0)
-        self.live.update("second", "three", 1.0)
+        self.live.update("first", "one two", 1.0, 1.0)
+        self.live.update("second", "three", 1.0, 1.0)
         self.assertEqual(self.words(), 3)
         self.live.drop("first")
         self.assertEqual(self.words(), 1)
 
     def test_only_another_word_is_written_and_never_which(self):
-        self.live.update("phrase", "secret", 1.0)
+        self.live.update("phrase", "secret", 1.2, 1.0)
         before = self.path.stat().st_ino, self.path.stat().st_mtime_ns
-        self.live.update("phrase", "secret", 9.0)
+        self.live.update("phrase", "secret", 1.4, 1.0)
         self.assertEqual((self.path.stat().st_ino, self.path.stat().st_mtime_ns), before)
         self.assertNotIn("secret", self.path.read_text())
-        self.assertEqual(set(json.loads(self.path.read_text())[0]), set(COUNTS))
+        self.assertEqual(set(json.loads(self.path.read_text())["phrases"][0]), set(COUNTS))
+
+    def pace(self):
+        return with_live(empty(), _NOW, self.path).get("pace")
+
+    def end_reading_time(self, call=-1):
+        _seconds, end, arguments = self.timer.call_args_list[call].args
+        end(*arguments)
+
+    def test_the_pace_goes_on_in_a_pause_and_stays_a_while_after_the_phrase(self):
+        self.live.update("phrase", "one two three", 2.6, 1.9)
+        self.assertEqual(self.pace(), (3, 2, [1, 2]))
+        self.live.update("phrase", "one two three", 4.6, 1.9)
+        self.assertEqual(self.pace(), (3, 4, [1, 2, 0, 0]))
+        self.live.drop("phrase")
+        self.assertEqual((self.words(), self.pace().words), (0, 3))
+        self.end_reading_time()
+        self.assertIsNone(self.pace())
+
+    def test_the_end_of_an_older_pace_leaves_a_newer_one(self):
+        self.live.update("first", "one two", 3.0, 2.5)
+        self.live.drop("first")
+        self.live.update("second", "one two three", 3.0, 1.9)
+        self.end_reading_time()
+        self.assertEqual(self.pace().words, 3)
+
+    def test_a_phrase_without_words_does_not_keep_the_last_pace(self):
+        self.live.update("first", "one two", 3.0, 2.5)
+        self.live.drop("first")
+        self.live.update("second", "", 3.0, 0.0)
+        self.live.drop("second")
+        self.end_reading_time()
+        self.assertIsNone(self.pace())
+
+    def test_a_reset_is_not_undone_by_the_end_of_the_pace(self):
+        self.live.update("phrase", "one two", 3.0, 2.5)
+        self.live.drop("phrase")
+        reset(self.saved)
+        self.end_reading_time()
+        self.assertFalse(self.path.exists())
 
     def test_nothing_is_written_without_words_or_when_counting_is_off(self):
-        self.live.update("phrase", "", 1.0)
+        self.live.update("phrase", "", 1.0, 1.0)
         self.live.drop("phrase")
         with mock.patch.object(live_count, "is_on", return_value=False):
-            self.live.update("phrase", "hello", 1.0)
+            self.live.update("phrase", "hello", 1.0, 1.0)
         self.assertFalse(self.path.exists())
 
     def test_what_a_crash_left_is_cleared(self):
-        self.live.update("phrase", "hello", 1.0)
+        self.live.update("phrase", "hello", 1.0, 1.0)
         LiveCount(self.path).clear()
         self.assertEqual(self.words(), 0)
 
     def test_a_damaged_file_and_an_unwritable_folder_are_survived(self):
         self.path.parent.mkdir()
-        for text in ("{", "3", '[{"typed": 5}]', '["x"]'):
+        for text in ("{", "3", '[{"typed": 5}]', '{"phrases": [{"typed": 5}]}',
+                     '{"phrases": [], "pace": [1, 1e999, []]}',
+                     '{"phrases": [], "pace": ["x"]}'):
             self.path.write_text(text)
             self.assertEqual(self.words(), 0, text)
         blocked = LiveCount(self.path / "below a file/talking.json")
         with self.assertLogs(live_count.log, "WARNING"):
-            blocked.update("phrase", "hello", 1.0)
+            blocked.update("phrase", "hello", 1.0, 1.0)
 
     def say(self, text, settle, seconds=2):
         """Until the worker is done with a phrase, which settle then may still have to type."""
