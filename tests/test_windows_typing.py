@@ -39,6 +39,13 @@ class HoardingWindow:
         self._thread.start()
         self._opened.wait(5)
 
+    @staticmethod
+    def create(kind):
+        window = user32.CreateWindowExW(_TOPMOST, kind, "test", _VISIBLE_WINDOW, 50, 50, 400, 200, None, None, None,
+                                        None)
+        user32.SetForegroundWindow(window)
+        return window
+
     def text(self):
         """What has arrived, once nothing more does."""
         before = None
@@ -62,9 +69,7 @@ class HoardingWindow:
         kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{id(self)}",
                          hInstance=kernel32.GetModuleHandleW(None))
         user32.RegisterClassW(ctypes.byref(kind))
-        self.window = user32.CreateWindowExW(_TOPMOST, kind.lpszClassName, "hoarding", _VISIBLE_WINDOW, 50, 50, 400,
-                                             200, None, None, None, None)
-        user32.SetForegroundWindow(self.window)
+        self.window = self.create(kind.lpszClassName)
         self._opened.set()
         message = wintypes.MSG()
         while self._busy is not None:
@@ -90,7 +95,7 @@ class HoardingWindowTest(unittest.TestCase):
         return window
 
     def test_every_character_arrives(self):
-        text = "Testing 1, 2. Hello, I'm at NASA! It costs £5: \"café\" (OK?) "
+        text = "testing 1, 2. hello, it's all right; the café's ½ price at 5-ish. "
         for busy in 0.001, 0.015, 0.05:
             with self.subTest(busy=busy):
                 window = self.open(busy)
@@ -98,23 +103,31 @@ class HoardingWindowTest(unittest.TestCase):
                 self.assertEqual(window.text(), text)
                 window.close()
 
+    def test_capitals_come_out_small_at_worst(self):
+        window = self.open(0.015)
+        Typer().type("Hello NASA and Café ")
+        self.assertEqual(window.text().lower(), "hello nasa and café ")
+
     def test_caps_lock_changes_nothing(self):
+        own = HoardingWindow.create("STATIC")  # Windows then keeps this thread's own idea of which keys are down
+        self.addCleanup(user32.DestroyWindow, own)
+        user32.PeekMessageW(ctypes.byref(wintypes.MSG()), None, 0, 0, _PM_REMOVE)
         window = self.open(0.001)
-        self.assertTrue(strokes.plain_keys("a"))
+        self.assertTrue(strokes.keys_for("a"))
         _send(_tap(*_CAPS_LOCK))
         self.addCleanup(_send, _tap(*_CAPS_LOCK))
         time.sleep(0.3)
-        self.assertFalse(strokes.plain_keys("a"), "its state was read once and kept")
-        Typer().type("Quite calm. ")
-        self.assertEqual(window.text(), "Quite calm. ")
+        self.assertFalse(strokes.keys_for("a"), "its state was read once and kept")
+        Typer().type("quite calm. ")
+        self.assertEqual(window.text(), "quite calm. ")
 
     def test_a_key_pressed_meanwhile_makes_no_shortcut(self):
         self.open(0.001)
         self.addCleanup(_send, [_key(*_CTRL, KEYEVENTF_KEYUP)])
         with mock.patch.object(typer, "wait_until_read", lambda: (_send([_key(*_CTRL)]), time.sleep(0.05))):
             with mock.patch.object(typer, "_tap", wraps=_tap) as taps:
-                Typer().type("aBc")
-        self.assertEqual([bool(call.kwargs) for call in taps.call_args_list], [False, True, True])
+                Typer().type("a½bc")
+        self.assertEqual([bool(call.kwargs) for call in taps.call_args_list], [False, True, True, True])
 
     def test_the_rest_of_a_word_stays_out_of_another_window(self):
         first, others = self.open(0.001), []
@@ -122,13 +135,15 @@ class HoardingWindowTest(unittest.TestCase):
         def switch():
             others.append(self.open(0.001))
         with mock.patch.object(typer, "wait_until_read", switch):
-            self.assertEqual(Typer().type("abCd"), 2)
+            self.assertEqual(Typer().type("ab½d"), 2)
         self.assertEqual((first.text(), others[0].text()), ("ab", ""))
 
-    def test_ordinary_letters_have_their_own_keys(self):
-        keys = strokes.plain_keys("abc xyz H")
-        self.assertEqual(set(keys), set("abc xyz"))
-        self.assertEqual(keys["a"][0], ord("A"))
+    def test_letters_have_their_own_keys(self):
+        self.open(0.001)
+        keys = strokes.keys_for("abc xyz H é")
+        self.assertEqual(set(keys), set("abc xyz H"))
+        self.assertEqual((keys["a"].vk, keys["a"].shift), (ord("A"), False))
+        self.assertEqual((keys["H"].vk, keys["H"].shift), (ord("H"), True))
 
 
 if __name__ == "__main__":

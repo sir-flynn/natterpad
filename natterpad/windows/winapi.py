@@ -31,7 +31,15 @@ VK_ESCAPE = 0x1B
 
 THREAD_PRIORITY_TIME_CRITICAL = 15
 
+SMTO_NORMAL = 0
 SMTO_ABORTIFHUNG = 2
+ERROR_TIMEOUT = 1460
+
+EM_GETSEL = 0x00B0
+EM_SETSEL = 0x00B1
+EM_REPLACESEL = 0x00C2
+ES_READONLY = 0x0800
+GWL_STYLE = -16
 
 INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 0x0002
@@ -158,6 +166,9 @@ _declare(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
 _declare(user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
 _declare(user32.VkKeyScanExW, wintypes.SHORT, wintypes.WCHAR, wintypes.HKL)
 _declare(user32.MapVirtualKeyExW, wintypes.UINT, wintypes.UINT, wintypes.UINT, wintypes.HKL)
+_declare(user32.ToUnicodeEx, ctypes.c_int, wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_ubyte),
+         wintypes.LPWSTR, ctypes.c_int, wintypes.UINT, wintypes.HKL)
+_declare(user32.GetWindowLongW, wintypes.LONG, wintypes.HWND, ctypes.c_int)
 _declare(user32.GetGUIThreadInfo, wintypes.BOOL, wintypes.DWORD, ctypes.POINTER(GUITHREADINFO))
 _declare(user32.SendMessageTimeoutW, LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
          wintypes.UINT, wintypes.UINT, ctypes.c_void_p)

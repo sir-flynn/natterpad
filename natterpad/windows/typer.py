@@ -5,8 +5,9 @@ import time
 from itertools import takewhile
 
 from ..desktop.typer import RememberingTyper
-from .focus import WindowsFocus, held_modifiers, shift_held
-from .strokes import plain_keys, wait_until_read
+from .focus import WindowsFocus, focused_control, held_modifiers, shift_held
+from .strokes import Key, keys_for, wait_until_read
+from .text_box import erase, insert, is_text_box
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
 
 log = logging.getLogger(__name__)
@@ -14,6 +15,7 @@ log = logging.getLogger(__name__)
 _VK_BACK, _SCAN_BACK = 0x08, 0x0E
 _VK_RETURN, _SCAN_RETURN = 0x0D, 0x1C
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
+_VK_SHIFT, _SCAN_SHIFT = 0x10, 0x2A
 _MODIFIER_WAIT = 1.0
 
 
@@ -22,22 +24,30 @@ class Typer(RememberingTyper):
         super().__init__(WindowsFocus())
 
     def _send_text(self, text: str) -> int:
-        window = user32.GetForegroundWindow()
+        window, control = user32.GetForegroundWindow(), focused_control()
+        if is_text_box(control):
+            wait_until_read()  # it must be done with any keys that were sent before
+            if insert(control, text):
+                return len(text)
         rest = text
         while rest:
-            keys = plain_keys(rest)  # each time, as the user may have pressed Ctrl meanwhile
-            if rest[0] not in keys:
+            keys = keys_for(rest)  # each time, as the user may have pressed Ctrl meanwhile
+            known = [*takewhile(bool, map(keys.get, rest))]
+            if not known:
                 wait_until_read()
-                keys = plain_keys(rest[1:])
             if user32.GetForegroundWindow() != window:
                 break  # the rest is for when the user comes back
-            count = 1 + sum(1 for _ in takewhile(keys.__contains__, rest[1:]))
-            first = _tap(*keys[rest[0]]) if rest[0] in keys else _tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE)
-            _send([*first, *(event for char in rest[1:count] for event in _tap(*keys[char]))])
-            rest = rest[count:]
+            _send([event for key in known for event in _press(key)]
+                  or _tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE))
+            rest = rest[len(known) or 1:]
         return len(text) - len(rest)
 
     def _send_backspaces(self, count: int) -> None:
+        control = focused_control()
+        if is_text_box(control):
+            wait_until_read()
+            if erase(control, count):
+                return
         _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])
 
     def _send_delete_word(self) -> None:
@@ -60,6 +70,13 @@ def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
 
 def _tap(vk: int = 0, scan: int = 0, flags: int = 0) -> list[INPUT]:
     return [_key(vk, scan, flags), _key(vk, scan, flags | KEYEVENTF_KEYUP)]
+
+
+def _press(key: Key) -> list[INPUT]:
+    """With its own Shift, sent in the same call as the key, so that it can never change one of the user's."""
+    if not key.shift:
+        return _tap(key.vk, key.scan)
+    return [_key(_VK_SHIFT, _SCAN_SHIFT), *_tap(key.vk, key.scan), _key(_VK_SHIFT, _SCAN_SHIFT, KEYEVENTF_KEYUP)]
 
 
 def _release_modifiers() -> list[INPUT]:
