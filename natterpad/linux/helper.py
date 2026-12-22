@@ -89,6 +89,7 @@ class Helper:
             proc.kill()
             proc.communicate()
             raise OSError("its helper did not start")
+        os.set_blocking(proc.stdin.fileno(), False)  # see _write
         return proc
 
     def _read(self, proc: subprocess.Popen) -> None:
@@ -101,12 +102,20 @@ class Helper:
             message = self._messages.get()
             if not message and not self._proc:
                 continue
-            if not self.start():
+            if not self.start() or not (proc := self._proc):  # another thread may just have failed to start it
                 continue
             try:
-                if not select.select([], [self._proc.stdin], [], _STUCK_SECONDS)[1]:
-                    self._proc.kill()  # what it last showed would stay on the screen
-                    raise TimeoutError
-                self._proc.stdin.write(json.dumps(message) + "\n")
+                _write(proc.stdin.fileno(), json.dumps(message).encode() + b"\n")
             except (OSError, ValueError) as err:
+                proc.kill()  # what it last showed would stay on the screen
+                proc.wait()  # so that the next message starts a fresh one
                 log.warning("the %s stopped: %s", self._name, type(err).__name__)
+
+
+def _write(pipe: int, data: bytes) -> None:
+    """A long message may not fit in the pipe at once, and a stuck helper never makes room for the rest."""
+    deadline = time.monotonic() + _STUCK_SECONDS
+    while data:
+        if not select.select([], [pipe], [], max(0, deadline - time.monotonic()))[1]:
+            raise TimeoutError
+        data = data[os.write(pipe, data):]

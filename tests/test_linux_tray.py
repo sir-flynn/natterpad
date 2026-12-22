@@ -84,7 +84,8 @@ class HelperTrayTest(unittest.TestCase):
     def seen(self, count):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            lines = self.path.read_text().splitlines() if self.path.exists() else []
+            written = self.path.read_text() if self.path.exists() else ""
+            lines = written.split("\n")[:-1]  # without one that is still being written
             if len(lines) >= count:
                 break
             time.sleep(0.02)
@@ -113,6 +114,53 @@ class HelperTrayTest(unittest.TestCase):
             self.tray('{"item": "no such thing", "token": ""}', '{"item": "stats", "token": "abc"}')
             self.assertTrue(chosen.wait(5))
         self.assertEqual(act.call_args.args[:3], (Item.STATS, "abc", _READY))
+
+    def test_a_choice_is_not_repeated_while_it_runs(self):
+        done, stats, names = threading.Event(), '{"item": "stats", "token": ""}', '{"item": "names", "token": ""}'
+        self.addCleanup(done.set)
+        with mock.patch("natterpad.linux.tray.act", side_effect=lambda *_: done.wait(5)) as act:
+            tray = self.tray()
+            for line in (stats, stats, names):
+                tray._chosen(line)
+            self.wait_until(lambda: act.call_count == 2)
+            self.assertEqual({call.args[0] for call in act.call_args_list}, {Item.STATS, Item.NAMES})
+            done.set()
+            self.wait_until(lambda: not tray._running)
+            tray._chosen(stats)
+            self.wait_until(lambda: act.call_count == 3)
+
+    def test_an_answer_waits_for_the_end_of_a_phrase(self):
+        idle, waiting = threading.Event(), threading.Event()
+        self.addCleanup(idle.set)
+        tray = self.tray()
+        tray.speak_after(lambda: (waiting.set(), idle.wait(5)))
+        with mock.patch("natterpad.linux.tray.act", side_effect=lambda *arguments: arguments[-1]("the newest")):
+            tray._chosen('{"item": "update", "token": ""}')
+            self.assertTrue(waiting.wait(5))
+            tray._say.assert_not_called()
+            idle.set()
+            self.wait_until(lambda: tray._say.called)
+        tray._say.assert_called_once_with("the newest")
+
+    def wait_until(self, happened):
+        deadline = time.monotonic() + 5
+        while not happened():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(0.01)
+
+    def test_a_stuck_helper_is_replaced(self):
+        code = "import time; print('ready', flush=True); time.sleep(60)"
+        with mock.patch("natterpad.linux.helper._STUCK_SECONDS", 0.2), \
+                self.assertLogs("natterpad.linux.helper", "WARNING") as logs:
+            tray = HelperTray(_READY, mock.Mock(), (sys.executable, "-c", code))
+            self.addCleanup(lambda: (tray._proc.kill(), tray._proc.wait()))
+            self.wait_until(lambda: tray._proc)
+            stuck = tray._proc
+            for number in range(5):  # each about 20 KB, and a pipe holds 64 KB
+                tray.change(listening=number % 2 == 0)
+            self.assertNotEqual(stuck.wait(5), 0)
+            self.wait_until(lambda: tray._proc is not stuck and tray._messages.empty())
+        self.assertIn("TimeoutError", logs.output[0])
 
     def test_the_setting_turns_it_off_and_on(self):
         tray = self.tray()

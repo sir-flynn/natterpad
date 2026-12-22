@@ -27,6 +27,8 @@ class HelperTray(Helper):
         """say tells the user something."""
         self._state = state
         self._say = say
+        self._wait_until_idle: Callable[[], None] = lambda: None
+        self._running: set[Item] = set()
         self._changing = threading.Lock()
         self._pictures = {look: _pictures(look) for look in Look}
         super().__init__("tray icon", command, self._chosen)
@@ -48,20 +50,35 @@ class HelperTray(Helper):
             self.send(self._message() if is_on("tray") else {})
         return True
 
+    def speak_after(self, wait_until_idle: Callable[[], None]) -> None:
+        """What the menu has to say would replace the words of a phrase in the pop-up. Before this, there are none."""
+        self._wait_until_idle = wait_until_idle
+
     def _message(self) -> dict:
         look, status = self._state.status()
         return {"status": status, "pictures": self._pictures[look], "menu": self._state.menu()}
 
     def _chosen(self, line: str) -> None:
-        """Each on a thread of its own, because some wait for a program to finish."""
+        """Each on a thread of its own, because some wait for a program to finish. Until then, it isn't run again."""
         try:
             choice = json.loads(line)
             item, token = Item(choice["item"]), str(choice["token"])
         except (ValueError, TypeError, KeyError):
             log.warning("the tray icon sent something else than a choice")
             return
-        threading.Thread(target=act, args=(item, token, self._state, self.change, self._say), name="menu action",
-                         daemon=True).start()
+        if item not in self._running:
+            self._running.add(item)
+            threading.Thread(target=self._act, args=(item, token), name="menu action", daemon=True).start()
+
+    def _act(self, item: Item, token: str) -> None:
+        try:
+            act(item, token, self._state, self.change, self._say_between_phrases)
+        finally:
+            self._running.discard(item)
+
+    def _say_between_phrases(self, text: str) -> None:
+        self._wait_until_idle()
+        self._say(text)
 
 
 def _pictures(look: Look) -> list[tuple[int, str]]:

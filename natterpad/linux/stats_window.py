@@ -75,7 +75,8 @@ class StatsWindow(Gtk.ApplicationWindow):
         self._scale = scale
         try:
             self.set_child(self._picture(scale))
-        except (OSError, ValueError, subprocess.SubprocessError, GLib.Error):
+        except (OSError, ValueError, subprocess.SubprocessError, GLib.Error) as err:
+            print(f"the stats could not be drawn: {type(err).__name__}", file=sys.stderr)  # in the journal
             self.set_child(Gtk.Label(label="The stats could not be drawn. To see them, run natterpad stats in a "
                                      "terminal.", margin_top=40, margin_bottom=40, margin_start=40, margin_end=40))
 
@@ -83,7 +84,7 @@ class StatsWindow(Gtk.ApplicationWindow):
         areas = [monitor.get_geometry() for monitor in _monitors()]
         width, height = min(area.width for area in areas), min(area.height for area in areas) - _BARS
         drawn = subprocess.run([*self._draw, str(scale), str(width), str(height)], stdout=subprocess.PIPE,
-                               timeout=30, check=True).stdout
+                               stderr=subprocess.DEVNULL, timeout=30, check=True).stdout
         screen = json.loads(drawn)
         image = _texture(screen["picture"])
         picture = Gtk.Picture.new_for_paintable(image)

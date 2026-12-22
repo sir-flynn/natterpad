@@ -88,7 +88,7 @@ def change_model(transcriber: Transcriber, sessions: Sessions, popup: HelperPopu
     sessions.wait_until_idle()  # a slow model allows a phrase more time than a fast one
     transcriber.use(model)
     sessions.use_stale_seconds(STALE_SECONDS[model.model.device])
-    tray.change(loading="", ready=ready_text(model))
+    tray.change(loading="", ready=ready_text(model), problem="")
     log.info("using the new speech model")
     return True
 
@@ -116,6 +116,7 @@ def main() -> None:
     tray.change(loading="", ready=ready_text(model))
     transcriber = Transcriber(model, Voice(VOICE_FILE))
     session = make_sessions(jobs, popup, tray, STALE_SECONDS[model.model.device])
+    tray.speak_after(session.wait_until_idle)
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup,
                              lambda level: tray.change(battery=level))
     battery.start()

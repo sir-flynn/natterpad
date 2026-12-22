@@ -125,6 +125,14 @@ class LinuxTest(SettingsCase):
         popup.show.assert_called_once()
         self.assertEqual(tray.change.call_args.kwargs["loading"], "", "it is ready again")
 
+    def test_a_good_model_ends_the_problem_with_a_bad_one(self):
+        transcriber, sessions, popup, tray = (mock.Mock() for _ in range(4))
+        model = mock.Mock(**{"model.device": "cpu"})
+        with mock.patch.object(app, "load_model", return_value=model):
+            self.assertTrue(app.change_model(transcriber, sessions, popup, tray))
+        transcriber.use.assert_called_once_with(model)
+        tray.change.assert_called_with(loading="", ready="Ready on the CPU", problem="")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,8 @@ class HelperPopupTest(unittest.TestCase):
     def seen(self, count):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            lines = self.path.read_text().splitlines() if self.path.exists() else []
+            written = self.path.read_text() if self.path.exists() else ""
+            lines = written.split("\n")[:-1]  # without one that is still being written
             if len(lines) >= count:
                 break
             time.sleep(0.02)
