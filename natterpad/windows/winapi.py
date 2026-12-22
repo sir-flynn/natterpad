@@ -6,12 +6,16 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 shcore = ctypes.WinDLL("shcore")
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+dwmapi = ctypes.WinDLL("dwmapi")
 
 LRESULT = ctypes.c_ssize_t
 ULONG_PTR = ctypes.c_size_t
 HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
 WH_KEYBOARD_LL = 13
+WM_CLOSE = 0x0010
+WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_SYSKEYUP = 0x0105
 WM_TIMER = 0x0113
@@ -19,6 +23,7 @@ SPI_GETCLIENTAREAANIMATION = 0x1042
 LLKHF_ALTDOWN = 0x20
 OWN_KEYS = 0x4E617474  # marks the keys that Natterpad sends, so that its own hook can tell them apart
 GA_ROOT = 2
+VK_ESCAPE = 0x1B
 
 THREAD_PRIORITY_TIME_CRITICAL = 15
 
@@ -43,9 +48,18 @@ INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 SEM_NOGPFAULTERRORBOX = 0x0002
 
 WS_POPUP = 0x80000000
+WS_FIXED_WINDOW = 0x00C00000 | 0x00080000 | 0x00020000  # a title bar, with buttons to close and minimise
+WS_CHILD = 0x40000000
+WS_VISIBLE = 0x10000000
+SS_BITMAP = 0x0E
+STM_SETIMAGE = 0x0172
+IMAGE_BITMAP = 0
+IDC_ARROW = 32512
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 # Always on top, left out of Alt+Tab, drawn with transparency, and never clicked or focused.
 WS_EX_OVERLAY = 0x00000008 | 0x00000080 | 0x00080000 | 0x00000020 | 0x08000000
 SW_HIDE = 0
+SW_SHOWNORMAL = 1
 SW_SHOWNOACTIVATE = 4
 WM_APP = 0x8000
 MONITOR_DEFAULTTOPRIMARY = 1
@@ -82,6 +96,13 @@ class MONITORINFO(ctypes.Structure):
         ("rcWork", wintypes.RECT),
         ("dwFlags", wintypes.DWORD),
     )
+
+
+class WNDCLASSW(ctypes.Structure):
+    _fields_ = [("style", wintypes.UINT), ("lpfnWndProc", ctypes.c_void_p), ("cbClsExtra", ctypes.c_int),
+                ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE), ("hIcon", wintypes.HANDLE),
+                ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HANDLE), ("lpszMenuName", wintypes.LPCWSTR),
+                ("lpszClassName", wintypes.LPCWSTR)]
 
 
 class BLENDFUNCTION(ctypes.Structure):
@@ -141,6 +162,19 @@ _declare(user32.SetThreadDpiAwarenessContext, ctypes.c_void_p, ctypes.c_void_p)
 _declare(user32.UpdateLayeredWindow, wintypes.BOOL, wintypes.HWND, wintypes.HDC, ctypes.POINTER(wintypes.POINT),
          ctypes.POINTER(wintypes.SIZE), wintypes.HDC, ctypes.POINTER(wintypes.POINT), wintypes.COLORREF,
          ctypes.POINTER(BLENDFUNCTION), wintypes.DWORD)
+_declare(user32.RegisterClassW, wintypes.ATOM, ctypes.POINTER(WNDCLASSW))
+_declare(user32.LoadCursorW, wintypes.HANDLE, wintypes.HINSTANCE, ctypes.c_void_p)
+_declare(user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+_declare(user32.GetClientRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+_declare(user32.MoveWindow, wintypes.BOOL, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.BOOL)
+_declare(user32.SendMessageW, LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_declare(user32.SetWindowTextW, wintypes.BOOL, wintypes.HWND, wintypes.LPCWSTR)
+_declare(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+_declare(user32.IsWindow, wintypes.BOOL, wintypes.HWND)
+_declare(user32.DestroyWindow, wintypes.BOOL, wintypes.HWND)
+_declare(user32.TranslateMessage, wintypes.BOOL, ctypes.POINTER(wintypes.MSG))
+_declare(shell32.ExtractIconW, wintypes.HANDLE, wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT)
+_declare(dwmapi.DwmSetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD)
 _declare(gdi32.CreateCompatibleDC, wintypes.HDC, wintypes.HDC)
 _declare(gdi32.CreateDIBSection, wintypes.HBITMAP, wintypes.HDC, ctypes.POINTER(BITMAPINFOHEADER), wintypes.UINT,
          ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD)

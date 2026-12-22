@@ -6,6 +6,8 @@ TOAD = "#5b6f24"
 MOSS = "#728a2c"  # between the two, so that it shows on dark and light taskbars alike
 LEAF = "#86a136"
 POND = "#222a12"
+REED = "#2d3719"  # panels on POND
+GRASS = "#434f2a"  # thin lines on REED
 THROAT = "#f7efd0"
 QUIET = "#b4bd85"  # hints on POND
 

@@ -358,7 +358,7 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back:
+`natterpad stats` shows what dictation gives you back. On Windows and Mac, **Stats** in the toad's menu shows it in a window:
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.

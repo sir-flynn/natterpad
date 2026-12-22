@@ -5,22 +5,19 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
-from datetime import date
 from pathlib import Path
 
 import pystray
 
 from ..battery import Battery
-from ..config import STATS_FILE
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
-from ..dashboard import render
-from ..stats import load
 from ..updates.manifest import notes_url
 from ..version import Version
 from .environment import fresh_environment
-from .paths import LOG_FILE, REPORT_FILE
+from .paths import LOG_FILE
+from .stats_window import StatsWindow
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +31,7 @@ class Tray:
         self._battery: Battery | None = None
         self._update: Version | None = None
         self._update_text = ""
+        self._stats = StatsWindow()
         self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
@@ -44,7 +42,7 @@ class Tray:
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Stats", lambda: _show_stats()),
+            pystray.MenuItem("Stats", lambda: self._stats.open()),
             pystray.MenuItem("Settings", lambda: _open_settings()),
             pystray.MenuItem("Edit names", lambda: os.startfile(create_names_file())),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
@@ -114,15 +112,6 @@ class Tray:
         """Leaves a problem on show until the next key press."""
         if self._shown[0] is Look.LISTENING:
             self.show(Look.READY, text)
-
-
-def _show_stats() -> None:
-    try:
-        report = render(load(), date.today())
-    except ValueError:
-        report = f"The stats file is damaged: {STATS_FILE}"
-    REPORT_FILE.write_text(report, encoding="utf-8")
-    os.startfile(REPORT_FILE)
 
 
 def _open_settings() -> None:

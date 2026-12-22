@@ -1,31 +1,28 @@
 """The menu bar icon: shows the status, what is missing, and everything the user can do."""
-import io
 import logging
 import subprocess
 import threading
 from collections.abc import Callable
-from datetime import date
 from pathlib import Path
 
 import objc
 from AppKit import (
-    NSApplication, NSApplicationActivationPolicyAccessory, NSControlStateValueOff, NSControlStateValueOn, NSData,
-    NSImage, NSMenu, NSMenuItem, NSObject, NSStatusBar, NSVariableStatusItemLength,
+    NSApplication, NSApplicationActivationPolicyAccessory, NSControlStateValueOff, NSControlStateValueOn, NSMenu,
+    NSMenuItem, NSObject, NSStatusBar, NSVariableStatusItemLength,
 )
 from PyObjCTools import AppHelper
 
-from ..config import STATS_FILE
-from ..dashboard import render
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
-from ..stats import load
 from ..updates.manifest import notes_url
 from ..version import Version
 from . import command, login_item
 from .notification import notify
-from .paths import LOG_FILE, REPORT_FILE
+from .paths import LOG_FILE
 from .permissions import Permission, missing
+from .picture import to_nsimage
+from .stats_window import StatsWindow
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +39,7 @@ class MenuBar:
         self._on_update = on_update
         self._update: Version | None = None
         self._update_text = ""
+        self._stats = StatsWindow()
         self._shown = (Look.BUSY, "Starting")
         self._lock = threading.Lock()
         self._app = NSApplication.sharedApplication()
@@ -49,7 +47,7 @@ class MenuBar:
         self._delegate = _Delegate.alloc().init()
         self._delegate.owner = self
         self._app.setDelegate_(self._delegate)
-        self._images = {look: _image(look) for look in Look}
+        self._images = {look: to_nsimage(draw_icon(look), (_ICON_POINTS, _ICON_POINTS)) for look in Look}
         self._item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
         menu = NSMenu.alloc().init()
         menu.setDelegate_(self._delegate)
@@ -104,7 +102,7 @@ class MenuBar:
         if version:
             self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
         menu.addItem_(NSMenuItem.separatorItem())
-        self._add(menu, "Stats", _show_stats)
+        self._add(menu, "Stats", lambda: AppHelper.callAfter(self._stats.open))
         self._add(menu, "Settings", command.open_settings)
         self._add(menu, "Edit Names", lambda: _edit(create_names_file()))
         self._add(menu, "Open Log", lambda: _edit(LOG_FILE))
@@ -142,14 +140,6 @@ class _Delegate(NSObject):
         return 1
 
 
-def _image(look: Look) -> NSImage:
-    data = io.BytesIO()
-    draw_icon(look).save(data, "PNG")
-    image = NSImage.alloc().initWithData_(NSData.dataWithData_(data.getvalue()))
-    image.setSize_((_ICON_POINTS, _ICON_POINTS))
-    return image
-
-
 def _allow(permission: Permission) -> None:
     permission.request(again=True)
     permission.open_settings()
@@ -157,12 +147,3 @@ def _allow(permission: Permission) -> None:
 
 def _edit(path: Path) -> None:
     subprocess.run(["/usr/bin/open", "-t", str(path)])
-
-
-def _show_stats() -> None:
-    try:
-        report = render(load(), date.today())
-    except ValueError:
-        report = f"The stats file is damaged: {STATS_FILE}"
-    REPORT_FILE.write_text(report, encoding="utf-8")
-    _edit(REPORT_FILE)

@@ -7,7 +7,6 @@ from ..settings import config_dir
 DATA_DIR = config_dir()
 MODELS_DIR = DATA_DIR / "models"
 LOCK_FILE = DATA_DIR / "running.lock"
-REPORT_FILE = DATA_DIR / "stats.txt"  # what the menu shows
 SETTINGS_SCRIPT = DATA_DIR / "settings.command"
 LOG_FILE = Path.home() / "Library/Logs/Natterpad/natterpad.log"
 
