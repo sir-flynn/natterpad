@@ -93,7 +93,7 @@ class BusyAppTest(unittest.TestCase):
         self.typed = []
         looked = threading.Event()
         focus = SimpleNamespace(app=lambda: self.front.pid, window=lambda: looked.set() or self.front.window,
-                                last_activity=lambda: None, clicks_move_cursor=lambda: True)
+                                last_activity=lambda: None, clicks_move_cursor=lambda: True, in_email=lambda: False)
         typer = SimpleNamespace(typeable=str, type=self.typed.append, backspace=lambda _count: self.fail("deleted"))
         self.session = MacDictation(queue.Queue(), typer, focus,
                                     lambda: Recording(lambda _feed: SimpleNamespace(close=lambda: None)), 60.0)
