@@ -17,7 +17,6 @@ from natterpad import live_count, worker
 from natterpad.config import SAMPLE_RATE
 from natterpad.live_count import LiveCount, with_live
 from natterpad.stats import COUNTS, empty, load, record_phrase, reset
-from natterpad.thinking import Thinking
 from natterpad.transcriber import Review
 
 _NOW = datetime(2026, 12, 19, 14, 30)
@@ -211,7 +210,7 @@ class LiveCountTest(unittest.TestCase):
         session = mock.Mock(stale=lambda _rec: False, settle=settle)
         transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review("", 0, 0))
         with mock.patch.object(worker, "record_phrase"):
-            worker.stream_utterance(rec, session, transcriber, self.live, Thinking())
+            worker.stream_utterance(rec, session, transcriber, self.live, lambda _text: None)
 
     def test_every_end_of_a_phrase_takes_it_out(self):
         typed = threading.Event()

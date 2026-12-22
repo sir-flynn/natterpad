@@ -15,31 +15,43 @@ MEASURES = ("gaps", "gap_seconds", "spans", "different")  # different is the sum
 
 
 class Thinking:
-    """Phrases are measured by the thread that types them, and forgotten by a timer."""
+    """begin() and end() are called around every phrase, and measure() once its words are typed, which can be later."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._recent: deque[bytes] = deque(maxlen=SPAN)
         self._key = b""
-        self._released_at: float | None = None
-        self._timer: threading.Timer | None = None
+        self._ended_at: float | None = None
+        self._timer: threading.Timer | None = None  # there is none while somebody talks
+        self._clear()
 
-    def measure(self, text: str, pressed_at: float, released_at: float) -> dict[str, float]:
-        """What the next phrase adds to MEASURES. Without words, it only ends the pause."""
+    def begin(self, now: float) -> float | None:
+        """The seconds since the last phrase, or None if that was a break."""
         with self._lock:
-            pause = pressed_at - self._released_at if self._released_at is not None else -1.0
-            thought = 0 <= pause <= LONGEST_PAUSE
-            if not thought:
-                self._clear()
-            self._released_at = released_at
-            self._forget_later()
-            spans = different = 0
+            self._stop_timer()
+            pause = None if self._ended_at is None else now - self._ended_at
+            if pause is not None and 0 <= pause <= LONGEST_PAUSE:
+                return pause
+            self._clear()
+            return None
+
+    def end(self, now: float) -> None:
+        with self._lock:
+            self._ended_at = now
+            self._start_timer()
+
+    def measure(self, text: str, pause: float | None) -> dict[str, float]:
+        """What a phrase that came after this pause adds to MEASURES."""
+        spans = different = 0
+        with self._lock:
             for word in re.findall(r"[^\W_]+(?:['’][^\W_]+)*", text.casefold()):
                 self._recent.append(blake2b(word.encode(), key=self._key, digest_size=8).digest())
                 if len(self._recent) == SPAN:
                     spans += 1
                     different += len(set(self._recent))
-        return {"gaps": int(thought), "gap_seconds": round(pause, 1) if thought else 0, "spans": spans,
+            if self._timer:
+                self._start_timer()
+        return {"gaps": int(pause is not None), "gap_seconds": round(pause or 0, 1), "spans": spans,
                 "different": different}
 
     def forget(self) -> None:
@@ -49,11 +61,15 @@ class Thinking:
     def _clear(self) -> None:
         self._recent.clear()
         self._key = secrets.token_bytes(16)
-        self._released_at = None
+        self._ended_at = None
 
-    def _forget_later(self) -> None:
-        if self._timer:
-            self._timer.cancel()
+    def _start_timer(self) -> None:
+        self._stop_timer()
         self._timer = threading.Timer(LONGEST_PAUSE, self.forget)
         self._timer.daemon = True
         self._timer.start()
+
+    def _stop_timer(self) -> None:
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
