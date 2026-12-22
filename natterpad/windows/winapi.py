@@ -50,6 +50,7 @@ KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
 
 HWND_MESSAGE = -3  # the parent of a window that only gets messages
+RIDEV_REMOVE = 0x0001
 RIDEV_INPUTSINK = 0x0100  # also while another program is in front
 RID_INPUT = 0x10000003
 RIDI_DEVICENAME = 0x20000007
@@ -88,6 +89,7 @@ SW_HIDE = 0
 SW_SHOWNORMAL = 1
 SW_SHOWNOACTIVATE = 4
 WM_APP = 0x8000
+PM_REMOVE = 1
 MONITOR_DEFAULTTOPRIMARY = 1
 ULW_ALPHA = 2
 DPI_PER_MONITOR_AWARE_V2 = -4
@@ -184,6 +186,7 @@ _declare(user32.SetWindowsHookExW, wintypes.HHOOK, ctypes.c_int, HOOKPROC, winty
 _declare(user32.UnhookWindowsHookEx, wintypes.BOOL, wintypes.HHOOK)
 _declare(user32.CallNextHookEx, LRESULT, wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 _declare(user32.GetMessageW, ctypes.c_int, ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
+_declare(user32.PeekMessageW, wintypes.BOOL, ctypes.POINTER(wintypes.MSG), wintypes.HWND, *[wintypes.UINT] * 3)
 _declare(user32.SetTimer, ULONG_PTR, wintypes.HWND, ULONG_PTR, wintypes.UINT, ctypes.c_void_p)
 _declare(user32.SendInput, wintypes.UINT, wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
 _declare(user32.RegisterRawInputDevices, wintypes.BOOL, ctypes.POINTER(RAWINPUTDEVICE), wintypes.UINT, wintypes.UINT)

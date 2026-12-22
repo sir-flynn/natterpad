@@ -7,15 +7,17 @@ back, and Ctrl with the arrow.
 import ctypes
 import logging
 import threading
+from collections.abc import Callable
 from ctypes import wintypes
 
 from ..keypad_link import PRODUCT_ID, VENDOR_ID
 from ..settings import get
+from ..settings_watch import watch
 from .focus import held_modifiers, shift_held
-from .typer import move_by_word
+from .typer import move_by_words
 from .winapi import (
-    HWND_MESSAGE, OWN_KEYS, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RI_KEY_BREAK, RID_INPUT, RIDEV_INPUTSINK,
-    RIDI_DEVICENAME, RIM_TYPEKEYBOARD, VK_LEFT, VK_RIGHT, WM_INPUT, user32,
+    HWND_MESSAGE, OWN_KEYS, PM_REMOVE, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RI_KEY_BREAK, RID_INPUT,
+    RIDEV_INPUTSINK, RIDEV_REMOVE, RIDI_DEVICENAME, RIM_TYPEKEYBOARD, VK_LEFT, VK_RIGHT, WM_APP, WM_INPUT, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -23,38 +25,65 @@ log = logging.getLogger(__name__)
 _KEYBOARDS = (0x01, 0x06)  # the usage page and usage
 _KEYPAD = f"VID_{VENDOR_ID:04X}&PID_{PRODUCT_ID:04X}"
 _FAILED = 0xFFFFFFFF
+_CLICKS = {VK_LEFT: -1, VK_RIGHT: 1}
 
 
 class Dial:
+    """Windows reports every key of every keyboard to it, so it only listens while the dial is to move by words."""
+
+    def __init__(self, between_keys: Callable[[Callable[[], None]], bool]) -> None:
+        """between_keys calls what it is given while nothing is being typed, or soon gives up."""
+        self._between_keys = between_keys
+
     def start(self) -> None:
         threading.Thread(target=self._run, name="dial", daemon=True).start()
 
     def _run(self) -> None:
         window = user32.CreateWindowExW(0, "Static", None, 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
-        wanted = RAWINPUTDEVICE(*_KEYBOARDS, RIDEV_INPUTSINK, window)
-        if not user32.RegisterRawInputDevices(ctypes.byref(wanted), 1, ctypes.sizeof(wanted)):
-            log.warning("the dial moves by letters (error %d)", ctypes.get_last_error())
-            return
+        watch(("dial",), [], lambda: bool(user32.PostMessageW(window, WM_APP, 0, 0)))  # it begins with a look
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-            if message.message == WM_INPUT:
-                try:
-                    self._on_input(message.lParam)
-                except Exception:
-                    log.exception("the dial could not move by a word")
+            try:
+                if message.message == WM_INPUT:
+                    self._turned(message)
+                elif message.message == WM_APP:
+                    _listen(window, get("dial") == "word")
+            except Exception:
+                log.exception("the dial could not move by a word")
             user32.DispatchMessageW(ctypes.byref(message))
 
-    def _on_input(self, handle: int) -> None:
-        event = RAWINPUT()
-        size = wintypes.UINT(ctypes.sizeof(event))
-        if user32.GetRawInputData(handle, RID_INPUT, ctypes.byref(event), ctypes.byref(size),
-                                  ctypes.sizeof(RAWINPUTHEADER)) == _FAILED:
-            return
-        key = event.keyboard
-        if event.header.dwType == RIM_TYPEKEYBOARD and key.Flags & RI_KEY_BREAK and key.VKey in (VK_LEFT, VK_RIGHT) \
-                and key.ExtraInformation != OWN_KEYS and _is_keypad(event.header.hDevice) and get("dial") == "word" \
-                and not (held_modifiers() or shift_held()):
-            move_by_word(key.VKey)
+    def _turned(self, message: wintypes.MSG) -> None:
+        """Take all the clicks there are at once, as their letters have all been moved by already."""
+        window = user32.GetForegroundWindow()
+        clicks = _read(message.lParam)
+        while user32.PeekMessageW(ctypes.byref(message), None, WM_INPUT, WM_INPUT, PM_REMOVE):
+            clicks += _read(message.lParam)
+
+        def move() -> None:
+            if user32.GetForegroundWindow() == window and not (held_modifiers() or shift_held()):
+                move_by_words(clicks)
+        if clicks:
+            self._between_keys(move)
+
+
+def _listen(window: int, wanted: bool) -> None:
+    device = RAWINPUTDEVICE(*_KEYBOARDS, *((RIDEV_INPUTSINK, window) if wanted else (RIDEV_REMOVE, None)))
+    if not user32.RegisterRawInputDevices(ctypes.byref(device), 1, ctypes.sizeof(device)) and wanted:
+        log.warning("the dial moves by letters (error %d)", ctypes.get_last_error())
+
+
+def _read(handle: int) -> int:
+    """-1 for a click to the left, 1 for one to the right, and 0 for anything else."""
+    event = RAWINPUT()
+    size = wintypes.UINT(ctypes.sizeof(event))
+    if user32.GetRawInputData(handle, RID_INPUT, ctypes.byref(event), ctypes.byref(size),
+                              ctypes.sizeof(RAWINPUTHEADER)) == _FAILED or event.header.dwType != RIM_TYPEKEYBOARD:
+        return 0
+    key = event.keyboard
+    if key.Flags & RI_KEY_BREAK or key.ExtraInformation == OWN_KEYS or key.VKey not in _CLICKS \
+            or not _is_keypad(event.header.hDevice):
+        return 0
+    return _CLICKS[key.VKey]
 
 
 def _is_keypad(device: int | None) -> bool:

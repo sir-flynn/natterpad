@@ -66,9 +66,10 @@ class Typer(RememberingTyper):
         return True
 
 
-def move_by_word(arrow: int) -> None:
-    """Make a word of the letter that this arrow key has just moved by."""
-    _send([*_arrow(VK_RIGHT if arrow == VK_LEFT else VK_LEFT), _key(_VK_CONTROL, _SCAN_CONTROL), *_arrow(arrow),
+def move_by_words(count: int) -> None:
+    """Make words of the letters that the arrow keys have just moved by. Less than 0 is to the left."""
+    arrow, back = (VK_LEFT, VK_RIGHT) if count < 0 else (VK_RIGHT, VK_LEFT)
+    _send([*_arrow(back) * abs(count), _key(_VK_CONTROL, _SCAN_CONTROL), *_arrow(arrow) * abs(count),
            _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
 
 

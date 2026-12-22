@@ -189,6 +189,16 @@ class Dictation:
             if send:
                 send()
 
+    def between_keys(self, send: Callable[[], None], wait: float) -> bool:
+        """Call send while nothing is being typed. False if that takes longer than wait seconds."""
+        if not self._typing.acquire(timeout=wait):
+            return False
+        try:
+            send()
+        finally:
+            self._typing.release()
+        return True
+
     def add_words(self, rec: Recording, text: str) -> None:
         """Add newly heard words. They are typed now, or when the phrase's window returns."""
         with self._typing:

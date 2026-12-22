@@ -1,8 +1,10 @@
 """The dial's arrow keys in a real text box, next to the keyboard hook."""
 import queue
 import sys
+import threading
 import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 if sys.platform != "win32":
@@ -10,7 +12,9 @@ if sys.platform != "win32":
 
 import tkinter
 
+from natterpad import settings_watch
 from natterpad.desktop.actions import Action
+from natterpad.dictation import Dictation
 from natterpad.windows import dial, typer
 from natterpad.windows.key_filter import KeyFilter
 from natterpad.windows.keyboard_hook import KeyboardHook
@@ -25,9 +29,12 @@ class DialTest(unittest.TestCase):
         cls.actions = queue.Queue()
         KeyboardHook(KeyFilter(cls.actions.put, "F13", "F14", lambda: False)).start()
         cls.ours = mock.patch.object(dial, "_is_keypad", return_value=True).start()  # sent keys have no device
-        cls.word = mock.patch.object(dial, "get", return_value="word").start()
+        cls.word = mock.patch.object(settings_watch, "get", return_value="word").start()
+        mock.patch.object(dial, "get", cls.word).start()
         cls.addClassCleanup(mock.patch.stopall)
-        dial.Dial().start()
+        cls.free = threading.Lock()
+        dial.Dial(lambda send: Dictation.between_keys(SimpleNamespace(_typing=cls.free), send, 0.1)).start()
+        time.sleep(1.5)  # it looks at the setting once a second
 
     def setUp(self):
         self.root = tkinter.Tk()
@@ -41,7 +48,7 @@ class DialTest(unittest.TestCase):
         self.root.focus_force()
         self.box.focus_force()
         self.pump(0.5)
-        self.ours.return_value, self.word.return_value = True, "word"
+        self.ours.return_value = True
 
     def pump(self, seconds):
         end = time.monotonic() + seconds
@@ -85,8 +92,25 @@ class DialTest(unittest.TestCase):
         self.put(10)
         self.ours.return_value = False
         self.assertEqual(self.turn(VK_LEFT), 9)
-        self.ours.return_value, self.word.return_value = True, "letter"
+        self.ours.return_value = True
+        self.word.return_value = "letter"
+        self.pump(1.5)
         self.assertEqual(self.turn(VK_LEFT), 8)
+        self.word.return_value = "word"
+        self.pump(1.5)
+        self.assertEqual(self.turn(VK_LEFT), 4)
+
+    def test_fast_clicks_all_count(self):
+        self.put(len(_TEXT))
+        with mock.patch.object(typer, "OWN_KEYS", 0):
+            typer._send(typer._arrow(VK_LEFT) * 3)
+        self.pump(0.5)
+        self.assertEqual(self.box.index("insert"), "1.4")
+
+    def test_nothing_lands_in_the_middle_of_typing(self):
+        self.put(10)
+        with self.free:
+            self.assertEqual(self.turn(VK_LEFT), 9)
 
     def test_the_hook_still_sees_the_keys_of_this_program(self):
         """Its own windows, such as the stats, can be in front while somebody dictates."""
