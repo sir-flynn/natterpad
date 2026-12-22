@@ -58,7 +58,7 @@ Start-Process "$app\Natterpad.exe"
 Assert (Wait-Ready) 'the app becomes ready'
 Assert (-not (Select-String -Quiet -Path $log -Pattern 'ERROR|Traceback')) 'the log has no errors'
 Assert ("$(& $natterpad battery 2>&1)" -match 'did not answer') 'the battery command runs, without a keypad'
-& $natterpad settings set display popup | Out-Host
+& $natterpad settings set display live | Out-Host
 & $natterpad settings set talk-key F15 | Out-Host
 Assert ("$(& $natterpad settings)" -match 'talk-key\s+F15') 'a key can be changed'
 & $natterpad settings set talk-key A 2>&1 | Out-Host

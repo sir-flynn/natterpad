@@ -21,11 +21,11 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/demo-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.svg">
-  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
+  <img src="docs/images/demo-light.svg" width="830" alt="Animated illustration of push-to-talk dictation with live typing. While the mic key is held, the spoken words Move lunch to, um, Friday then tell Sam are typed live without the um. On release, only the ending is retyped, giving: Move lunch to Friday, then tell Sam.">
 </picture>
 </p>
 
-*An illustration, not a screen recording. Timing is simplified.*
+*An illustration of [live typing](#live-typing), not a screen recording. Timing is simplified. The pop-up shows the words first, and types them when you let go.*
 
 ## Features
 
@@ -456,9 +456,9 @@ English only.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
-- If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. The final correction then happens only in terminals, because clicking back into other apps can move the cursor. Starting a new phrase in another window drops the rest of the old one.
-- If you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
-- On Linux it can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
+- If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. With the pop-up, the phrase waits there even if you dictate in another window meanwhile, and it is already corrected. With live typing, starting a new phrase in another window drops the rest of the old one, and after you come back the final correction happens only in terminals, because clicking back into other apps can move the cursor.
+- The pop-up corrects a phrase before any of it is typed. With live typing, if you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
+- With live typing on Linux, Natterpad can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
 - On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped. Programs that you run can also press F13 and so start a recording, which the toad shows as usual.
 - On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
