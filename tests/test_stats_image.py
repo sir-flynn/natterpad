@@ -1,13 +1,9 @@
 """The picture in the stats window."""
 import unittest
 from datetime import date
-
-try:
-    from PIL import ImageColor, ImageFont
-except ImportError:
-    raise unittest.SkipTest("Pillow is only installed where the stats have a window") from None
-
 from unittest.mock import patch
+
+from PIL import ImageColor, ImageFont
 
 from natterpad import stats
 from natterpad.desktop import canvas, stats_screen

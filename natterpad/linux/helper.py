@@ -13,7 +13,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-_SYSTEM_PYTHON = "/usr/bin/python3"
+SYSTEM_PYTHON = "/usr/bin/python3"
 _START_SECONDS = 5.0
 _RETRY_SECONDS = 60.0
 _STUCK_SECONDS = 3.0
@@ -22,7 +22,7 @@ _PASSED_ON = {"DISPLAY", "XAUTHORITY", "HOME", "LANG", "PATH", "XDG_RUNTIME_DIR"
 
 
 def script(name: str) -> tuple[str, ...]:
-    return _SYSTEM_PYTHON, "-I", str(Path(__file__).with_name(name))
+    return SYSTEM_PYTHON, "-I", str(Path(__file__).with_name(name))
 
 
 def _environment() -> dict[str, str]:

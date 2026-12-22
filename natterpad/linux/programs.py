@@ -3,7 +3,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-_COMMAND = Path(__file__).resolve().parents[2] / "run.sh"
+from .helper import SYSTEM_PYTHON, script
+
+_ROOT = Path(__file__).resolve().parents[2]
+_HAS_GTK = "import gi; gi.require_version('Gtk', '4.0')"
 # How each terminal takes a command. The first two are whichever one the user prefers.
 _TERMINALS = (("xdg-terminal-exec",), ("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("ptyxis", "--"),
               ("konsole", "-e"), ("xfce4-terminal", "-x"), ("foot",), ("kitty",), ("alacritty", "-e"), ("xterm", "-e"))
@@ -18,7 +21,16 @@ def open_file(target: str, token: str) -> None:
 
 def open_command(name: str, token: str, stay: bool = False) -> None:
     """Runs `natterpad NAME` in a terminal, which then waits for Enter, or for more commands."""
-    _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(_COMMAND), name)
+    _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(_ROOT / "run.sh"), name)
+
+
+def open_stats(token: str) -> None:
+    """In a window, or in a terminal where GTK is missing."""
+    if subprocess.run([SYSTEM_PYTHON, "-Ic", _HAS_GTK], stderr=subprocess.DEVNULL).returncode:
+        open_command("stats", token)
+        return
+    _launch(token, *script("stats_window.py"), str(_ROOT / ".venv/bin/python"), "-m",
+            "natterpad.linux.stats_picture", folder=_ROOT)
 
 
 def open_log(token: str) -> None:
@@ -32,13 +44,14 @@ def _open_terminal(token: str, *command: str) -> None:
     _launch(token, *terminal, *command)
 
 
-def _launch(token: str, *command: str) -> None:
+def _launch(token: str, *command: str, folder: Path = Path.home()) -> None:
     """As a unit of its own. Inside our service, it would end when that restarts, and could not use sudo.
 
     KillMode=process leaves a browser or editor open when the program that started it has ended.
     systemd would replace variables such as ${HOME} itself, unless each $ is doubled.
     """
     result = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--property=KillMode=process",
+                             f"--working-directory={folder}",
                              *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), "--",
                              *(part.replace("$", "$$") for part in command)],
                             capture_output=True, text=True)

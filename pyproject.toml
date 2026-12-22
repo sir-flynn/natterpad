@@ -21,7 +21,7 @@ dependencies = [
     "nvidia-cublas-cu12==12.9.3.13; sys_platform == 'linux'",
     "nvidia-cudnn-cu12==9.28.1.4; sys_platform == 'linux'",
     "hidapi==0.16.0; sys_platform == 'win32'",
-    "pillow==13.0.0; sys_platform == 'win32' or sys_platform == 'darwin'",
+    "pillow==13.0.0",
     "pystray==0.19.5; sys_platform == 'win32'",
     "sounddevice==0.5.6; sys_platform == 'win32' or sys_platform == 'darwin'",
     "pyobjc-framework-applicationservices==13.1; sys_platform == 'darwin'",

@@ -10,9 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from natterpad.battery import Battery
-from natterpad.desktop.artwork import small_toad
 from natterpad.desktop.look import Look
-from natterpad.palette import MOSS
 from natterpad.updates.errors import UpdateError
 from natterpad.version import Version
 
@@ -21,7 +19,6 @@ if sys.platform != "linux":
 
 from natterpad.linux import programs, service, tray_actions
 from natterpad.linux.app import record
-from natterpad.linux.picture import SIZES, pixmaps
 from natterpad.linux.tray import HelperTray
 from natterpad.linux.tray_state import Item, State
 
@@ -69,24 +66,6 @@ class StateTest(unittest.TestCase):
         self.assertEqual([row.item for row in state.menu()], rows)
 
 
-class PictureTest(unittest.TestCase):
-    def pixel(self, look, size, x, y):
-        at = 4 * (y * size + x)
-        return tuple(pixmaps(small_toad(look))[size][at:at + 4])
-
-    def test_the_toad_is_drawn(self):
-        self.assertEqual({size: len(pixels) for size, pixels in pixmaps(small_toad(Look.READY)).items()},
-                         {size: 4 * size * size for size in SIZES})
-        self.assertEqual(self.pixel(Look.READY, 48, 0, 0), (0, 0, 0, 0))
-        self.assertEqual(self.pixel(Look.READY, 48, 24, 37), (255, *bytes.fromhex(MOSS[1:])),
-                         "alpha, then its green skin")
-        self.assertEqual(self.pixel(Look.PROBLEM, 48, 34, 31), (255, 255, 255, 255), "the exclamation mark")
-        self.assertEqual(self.pixel(Look.PROBLEM, 48, 20, 34)[0], 0, "a gap is cut out around the sign")
-
-    def test_each_look_is_its_own(self):
-        self.assertEqual(len({pixmaps(small_toad(look))[16] for look in Look}), len(Look))
-
-
 class HelperTrayTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -119,7 +98,12 @@ class HelperTrayTest(unittest.TestCase):
         self.assertEqual((ready["status"], listening["status"]), ("Ready on the GPU", "Listening"))
         self.assertNotEqual(ready["pictures"], listening["pictures"])
         size, pixels = ready["pictures"][0]
-        self.assertEqual(len(base64.b64decode(pixels)), 4 * size * size)
+        pixels = base64.b64decode(pixels)
+        self.assertEqual(len(pixels), 4 * size * size)
+        self.assertEqual(pixels[:4], bytes(4), "clear in the corner")
+        chin = 4 * (12 * size + size // 2)
+        alpha, red, green, blue = pixels[chin:chin + 4]
+        self.assertTrue(alpha == 255 and green > red > blue, "its green skin")
         self.assertEqual(ready["menu"][5], ["Stats", "stats", True])
 
     def test_a_choice_is_acted_on(self):
@@ -158,17 +142,27 @@ class HelperTrayTest(unittest.TestCase):
 
 
 class ActionTest(unittest.TestCase):
+    def setUp(self):
+        """Nothing here may open a real program."""
+        patcher = mock.patch.object(programs.subprocess, "run", side_effect=self.run_program)
+        self.run_mock = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.gtk = True
+
+    def run_program(self, command, **_options):
+        checks_gtk = command[0] == "/usr/bin/python3"
+        return mock.Mock(returncode=int(checks_gtk and not self.gtk), stdout="", stderr="")
+
     def act(self, item, state=_READY):
         self.change, self.say = mock.Mock(), mock.Mock()
         tray_actions.act(item, "abc", state, self.change, self.say)
 
     def run_item(self, item, state=_READY):
         """The command that is run for it, after the options of systemd-run."""
-        with mock.patch.object(programs.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
-                mock.patch.object(programs.shutil, "which", side_effect=lambda name: name == "gnome-terminal"), \
+        with mock.patch.object(programs.shutil, "which", side_effect=lambda name: name == "gnome-terminal"), \
                 mock.patch.object(tray_actions, "create_names_file", return_value=Path("/names.txt")):
             self.act(item, state)
-        command = run.call_args.args[0]
+        command = self.run_mock.call_args.args[0]
         self.assertEqual(command[:2], ["systemd-run", "--user"], "outside our own service")
         self.assertIn("--setenv=XDG_ACTIVATION_TOKEN=abc", command)
         return command[command.index("--") + 1:]
@@ -178,10 +172,20 @@ class ActionTest(unittest.TestCase):
         self.assertEqual(self.run_item(Item.NAMES), ["xdg-open", "/names.txt"])
         self.assertRegex(self.run_item(Item.NEWS, update)[1], r"^https://github\.com/.*/v1\.2\.3$")
         self.assertEqual(self.run_item(Item.LOG)[:3], ["gnome-terminal", "--", "journalctl"])
-        for item, name in ((Item.STATS, "stats"), (Item.SETTINGS, "settings"), (Item.UPDATE, "update")):
+        for item, name in ((Item.SETTINGS, "settings"), (Item.UPDATE, "update")):
             command = self.run_item(item, update)
             self.assertEqual((command[0], command[-1]), ("gnome-terminal", name))
             self.assertTrue(command[-2].endswith("/run.sh"))
+
+    def test_the_stats_open_in_a_window(self):
+        command = self.run_item(Item.STATS)
+        self.assertTrue(command[2].endswith("/stats_window.py"), command)
+        self.assertEqual(command[-1], "natterpad.linux.stats_picture")
+
+    def test_without_gtk_the_stats_open_in_a_terminal(self):
+        self.gtk = False
+        command = self.run_item(Item.STATS)
+        self.assertEqual((command[0], command[-1]), ("gnome-terminal", "stats"))
 
     def test_systemd_leaves_variables_to_the_shell(self):
         script = self.run_item(Item.SETTINGS)[4]
@@ -201,10 +205,9 @@ class ActionTest(unittest.TestCase):
         systemctl.assert_not_called()
 
     def test_a_check_only_offers_the_update(self):
-        with mock.patch.object(tray_actions, "find_newer", return_value=mock.Mock(version=Version(1, 2, 3))), \
-                mock.patch.object(programs.subprocess, "run") as run:
+        with mock.patch.object(tray_actions, "find_newer", return_value=mock.Mock(version=Version(1, 2, 3))):
             self.act(Item.UPDATE)
-        run.assert_not_called()
+        self.run_mock.assert_not_called()
         self.assertEqual(self.change.mock_calls, [mock.call(checking=True), mock.call(checking=False),
                                                   mock.call(update=Version(1, 2, 3))])
         self.assertIn("1.2.3 is available", self.say.call_args.args[0])
@@ -216,7 +219,7 @@ class ActionTest(unittest.TestCase):
             self.say.assert_called_once_with("no answer")
             self.assertEqual(self.change.call_args, mock.call(checking=False))
             with mock.patch.object(programs.shutil, "which", return_value=None):
-                self.act(Item.STATS)
+                self.act(Item.SETTINGS)
             self.say.assert_called_once_with("no terminal app was found")
 
 

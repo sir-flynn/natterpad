@@ -1,0 +1,68 @@
+"""What draws the stats for the window on Linux."""
+import base64
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest import mock
+
+if sys.platform != "linux":
+    raise unittest.SkipTest("Linux only")
+
+from PIL import Image, ImageFont
+
+from natterpad.desktop.stats_image import HEIGHT, WIDTH
+from natterpad.linux import stats_picture
+
+_ROOT = Path(__file__).parents[1]
+
+
+class StatsPictureTest(unittest.TestCase):
+    def draw(self, *room, days):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "natterpad/stats.json")
+            path.parent.mkdir()
+            path.write_text(json.dumps({"days": days, "hours": [0] * 9 + [1234] + [0] * 14}))
+            result = subprocess.run([sys.executable, "-m", "natterpad.linux.stats_picture", *map(str, room)], cwd=_ROOT,
+                                    env={**os.environ, "XDG_STATE_HOME": folder}, capture_output=True, check=True)
+        self.screen = json.loads(result.stdout)
+        return self.screen["size"], self.screen["text"], self.size(self.screen["picture"])
+
+    def size(self, picture):
+        return Image.open(io.BytesIO(base64.b64decode(picture))).size
+
+    def setUp(self):
+        try:
+            ImageFont.truetype(*stats_picture.find_fonts().regular[:1])
+        except OSError:
+            self.skipTest("there is no font")
+
+    def test_sharp_on_a_scaled_screen(self):
+        size, text, pixels = self.draw(1.5, 1920, 1080, days={date.today().isoformat(): {"typed": 1234}})
+        self.assertEqual((size, pixels), ([WIDTH, HEIGHT], (WIDTH * 3 // 2, HEIGHT * 3 // 2)))
+        self.assertIn("1,234 words", text)
+        self.assertGreater(len(self.screen["tips"]), 24, "one for each hour, and more")
+        for (left, top, right, bottom), corner, picture in self.screen["tips"]:
+            self.assertTrue(0 <= left < right <= pixels[0] and 0 <= top < bottom <= pixels[1])
+            for start, length, whole in zip(corner, self.size(picture), pixels):
+                self.assertTrue(0 <= start and start + length <= whole, "it is inside the picture")
+
+    def test_shrunk_for_a_small_screen(self):
+        size, text, pixels = self.draw(2, 470, 1080, days={})
+        self.assertEqual((size, pixels), ([WIDTH // 2, HEIGHT // 2], (WIDTH, HEIGHT)))
+        self.assertIn("No stats yet", text)
+        self.assertEqual(self.screen["tips"], [])
+
+    def test_the_usual_fonts_without_fontconfig(self):
+        for problem in (OSError, subprocess.CalledProcessError(1, "fc-match")):
+            with mock.patch.object(stats_picture.subprocess, "run", side_effect=problem):
+                self.assertEqual(stats_picture.find_fonts().regular[0], "DejaVuSans.ttf")
+
+
+if __name__ == "__main__":
+    unittest.main()

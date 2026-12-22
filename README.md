@@ -114,7 +114,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
-- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps. The [icon in the top bar](#install-on-linux) needs `python3-gi` too.
+- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps. The [icon in the top bar](#install-on-linux) needs `python3-gi` too, and its stats window also needs `gir1.2-gtk-4.0`.
 
 Dictation is in English only.
 
@@ -363,7 +363,7 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back. On Windows and Mac, **Stats** in the toad's menu shows it in a window. Point at a bar there for more about it:
+`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.

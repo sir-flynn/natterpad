@@ -6,17 +6,14 @@ import unittest
 from itertools import combinations
 from pathlib import Path
 
+from PIL import Image, ImageChops
+
 from natterpad import palette
+from natterpad.desktop.icon import draw_app_icon, draw_icon
 from natterpad.desktop.look import Look
 
-try:
-    from PIL import Image, ImageChops
-except ImportError:  # Linux draws its icon without Pillow
-    Image = None
-else:
-    from natterpad.desktop.icon import draw_app_icon, draw_icon
-    sys.path.append(str(Path(__file__).parents[1] / "packaging"))
-    from wizard_images import save_all
+sys.path.append(str(Path(__file__).parents[1] / "packaging"))
+from wizard_images import save_all  # noqa: E402
 
 _WINDOW = Path(__file__).parents[1] / "natterpad" / "linux" / "popup_window.py"
 
@@ -53,7 +50,6 @@ class PaletteTest(unittest.TestCase):
         self.assertLessEqual(used, known)
 
 
-@unittest.skipUnless(Image, "needs Pillow")
 class IconTest(unittest.TestCase):
     def test_the_states_differ_without_colour(self):
         for size in (16, 24):
