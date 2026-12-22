@@ -8,6 +8,7 @@ Word = tuple[float, float, str]  # start, end, text
 
 SENTENCE_MARKS = {".", "?", "!"}
 FALSE_STOP = 0.2  # a full stop with less silence than this is Whisper splitting one sentence
+_STUCK_ON = 8  # words at most, that Whisper repeats when it is stuck
 _FILLER = re.compile(r"u+m+|u+h+m*|e+r+m+|er", re.IGNORECASE)
 # Doubles that are usually meant: "had had", and digits read out one at a time.
 _MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
@@ -127,6 +128,18 @@ def drop_last_word(text: str) -> tuple[str, str]:
 
 def is_filler(body: str) -> bool:
     return not body.isupper() and _FILLER.fullmatch(body) is not None
+
+
+def is_stuck(text: str) -> bool:
+    """Whether the same few words come again and again, at least four times and eight words."""
+    words = [split_mark(word)[0].casefold() for word in text.split()]
+    for size in range(1, _STUCK_ON + 1):
+        same = 0  # words in a row that are what they were that many words before
+        for before, word in zip(words, words[size:]):
+            same = same + 1 if word == before else 0
+            if same + size >= max(4 * size, 8):
+                return True
+    return False
 
 
 def is_repeat(previous: str, text: str, gap: float = FALSE_STOP) -> bool:
