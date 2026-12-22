@@ -80,6 +80,12 @@ def startup() -> str:
         return winreg.QueryValueEx(key, "Natterpad")[0]
 
 
+def has_command() -> bool:
+    """New terminals know the natterpad command."""
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+        return str(APP / "bin").lower() in winreg.QueryValueEx(key, "Path")[0].lower().split(";")
+
+
 def tray_windows() -> list[int]:
     found = []
 
@@ -150,6 +156,7 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
     command("names", "add", "Natterjack")
     command("settings", "set", "updates", "off")
     at_startup = startup()
+    check(has_command(), "the natterpad command is known")
     subprocess.Popen([APP / "Natterpad.exe"])
     check(wait_until(lambda: logged("dictation ready"), 300), "it becomes ready")
     models = sorted((DATA / "models").rglob("*"))
@@ -201,6 +208,7 @@ def main(installer: Path, folder: Path, old: str, new: str) -> None:
         check((USER / name).read_bytes() == data, f"{name} is kept")
     check(sorted((DATA / "models").rglob("*")) == models, "the speech model is kept")
     check(startup() == at_startup, "it still starts at sign-in")
+    check(has_command(), "the natterpad command is still known")
     check(wait_until(lambda: not (DATA / "updates").exists(), 90), "the download is deleted")
     log = LOG.read_text()
     print(log)

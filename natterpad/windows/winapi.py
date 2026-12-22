@@ -32,6 +32,7 @@ WM_LBUTTONDOWN = 0x0201
 TME_LEAVE = 2
 SPI_GETCLIENTAREAANIMATION = 0x1042
 LLKHF_ALTDOWN = 0x20
+TH32CS_SNAPPROCESS = 0x2
 OWN_KEYS = 0x4E617474  # marks the keys that Natterpad sends, so that its own hook can tell them apart
 GA_ROOT = 2
 VK_ESCAPE = 0x1B
@@ -104,6 +105,13 @@ DPI_PER_MONITOR_AWARE_V2 = -4
 class KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
                 ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+
+class PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
 
 
 class RAWINPUTDEVICE(ctypes.Structure):
@@ -227,6 +235,9 @@ _declare(kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, w
 _declare(kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
 _declare(kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
          ctypes.POINTER(wintypes.DWORD))
+_declare(kernel32.CreateToolhelp32Snapshot, wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD)
+_declare(kernel32.Process32FirstW, wintypes.BOOL, wintypes.HANDLE, ctypes.c_void_p)
+_declare(kernel32.Process32NextW, wintypes.BOOL, wintypes.HANDLE, ctypes.c_void_p)
 _declare(kernel32.SetErrorMode, wintypes.UINT, wintypes.UINT)
 _declare(kernel32.GetCurrentThread, wintypes.HANDLE)
 _declare(kernel32.SetThreadPriority, wintypes.BOOL, wintypes.HANDLE, ctypes.c_int)

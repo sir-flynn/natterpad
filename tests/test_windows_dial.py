@@ -3,6 +3,7 @@ import queue
 import sys
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 if sys.platform != "win32":
@@ -22,6 +23,7 @@ from natterpad.windows.winapi import VK_LEFT, VK_RIGHT
 
 _TEXT = "one two three four"
 _REALLY_IN_FRONT = dial._own_window_in_front
+_REALLY_RUNNING = dial.is_running
 
 
 class DialTest(unittest.TestCase):
@@ -29,10 +31,11 @@ class DialTest(unittest.TestCase):
     def setUpClass(cls):
         cls.actions = queue.Queue()
         KeyboardHook(KeyFilter(cls.actions.put, "F13", "F14", lambda: False)).start()
-        cls.ours = mock.patch.object(dial, "_is_keypad", return_value=True).start()  # sent keys have no device
+        cls.ours = mock.patch.object(dial, "is_running", return_value=True).start()  # as Ulanzi Studio sends them
         cls.own = mock.patch.object(dial, "_own_window_in_front", return_value=False).start()
         cls.word = mock.patch.object(settings_watch, "get", return_value="word").start()
         mock.patch.object(dial, "get", cls.word).start()
+        mock.patch.object(dial, "_LOOK_AGAIN", 0).start()
         cls.addClassCleanup(mock.patch.stopall)
         live = Dictation(queue.Queue(), typer.Typer(), WindowsFocus(), lambda: None, 10.0)
         cls.typing, sessions = live._typing, Sessions(live)
@@ -105,6 +108,21 @@ class DialTest(unittest.TestCase):
         self.word.return_value = "word"
         self.pump(1.5)
         self.assertEqual(self.turn(VK_LEFT), 4)
+
+    def test_a_program_is_found_by_a_part_of_its_name(self):
+        part = Path(sys.executable).stem.lower()
+        self.assertTrue(_REALLY_RUNNING(part))
+        self.assertFalse(_REALLY_RUNNING("no such program"))
+
+    def test_where_the_clicks_come_from_is_logged_once(self):
+        ours = dial.Dial(lambda _send: True)
+        with self.assertLogs(dial.log, "INFO") as logs:
+            self.assertEqual([ours._is_dial(None), ours._is_dial(None)], [True, True])
+            self.ours.return_value = False
+            self.assertEqual([ours._is_dial(None), ours._is_dial(None)], [False, False])
+        self.assertEqual(len(logs.output), 2)
+        with mock.patch.object(dial, "_is_keypad", return_value=False), self.assertNoLogs(dial.log, "INFO"):
+            self.assertFalse(ours._is_dial(1), "another keyboard, whose arrows stay as they are")
 
     def test_fast_clicks_all_count(self):
         self.put(len(_TEXT))
