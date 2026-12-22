@@ -42,34 +42,48 @@ class ProtocolTest(unittest.TestCase):
 
 
 class ChargeTest(unittest.TestCase):
-    def follow(self, slowness, *percents):
-        """The minutes left after each percent, on a charger that takes so many times as long as the usual one."""
-        charge, minutes = Charge(), []
-        for percent in percents:
-            now = 60 * slowness * _between(percents[0], percent)
-            minutes.append(charge.note(Battery(percent, True), now).minutes)
-        return minutes
+    def follow(self, slowness, first=20):
+        """The minutes left at each minute, and those that it really took, on a charger that is so many times slower."""
+        charge, told, true = Charge(), [], []
+        whole = slowness * _between(first, 100)
+        for minute in range(int(whole) + 1):
+            percent = next(level for level in range(100, 0, -10)
+                           if level == first or slowness * _between(first, level) <= minute)
+            told.append(charge.note(Battery(percent, True), 60 * minute).minutes)
+            true.append(whole - minute)
+        return told, true
 
-    def test_it_counts_down_to_nothing(self):
-        minutes = self.follow(1, *range(10, 101))
-        self.assertEqual(minutes, sorted(minutes, reverse=True))
-        self.assertEqual((minutes[0], minutes[-1]), (round(_between(10, 100)), 0))
+    def test_it_counts_down_in_steps_of_ten_percent(self):
+        told, true = self.follow(1)
+        self.assertEqual(told, sorted(told, reverse=True))
+        for left, really in zip(told, true):
+            self.assertAlmostEqual(left, really, delta=1.5)
 
-    def test_a_slow_charger_is_noticed(self):
-        self.assertEqual(self.follow(3, 40, 41, 42, 43, 44)[-1], round(3 * _between(44, 100)))
+    def test_a_slow_charger_is_noticed_after_two_steps(self):
+        told, true = self.follow(2)
+        start = int(2 * _between(20, 40)) + 1
+        for left, really in zip(told[start:], true[start:]):
+            self.assertAlmostEqual(left, really, delta=2)
 
-    def test_the_wait_before_the_first_step_says_nothing(self):
+    def test_it_never_climbs_between_two_steps(self):
         charge = Charge()
-        for percent, now in ((40, 0), (40, 9000), (41, 9001), (44, 9001 + 60 * _between(41, 44))):
-            minutes = charge.note(Battery(percent, True), now).minutes
-        self.assertEqual(minutes, round(_between(44, 100)))
+        for percent, now in ((20, 0), (30, 600), (40, 1200)):
+            charge.note(Battery(percent, True), now)
+        waiting = [charge.note(Battery(40, True), 1200 + 60 * minute).minutes for minute in range(90)]
+        self.assertEqual(waiting, sorted(waiting, reverse=True))
+        self.assertEqual(waiting[-1], round(charge._slowness * _between(50, 100)))
+
+    def test_overdue_or_full(self):
+        charge = Charge()
+        left = [charge.note(Battery(percent, True), now).minutes for percent, now in ((90, 0), (90, 1e6), (100, 1e6))]
+        self.assertEqual(left[1:], [1, 0])
 
     def test_each_charge_starts_afresh(self):
         charge = Charge()
-        for percent, charging, now in ((40, True, 0), (41, True, 1), (50, True, 9e5), (49, False, 1e6)):
+        for percent, charging, now in ((40, True, 0), (50, True, 1), (60, True, 9e5), (50, False, 1e6)):
             battery = charge.note(Battery(percent, charging), now)
         self.assertIsNone(battery.minutes)
-        self.assertEqual(charge.note(Battery(49, True), 1e6 + 1).minutes, round(_between(49, 100)))
+        self.assertEqual(charge.note(Battery(50, True), 1e6 + 1).minutes, round(_between(50, 100)))
 
     def test_how_it_is_told(self):
         for level, text in ((Battery(45, True, 82), "45%, charging, full in about 1h 20m"),

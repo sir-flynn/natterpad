@@ -85,7 +85,7 @@ class BatteryMonitor:
         if battery is None:
             return
         self._read_at, self._charging = now, battery.charging
-        battery = self._charge.note(battery, now)
+        battery = self._charge.note(battery, time.time())  # monotonic stops while Linux sleeps
         self._popup.battery = battery
         self._on_level(battery)
         if not self._busy() and self._warnings.due(battery):
