@@ -6,6 +6,7 @@ back, and Ctrl with the arrow.
 """
 import ctypes
 import logging
+import os
 import threading
 from collections.abc import Callable
 from ctypes import wintypes
@@ -16,8 +17,9 @@ from ..settings_watch import watch
 from .focus import held_modifiers, shift_held
 from .typer import move_by_words
 from .winapi import (
-    HWND_MESSAGE, OWN_KEYS, PM_REMOVE, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RI_KEY_BREAK, RID_INPUT,
-    RIDEV_INPUTSINK, RIDEV_REMOVE, RIDI_DEVICENAME, RIM_TYPEKEYBOARD, VK_LEFT, VK_RIGHT, WM_APP, WM_INPUT, user32,
+    EVENT_SYSTEM_FOREGROUND, HWND_MESSAGE, OWN_KEYS, PM_REMOVE, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
+    RI_KEY_BREAK, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE, RIDI_DEVICENAME, RIM_TYPEKEYBOARD, VK_LEFT, VK_RIGHT,
+    WINEVENTPROC, WM_APP, WM_INPUT, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -29,7 +31,10 @@ _CLICKS = {VK_LEFT: -1, VK_RIGHT: 1}
 
 
 class Dial:
-    """Windows reports every key of every keyboard to it, so it only listens while the dial is to move by words."""
+    """Windows reports every key of every keyboard to it, so it only listens while the dial is to move by words.
+
+    It also stops while a window of Natterpad itself is in front, as the keyboard hook then misses the talk key.
+    """
 
     def __init__(self, between_keys: Callable[[Callable[[], None]], bool]) -> None:
         """between_keys calls what it is given while nothing is being typed, or soon gives up."""
@@ -41,13 +46,15 @@ class Dial:
     def _run(self) -> None:
         window = user32.CreateWindowExW(0, "Static", None, 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
         watch(("dial",), [], lambda: bool(user32.PostMessageW(window, WM_APP, 0, 0)))  # it begins with a look
+        in_front = WINEVENTPROC(lambda *_: user32.PostMessageW(window, WM_APP, 0, 0))
+        user32.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, in_front, 0, 0, 0)
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             try:
                 if message.message == WM_INPUT:
                     self._turned(message)
                 elif message.message == WM_APP:
-                    _listen(window, get("dial") == "word")
+                    _listen(window, get("dial") == "word" and not _own_window_in_front())
             except Exception:
                 log.exception("the dial could not move by a word")
             user32.DispatchMessageW(ctypes.byref(message))
@@ -66,6 +73,12 @@ class Dial:
             if total and user32.GetForegroundWindow() == window and not (held_modifiers() or shift_held()):
                 move_by_words(total)
         self._between_keys(move)
+
+
+def _own_window_in_front() -> bool:
+    process = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(process))
+    return process.value == os.getpid()
 
 
 def _listen(window: int, wanted: bool) -> None:

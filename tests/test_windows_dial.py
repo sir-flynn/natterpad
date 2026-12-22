@@ -21,6 +21,7 @@ from natterpad.windows.keyboard_hook import KeyboardHook
 from natterpad.windows.winapi import VK_LEFT, VK_RIGHT
 
 _TEXT = "one two three four"
+_REALLY_IN_FRONT = dial._own_window_in_front
 
 
 class DialTest(unittest.TestCase):
@@ -29,6 +30,7 @@ class DialTest(unittest.TestCase):
         cls.actions = queue.Queue()
         KeyboardHook(KeyFilter(cls.actions.put, "F13", "F14", lambda: False)).start()
         cls.ours = mock.patch.object(dial, "_is_keypad", return_value=True).start()  # sent keys have no device
+        cls.own = mock.patch.object(dial, "_own_window_in_front", return_value=False).start()
         cls.word = mock.patch.object(settings_watch, "get", return_value="word").start()
         mock.patch.object(dial, "get", cls.word).start()
         cls.addClassCleanup(mock.patch.stopall)
@@ -43,6 +45,8 @@ class DialTest(unittest.TestCase):
         self.root.geometry("400x200+100+100")
         self.root.attributes("-topmost", True)
         self.box = tkinter.Text(self.root)
+        self.keys = []
+        self.box.bind("<Key>", lambda event: self.keys.append((event.keysym, event.state & 4)))
         self.box.pack()
         self.box.insert("1.0", _TEXT)
         self.pump(0.5)
@@ -79,7 +83,7 @@ class DialTest(unittest.TestCase):
         for start, end in (10, 8), (9, 8), (8, 4), (7, 4):
             with self.subTest(start=start):
                 self.put(start)
-                self.assertEqual(self.turn(VK_LEFT), end)
+                self.assertEqual(self.turn(VK_LEFT), end, self.keys)
 
     def test_right_goes_as_far_as_ctrl_does(self):
         self.put(0)
@@ -125,13 +129,18 @@ class DialTest(unittest.TestCase):
         with self.typing:
             self.assertEqual(self.turn(VK_LEFT), 9)
 
-    def test_the_hook_still_sees_the_keys_of_this_program(self):
-        """Its own windows, such as the stats, can be in front while somebody dictates."""
+    def test_the_talk_key_works_while_a_window_of_this_program_is_in_front(self):
+        """Such as the stats."""
+        self.own.side_effect = _REALLY_IN_FRONT
+        self.addCleanup(setattr, self.own, "side_effect", None)
+        front = tkinter.Toplevel(self.root)
+        front.focus_force()
+        self.pump(0.5)
         while not self.actions.empty():
             self.actions.get()
         self.turn(VK_LEFT)
         self.assertEqual(self.actions.get(timeout=2), Action.OTHER)
-        self.assertTrue(self.actions.empty(), "the keys that Natterpad adds count as its own")
+        self.assertTrue(self.actions.empty())
 
 
 if __name__ == "__main__":

@@ -13,7 +13,11 @@ LRESULT = ctypes.c_ssize_t
 ULONG_PTR = ctypes.c_size_t
 HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
+WINEVENTPROC = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND, wintypes.LONG, wintypes.LONG,
+                                  wintypes.DWORD, wintypes.DWORD)
+
 WH_KEYBOARD_LL = 13
+EVENT_SYSTEM_FOREGROUND = 0x0003
 WM_NULL = 0x0000
 WM_INPUT = 0x00FF
 WM_CLOSE = 0x0010
@@ -183,6 +187,8 @@ def _declare(function, result, *arguments) -> None:
 
 
 _declare(user32.SetWindowsHookExW, wintypes.HHOOK, ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD)
+_declare(user32.SetWinEventHook, wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.HMODULE, WINEVENTPROC,
+         *[wintypes.DWORD] * 3)
 _declare(user32.UnhookWindowsHookEx, wintypes.BOOL, wintypes.HHOOK)
 _declare(user32.CallNextHookEx, LRESULT, wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 _declare(user32.GetMessageW, ctypes.c_int, ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT)
