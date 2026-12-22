@@ -1,0 +1,114 @@
+"""Typing into a program that fetches several key presses before it reads any, as Notepad does in Windows 11."""
+import ctypes
+import sys
+import threading
+import time
+import unittest
+
+if sys.platform != "win32":
+    raise unittest.SkipTest("Windows only")
+
+from ctypes import wintypes
+
+from natterpad.windows import strokes
+from natterpad.windows.typer import Typer, _send, _tap
+from natterpad.windows.winapi import (
+    LRESULT, WM_KEYDOWN, WM_KEYUP, WNDCLASSW, kernel32, user32,
+)
+
+_WM_CHAR = 0x0102
+_PM_REMOVE = 1
+_CAPS_LOCK = 0x14, 0x3A
+_TOPMOST = 0x00000008
+_VISIBLE_WINDOW = 0x10CF0000
+_WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+user32.DefWindowProcW.restype = LRESULT
+user32.DefWindowProcW.argtypes = wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+
+
+class HoardingWindow:
+    """Fetches all the key presses there are, then reads them, then is busy for a while."""
+
+    def __init__(self, busy):
+        self._busy = busy
+        self._heard = []
+        self._opened = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        self._opened.wait(5)
+
+    def text(self):
+        """What has arrived, once nothing more does."""
+        before = None
+        while before != len(self._heard):
+            before = len(self._heard)
+            time.sleep(0.5)
+        return "".join(self._heard)
+
+    def close(self):
+        self._busy = None
+        self._thread.join(5)
+
+    def _on_message(self, window, message, first, second):
+        if message == _WM_CHAR:
+            self._heard.append(chr(first))
+            return 0
+        return user32.DefWindowProcW(window, message, first, second)
+
+    def _run(self):
+        procedure = _WNDPROC(self._on_message)
+        kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{id(self)}",
+                         hInstance=kernel32.GetModuleHandleW(None))
+        user32.RegisterClassW(ctypes.byref(kind))
+        self.window = user32.CreateWindowExW(_TOPMOST, kind.lpszClassName, "hoarding", _VISIBLE_WINDOW, 50, 50, 400,
+                                             200, None, None, None, None)
+        user32.SetForegroundWindow(self.window)
+        self._opened.set()
+        message = wintypes.MSG()
+        while self._busy is not None:
+            keys = []
+            while user32.PeekMessageW(ctypes.byref(message), None, 0, 0, _PM_REMOVE):
+                if message.message in (WM_KEYDOWN, WM_KEYUP):
+                    keys.append(wintypes.MSG.from_buffer_copy(message))
+                else:
+                    user32.DispatchMessageW(ctypes.byref(message))
+            for key in keys:
+                user32.TranslateMessage(ctypes.byref(key))
+                user32.DispatchMessageW(ctypes.byref(key))
+            time.sleep(self._busy or 0)
+        user32.DestroyWindow(self.window)
+
+
+class HoardingWindowTest(unittest.TestCase):
+    def open(self, busy):
+        window = HoardingWindow(busy)
+        self.addCleanup(window.close)
+        time.sleep(0.5)
+        self.assertEqual(user32.GetForegroundWindow(), window.window, "the test window is not in front")
+        return window
+
+    def test_every_character_arrives(self):
+        text = "Testing 1, 2. Hello, I'm at NASA! It costs £5: \"café\" (OK?) "
+        for busy in 0.001, 0.015, 0.05:
+            with self.subTest(busy=busy):
+                window = self.open(busy)
+                Typer().type(text)
+                self.assertEqual(window.text(), text)
+                window.close()
+
+    def test_caps_lock_changes_nothing(self):
+        window = self.open(0.001)
+        _send(_tap(*_CAPS_LOCK))
+        self.addCleanup(_send, _tap(*_CAPS_LOCK))
+        time.sleep(0.3)
+        Typer().type("Quite calm. ")
+        self.assertEqual(window.text(), "Quite calm. ")
+
+    def test_ordinary_letters_have_their_own_keys(self):
+        keys = strokes.plain_keys("abc xyz H")
+        self.assertEqual(set(keys), set("abc xyz"))
+        self.assertEqual(keys["a"][0], ord("A"))
+
+
+if __name__ == "__main__":
+    unittest.main()

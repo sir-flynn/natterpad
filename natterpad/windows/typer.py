@@ -5,6 +5,7 @@ import time
 
 from ..desktop.typer import RememberingTyper
 from .focus import WindowsFocus, held_modifiers, shift_held
+from .strokes import plain_keys, wait_until_read
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
 
 log = logging.getLogger(__name__)
@@ -20,7 +21,16 @@ class Typer(RememberingTyper):
         super().__init__(WindowsFocus())
 
     def _send_text(self, text: str) -> None:
-        _send([event for char in text for event in _tap(scan=ord(char), flags=KEYEVENTF_UNICODE)])
+        keys = plain_keys(text)
+        events: list[INPUT] = []
+        for char in text:
+            if char in keys:
+                events += _tap(*keys[char])
+                continue
+            _send(events)
+            wait_until_read()
+            events = _tap(scan=ord(char), flags=KEYEVENTF_UNICODE)
+        _send(events)
 
     def _send_backspaces(self, count: int) -> None:
         _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])
