@@ -6,7 +6,7 @@ from .keypad_link import Exchange, pack, unpack
 
 _QUESTION = bytes((0x01, 0x01, 0x02, 0x01))
 _MILLIVOLTS = range(2500, 5001)  # what a lithium battery can plausibly have
-LOW, NEARLY_EMPTY = 10, 5  # percent
+LOW, NEARLY_EMPTY = 10, 5  # percent; the keypad was only ever seen to report whole tens
 
 
 class Battery(NamedTuple):
@@ -22,10 +22,6 @@ class Battery(NamedTuple):
     @property
     def low(self) -> bool:
         return self.percent <= LOW and not self.charging
-
-    @property
-    def nearly_empty(self) -> bool:
-        return self.percent <= NEARLY_EMPTY and not self.charging
 
     @property
     def time_left(self) -> str:

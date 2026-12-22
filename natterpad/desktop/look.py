@@ -12,14 +12,14 @@ class Look(Enum):
     LISTENING = auto()
     PROBLEM = auto()
     CHARGING = auto()
-    EMPTY = auto()  # nearly
+    EMPTY = auto()  # or nearly
 
 
 def with_battery(look: Look, battery: Battery | None) -> Look:
     """Whatever the toad is doing is more important than the battery."""
     if look is not Look.READY or not battery:
         return look
-    return Look.CHARGING if battery.charging else Look.EMPTY if battery.nearly_empty else look
+    return Look.CHARGING if battery.charging else Look.EMPTY if battery.low else look
 
 
 class Status(Protocol):

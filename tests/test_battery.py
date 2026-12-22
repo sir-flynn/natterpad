@@ -79,7 +79,7 @@ class ChargeTest(unittest.TestCase):
             self.assertEqual(str(level), text)
 
     def test_the_toad_shows_it_only_when_it_has_nothing_better_to_do(self):
-        for level, look in ((None, Look.READY), (Battery(6, False), Look.READY), (Battery(5, False), Look.EMPTY),
+        for level, look in ((None, Look.READY), (Battery(11, False), Look.READY), (Battery(10, False), Look.EMPTY),
                               (Battery(5, True), Look.CHARGING)):
             self.assertIs(with_battery(Look.READY, level), look)
             self.assertIs(with_battery(Look.LISTENING, level), Look.LISTENING)

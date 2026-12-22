@@ -164,7 +164,7 @@ The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0
 journalctl --user -u natterpad -f
 ```
 
-**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 5% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
+**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
 
 Ubuntu and KDE show such icons by themselves. On GNOME elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without anything to show it, dictation works as usual. The icon has been tried on GNOME, but not on KDE or other desktops yet.
 
@@ -197,7 +197,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 5% or less, and it holds a lightning bolt while that is charging. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon for the [most used ones](#settings), or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
