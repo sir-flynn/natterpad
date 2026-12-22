@@ -2,9 +2,11 @@
 import ctypes
 import logging
 import time
+from itertools import takewhile
 
 from ..desktop.typer import RememberingTyper
 from .focus import WindowsFocus, held_modifiers, shift_held
+from .strokes import plain_keys, wait_until_read
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
 
 log = logging.getLogger(__name__)
@@ -19,8 +21,21 @@ class Typer(RememberingTyper):
     def __init__(self) -> None:
         super().__init__(WindowsFocus())
 
-    def _send_text(self, text: str) -> None:
-        _send([event for char in text for event in _tap(scan=ord(char), flags=KEYEVENTF_UNICODE)])
+    def _send_text(self, text: str) -> int:
+        window = user32.GetForegroundWindow()
+        rest = text
+        while rest:
+            keys = plain_keys(rest)  # each time, as the user may have pressed Ctrl meanwhile
+            if rest[0] not in keys:
+                wait_until_read()
+                keys = plain_keys(rest[1:])
+            if user32.GetForegroundWindow() != window:
+                break  # the rest is for when the user comes back
+            count = 1 + sum(1 for _ in takewhile(keys.__contains__, rest[1:]))
+            first = _tap(*keys[rest[0]]) if rest[0] in keys else _tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE)
+            _send([*first, *(event for char in rest[1:count] for event in _tap(*keys[char]))])
+            rest = rest[count:]
+        return len(text) - len(rest)
 
     def _send_backspaces(self, count: int) -> None:
         _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])

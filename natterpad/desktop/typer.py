@@ -28,7 +28,8 @@ class RememberingTyper(ABC):
         self._focus = focus
 
     @abstractmethod
-    def _send_text(self, text: str) -> None: ...
+    def _send_text(self, text: str) -> int:
+        """How many characters were sent."""
 
     @abstractmethod
     def _send_backspaces(self, count: int) -> None: ...
@@ -40,12 +41,13 @@ class RememberingTyper(ABC):
     def _send_enter(self) -> bool:
         """False if a held key is in the way, and nothing was sent."""
 
-    def type(self, text: str) -> None:
+    def type(self, text: str) -> int:
         text = typeable(text)
         with self._lock:
             self._follow_window()
-            self._typed += text
-            self._send_text(text)
+            sent = self._send_text(text)
+            self._typed += text[:sent]
+            return sent
 
     def backspace(self, count: int) -> None:
         with self._lock:

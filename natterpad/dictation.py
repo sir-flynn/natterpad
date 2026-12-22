@@ -29,7 +29,8 @@ class Typer(Protocol):
     def typeable(self, text: str) -> str:
         """The characters that will actually be sent. One Backspace deletes each of them."""
 
-    def type(self, text: str) -> None: ...
+    def type(self, text: str) -> int:
+        """How many of the characters were typed. Fewer than all if the window changed meanwhile."""
 
     def backspace(self, count: int) -> None: ...
 
@@ -311,8 +312,7 @@ class Dictation:
     def _type_next_word(self, rec: Recording) -> None:
         """Whole words, so that Cancel never finds half of one."""
         added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
-        self._typer.type(added)
-        rec.screen += added
+        rec.screen += added[:self._typer.type(added)]
         rec.typed_at = self._typed_at = time.monotonic()
 
     def _can_delete(self, rec: Recording) -> bool:

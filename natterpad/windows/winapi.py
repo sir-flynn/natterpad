@@ -14,6 +14,7 @@ ULONG_PTR = ctypes.c_size_t
 HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
 WH_KEYBOARD_LL = 13
+WM_NULL = 0x0000
 WM_CLOSE = 0x0010
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
@@ -29,6 +30,8 @@ GA_ROOT = 2
 VK_ESCAPE = 0x1B
 
 THREAD_PRIORITY_TIME_CRITICAL = 15
+
+SMTO_ABORTIFHUNG = 2
 
 INPUT_KEYBOARD = 1
 KEYEVENTF_KEYUP = 0x0002
@@ -74,6 +77,12 @@ DPI_PER_MONITOR_AWARE_V2 = -4
 class KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD), ("flags", wintypes.DWORD),
                 ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", wintypes.HWND),
+                ("hwndFocus", wintypes.HWND), ("hwndCapture", wintypes.HWND), ("hwndMenuOwner", wintypes.HWND),
+                ("hwndMoveSize", wintypes.HWND), ("hwndCaret", wintypes.HWND), ("rcCaret", wintypes.RECT)]
 
 
 class KEYBDINPUT(ctypes.Structure):
@@ -144,6 +153,14 @@ _declare(user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
 _declare(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
 _declare(user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32.GetAsyncKeyState, wintypes.SHORT, ctypes.c_int)
+_declare(user32.GetKeyState, wintypes.SHORT, ctypes.c_int)
+_declare(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
+_declare(user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+_declare(user32.VkKeyScanExW, wintypes.SHORT, wintypes.WCHAR, wintypes.HKL)
+_declare(user32.MapVirtualKeyExW, wintypes.UINT, wintypes.UINT, wintypes.UINT, wintypes.HKL)
+_declare(user32.GetGUIThreadInfo, wintypes.BOOL, wintypes.DWORD, ctypes.POINTER(GUITHREADINFO))
+_declare(user32.SendMessageTimeoutW, LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+         wintypes.UINT, wintypes.UINT, ctypes.c_void_p)
 _declare(user32.MessageBoxW, ctypes.c_int, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
 _declare(kernel32.CreateFileW, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
          wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)

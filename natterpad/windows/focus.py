@@ -34,9 +34,7 @@ class WindowsFocus:
         return not self.is_terminal(self.window())
 
     def is_terminal(self, window: str) -> bool:
-        name = ctypes.create_unicode_buffer(256)
-        user32.GetClassNameW(int(window or 0), name, len(name))
-        return name.value in _TERMINAL_CLASSES
+        return class_name(int(window or 0)) in _TERMINAL_CLASSES
 
 
 class MousePointer:
@@ -48,6 +46,12 @@ class MousePointer:
         point = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(point))
         return _identity(user32.GetAncestor(user32.WindowFromPoint(point), GA_ROOT))
+
+
+def class_name(window: int | None) -> str:
+    name = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(window, name, len(name))
+    return name.value
 
 
 def held_modifiers() -> list[int]:
