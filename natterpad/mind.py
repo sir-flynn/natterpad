@@ -1,0 +1,75 @@
+"""How somebody's thoughts flow today, next to their own usual day. It compares, and never diagnoses."""
+from datetime import date, timedelta
+from statistics import mean, pstdev
+from typing import NamedTuple
+
+from .summary import per
+from .thinking import SPAN
+
+NEEDED = 3  # days before there is anything usual
+_PHRASES = 10  # on a day, for it to say something
+_WINDOW = 28  # days that make up what is usual
+_LEAST_SPREAD = 0.15  # of the usual, so that very even days don't make a small change look large
+_MOST = 2.0  # spreads from the usual
+_POINTS = 20  # for each spread
+
+
+class Measure(NamedTuple):
+    name: str
+    unit: str
+    more_is_flow: bool
+
+
+PACE, FLOW, PAUSES, VARIETY = MEASURES = (
+    Measure("Pace", "{:.0f} words a minute", True), Measure("Flow", "{:.0f} words in one go", True),
+    Measure("Thinking pauses", "{:.1f} s between phrases", False),
+    Measure("Variety", f"{{:.0f}} of {SPAN} words differ", True))
+
+
+class Day(NamedTuple):
+    when: date
+    phrases: int
+    words: int
+    values: dict[Measure, float]  # those that were measured
+
+
+class Reading(NamedTuple):
+    """One day, next to the others."""
+    day: Day
+    usual: dict[Measure, float]
+    lean: dict[Measure, float]  # how far towards flow each is from the usual, from -_MOST to _MOST
+    score: int  # 50 on a usual day
+
+
+def measured_days(data: dict, today: date) -> list[Day]:
+    """Those of the last weeks on which enough was said, oldest first."""
+    first = (today - timedelta(days=_WINDOW - 1)).isoformat()
+    return [_day(date.fromisoformat(name), counts) for name, counts in sorted(data["days"].items())
+            if first <= name <= today.isoformat() and counts.get("phrases", 0) >= _PHRASES]
+
+
+def _day(when: date, counts: dict) -> Day:
+    def of(name: str) -> float:
+        return counts.get(name, 0)
+    shares = {PACE: (60 * of("typed"), of("seconds")), FLOW: (of("typed"), of("phrases")),
+              PAUSES: (of("gap_seconds"), of("gaps")), VARIETY: (of("different"), of("spans"))}
+    values = {measure: per(*share) for measure, share in shares.items() if share[1]}
+    return Day(when, of("phrases"), of("typed"), values)
+
+
+def read(days: list[Day]) -> list[Reading]:
+    """Each day next to all of the others. Empty until there are enough of them."""
+    return [_read(day, [other for other in days if other is not day]) for day in days] if len(days) >= NEEDED else []
+
+
+def _read(day: Day, others: list[Day]) -> Reading:
+    usual, lean = {}, {}
+    for measure, value in day.values.items():
+        known = [other.values[measure] for other in others if measure in other.values]
+        if len(known) < NEEDED - 1:
+            continue
+        usual[measure] = mean(known)
+        spread = max(pstdev(known), _LEAST_SPREAD * usual[measure]) or 1.0
+        away = (value - usual[measure]) / spread
+        lean[measure] = max(-_MOST, min(_MOST, away if measure.more_is_flow else -away))
+    return Reading(day, usual, lean, round(50 + _POINTS * (mean(lean.values()) if lean else 0)))

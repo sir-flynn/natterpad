@@ -9,7 +9,7 @@ from .. import settings
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .settings_image import draw_settings
-from .stats_screen import draw_saved
+from .stats_screen import draw_mind_saved, draw_saved
 from .stats_tips import Tip
 from .typing_speed import change_typing_speed
 
@@ -28,12 +28,13 @@ class Screen(NamedTuple):
 
 
 def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "") -> Screen:
-    """problem is why the last click had no effect. Only the settings have clicks that can fail."""
+    """problem is why the last click had no effect."""
     if page is Page.STATS:
         picture, text, tips = draw_saved(fonts, scale)
         clicks = []
     else:
-        picture, text, clicks = draw_settings(fonts, scale, problem)
+        draw = draw_mind_saved if page is Page.MIND else draw_settings
+        picture, text, clicks = draw(fonts, scale, problem)
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
     tabs = draw_tabs(canvas, page)

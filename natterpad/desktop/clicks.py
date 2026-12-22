@@ -15,6 +15,7 @@ Area = tuple[float, float, float, float]  # left, top, right and bottom
 
 class Page(StrEnum):
     STATS = "stats"
+    MIND = "mind"
     SETTINGS = "settings"
 
 

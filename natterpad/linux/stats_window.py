@@ -24,7 +24,7 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 _BARS = 100  # points, more than the title bar and the desktop's own bars need
 _CHECK_MS = 250
 _PAUSE = 0.5  # seconds between drawings, as each one keeps a processor busy while somebody talks
-_PAGES = ("stats", "settings")
+_PAGES = ("stats", "mind", "settings")
 
 
 class Details(Gtk.Widget):
