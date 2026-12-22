@@ -12,10 +12,11 @@ from natterpad.transcriber import Review
 
 
 class WorkerLogTest(unittest.TestCase):
-    def finish(self, seconds, heard=""):
+    def finish(self, seconds, heard="", held=0.2):
         """What is logged for a phrase whose key was let go a while ago."""
         samples = np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
-        rec = SimpleNamespace(aborted=False, released=True, released_at=time.monotonic() - 1, text="", screen="",
+        released = time.monotonic() - 1
+        rec = SimpleNamespace(aborted=False, released=True, pressed_at=released - held, released_at=released, text="", screen="",
                               samples=lambda: samples, stop=lambda: None)
         transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review(heard, 1, 0))
         with self.assertLogs("natterpad.worker", "INFO") as logs:
@@ -30,8 +31,13 @@ class WorkerLogTest(unittest.TestCase):
     def test_says_when_the_key_was_only_tapped(self):
         self.assertEqual(self.finish(0.1), ["INFO:natterpad.worker:the talk key was let go too soon for a phrase"])
 
-    def test_says_nothing_about_words(self):
-        self.assertEqual(self.finish(2, "Something private."), [])
+    def test_says_when_the_microphone_sent_too_little(self):
+        self.assertEqual(self.finish(0.1, held=15), ["WARNING:natterpad.worker:the key was held for 15.0s, "
+                                                     "but the microphone sent only 0.1s of sound"])
+
+    def test_says_how_long_the_words_took_but_not_which(self):
+        self.assertEqual(self.finish(2, "Something private."), [
+            "INFO:natterpad.worker:2.0s of sound; its words were ready 1.0s after the key was let go"])
 
 
 if __name__ == "__main__":

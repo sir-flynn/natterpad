@@ -48,6 +48,7 @@ class Recording:
     """One push-to-talk utterance. Raw PCM is readable while the key is still held."""
 
     def __init__(self, open_source: Callable[[Callable[[bytes], None]], AudioSource]) -> None:
+        self.pressed_at = time.monotonic()
         self.released_at = 0.0
         self.text = ""  # what the phrase should show
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
