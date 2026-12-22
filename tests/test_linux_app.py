@@ -22,10 +22,13 @@ class RoomTest(unittest.TestCase):
     def test_the_notice_goes_once_there_is_room(self):
         for shows_words in (True, False):
             sessions, popup = mock.Mock(**{"show_again.return_value": shows_words}), mock.Mock()
-            show_room(sessions, popup, "Close an app")
+            tray = mock.Mock()
+            show_room(sessions, popup, tray, "Close an app")
+            tray.change.assert_called_with(problem="Close an app")
             popup.show.assert_called_once()
             popup.hide.assert_not_called()
-            show_room(sessions, popup, None)
+            show_room(sessions, popup, tray, None)
+            tray.change.assert_called_with(problem="")
             self.assertEqual(popup.hide.called, not shows_words, "the pop-up is not for words in live mode")
 
 

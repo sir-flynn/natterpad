@@ -50,10 +50,10 @@ jobs:
           enable-cache: false  # a cache would let one job change what another one ships
       # The tests do not need the CUDA libraries, which are very large.
       - run: uv sync --no-install-package nvidia-cublas-cu12 --no-install-package nvidia-cudnn-cu12
-      - name: Install a hidden screen and GTK, to test the real pop-up
+      - name: Install a hidden screen, GTK and D-Bus, to test the real pop-up and tray icon
         if: runner.os == 'Linux'
         shell: bash
-        run: sudo apt-get update -qq && sudo apt-get install -qq --no-install-recommends xvfb python3-gi gir1.2-gtk-3.0
+        run: sudo apt-get update -qq && sudo apt-get install -qq --no-install-recommends xvfb python3-gi gir1.2-gtk-3.0 dbus-daemon
       - name: Run the tests
         shell: bash
         run: |

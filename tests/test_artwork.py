@@ -11,7 +11,7 @@ from natterpad.desktop.look import Look
 
 try:
     from PIL import Image, ImageChops
-except ImportError:  # Linux has no icon of its own, so it does not install Pillow
+except ImportError:  # Linux draws its icon without Pillow
     Image = None
 else:
     from natterpad.desktop.icon import draw_app_icon, draw_icon

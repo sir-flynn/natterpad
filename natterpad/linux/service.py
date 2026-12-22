@@ -1,4 +1,5 @@
-"""The systemd service, as far as an update needs to know about it."""
+"""The systemd service, as far as updates and the tray menu need to know about it."""
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -19,6 +20,19 @@ def is_installed(folder: Path) -> bool:
 
 def is_running() -> bool:
     return _show("ActiveState") in ("active", "activating")
+
+
+def is_this_process() -> bool:
+    """False if this copy was started by hand."""
+    try:
+        return _show("MainPID") == str(os.getpid())
+    except (OSError, UpdateError):
+        return False
+
+
+def stop() -> None:
+    """Until the next login, or `natterpad restart`."""
+    _systemctl("stop", "natterpad")
 
 
 def restart() -> None:

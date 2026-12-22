@@ -114,7 +114,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
-- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
+- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps. The [icon in the top bar](#install-on-linux) needs `python3-gi` too.
 
 Dictation is in English only.
 
@@ -158,6 +158,10 @@ The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0
 ```bash
 journalctl --user -u natterpad -f
 ```
+
+**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
+
+Ubuntu and KDE show such icons by themselves. On GNOME elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without anything to show it, dictation works as usual. The icon has been tried on GNOME, but not on KDE or other desktops yet.
 
 ### Update from VibeKey
 
@@ -281,9 +285,10 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `light-level` | `high` | Brightness when `lights` is `on`: `low`, `high` or `max`, which is far brighter and uses more of the battery. Not on the Mac yet |
 | `talk-light` | `off` | `on` makes the lights as bright as `max` when you start to dictate, and sets them back a minute after your last phrase, when `lights` is `on`. The keypad seems to store each change, which could wear out its memory for good, and nobody knows how soon. If Natterpad stops while they are bright, they stay so until it next starts. Not on the Mac yet |
 | `dial` | `word` | Linux only. How far one click of the knob moves the cursor: `word` or `letter`. The arrow keys on your keyboard are not changed |
+| `tray` | `on` | Linux only. Show the toad in the [top bar](#install-on-linux) |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
-**Names** with symbols such as `&` are safer added with **Edit names** in the Windows tray menu than from PowerShell.
+**Names** with symbols such as `&` are safer added with **Edit names** in the menu of the Windows icon than from PowerShell.
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 
@@ -316,7 +321,7 @@ This has not been tried with a real keypad on Windows yet.
 
 Linux and Windows only. It is not on the Mac yet.
 
-A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the Windows tray menu. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
+A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, but never more often than that. If the keypad doesn't answer, it is asked again after the next phrase.
 
 If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
@@ -328,7 +333,7 @@ Linux and Windows only. When you reach 1,000 words in a day, a small pop-up cong
 
 Natterpad tells you once about each new version, and installs nothing until you ask for it:
 
-- **Linux:** run `natterpad update`. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If that fails, the old version is put back. If Natterpad runs as a service, that includes a new version that doesn't start. It refuses to touch a folder with your own changes in it, and asks for your password only if the release changes what `install.sh` sets up.
+- **Linux:** run `natterpad update`, or click the toad in the top bar and choose **Update to** the new version, which runs it in a terminal. It moves this folder to the new release, runs `uv sync --locked` and restarts Natterpad. If that fails, the old version is put back. If Natterpad runs as a service, that includes a new version that doesn't start. It refuses to touch a folder with your own changes in it, and asks for your password only if the release changes what `install.sh` sets up.
 - **Windows and Mac:** click Natterpad's icon and choose **Update to** the new version. If it isn't there, choose **Check for updates** first. On a Mac you then have to [allow the permissions again](#install-on-a-mac).
 
 Dictation pauses while the new version is put in place. Your settings, names, stats and speech model are kept.

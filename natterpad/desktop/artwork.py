@@ -1,11 +1,14 @@
 """The shapes of the toad and the microphone, as plain numbers. Everything is in a 64 by 64 square.
 
-The icons draw them with Pillow, and docs/images/generate.py writes them as SVG.
+The icons draw them with Pillow, or on Linux with NumPy, and docs/images/generate.py writes them as SVG.
 """
 from typing import NamedTuple
 
 from ..palette import ALARM, ASLEEP, EYE, LEAF, MOSS, POND, STRIPE, THROAT
 from .look import Look
+
+GRID = 64  # the square that the shapes are drawn in
+_BEND = 24  # straight pieces in each curve
 
 Point = tuple[float, float]
 
@@ -86,3 +89,19 @@ MICROPHONE: tuple[Shape, ...] = (
     Curve((13, 30), (((13, 55), (51, 55), (51, 30)),), POND, 6.5),
     Curve((32, 49), (((32, 58),),), POND, 6.5),
 )
+
+
+def curve_points(curve: Curve) -> list[Point]:
+    """The corners of the straight pieces that stand in for it."""
+    points = [curve.start]
+    for step in curve.steps:
+        if len(step) == 1:
+            points.append(step[0])
+            continue
+        corners = (points[-1], *step)
+        for part in range(1, _BEND + 1):
+            t = part / _BEND
+            weights = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
+            points.append(tuple(sum(weight * corner[axis] for weight, corner in zip(weights, corners))
+                                for axis in (0, 1)))
+    return points

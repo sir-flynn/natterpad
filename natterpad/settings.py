@@ -118,6 +118,7 @@ if not MACOS:  # the Mac app can't talk to the keypad yet
                                       "brightness when lights is on: low, high or max")
     SETTINGS["talk-light"] = Setting("off", _switch, "brighter lights while you dictate, when lights is on")
 if not WINDOWS and not MACOS:  # those take a whole phrase at once, and can't tell the dial from other arrow keys
+    SETTINGS["tray"] = Setting("on", _switch, "show the toad in the top bar or near the clock")
     SETTINGS["dial"] = Setting("word", _one_of("word", "letter"), "how far one click of the dial moves the cursor")
     SETTINGS["typing-speed"] = Setting("normal", _one_of("normal", "fast"), "fast may lose letters in slow apps")
 

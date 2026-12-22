@@ -117,12 +117,13 @@ class LinuxTest(SettingsCase):
         self.assertFalse(keypad._handle_key(e.KEY_ENTER, 1), "Shift+Enter starts a new line")
 
     def test_a_bad_model_keeps_the_old_one(self):
-        transcriber, sessions, popup = mock.Mock(), mock.Mock(), mock.Mock()
+        transcriber, sessions, popup, tray = (mock.Mock() for _ in range(4))
         with mock.patch.object(app, "load_model", side_effect=RuntimeError("no such model")), \
                 self.assertLogs("natterpad", "ERROR"):
-            self.assertTrue(app.change_model(transcriber, sessions, popup))
+            self.assertTrue(app.change_model(transcriber, sessions, popup, tray))
         transcriber.use.assert_not_called()
         popup.show.assert_called_once()
+        self.assertEqual(tray.change.call_args.kwargs["loading"], "", "it is ready again")
 
 
 if __name__ == "__main__":

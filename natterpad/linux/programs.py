@@ -1,0 +1,44 @@
+"""Opens files and terminals for the tray menu."""
+import shutil
+import subprocess
+from pathlib import Path
+
+_COMMAND = Path(__file__).resolve().parents[2] / "run.sh"
+# How each terminal takes a command. The first two are whichever one the user prefers.
+_TERMINALS = (("xdg-terminal-exec",), ("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("ptyxis", "--"),
+              ("konsole", "-e"), ("xfce4-terminal", "-x"), ("foot",), ("kitty",), ("alacritty", "-e"), ("xterm", "-e"))
+_THEN_WAIT = '"$@"; printf "\\nPress Enter to close this window."; read -r _'
+_THEN_STAY = '"$@"; exec "${SHELL:-sh}"'
+
+
+def open_file(target: str, token: str) -> None:
+    """A file or a web page, in whichever program the user has chosen for it."""
+    _launch(token, "xdg-open", target)
+
+
+def open_command(name: str, token: str, stay: bool = False) -> None:
+    """Runs `natterpad NAME` in a terminal, which then waits for Enter, or for more commands."""
+    _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(_COMMAND), name)
+
+
+def open_log(token: str) -> None:
+    _open_terminal(token, "journalctl", "--user", "--unit=natterpad", "--pager-end")
+
+
+def _open_terminal(token: str, *command: str) -> None:
+    terminal = next((terminal for terminal in _TERMINALS if shutil.which(terminal[0])), None)
+    if not terminal:
+        raise OSError("no terminal app was found")
+    _launch(token, *terminal, *command)
+
+
+def _launch(token: str, *command: str) -> None:
+    """As a unit of its own. Inside our service, it would end when that restarts, and could not use sudo.
+
+    KillMode=process leaves a browser or editor open when the program that started it has ended.
+    """
+    result = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--property=KillMode=process",
+                             *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), "--", *command],
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise OSError(f"{command[0]} could not be opened: {result.stderr.strip()}")
