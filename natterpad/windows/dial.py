@@ -53,17 +53,19 @@ class Dial:
             user32.DispatchMessageW(ctypes.byref(message))
 
     def _turned(self, message: wintypes.MSG) -> None:
-        """Take all the clicks there are at once, as their letters have all been moved by already."""
         window = user32.GetForegroundWindow()
         clicks = _read(message.lParam)
-        while user32.PeekMessageW(ctypes.byref(message), None, WM_INPUT, WM_INPUT, PM_REMOVE):
-            clicks += _read(message.lParam)
+        if not clicks:
+            return
 
         def move() -> None:
-            if user32.GetForegroundWindow() == window and not (held_modifiers() or shift_held()):
-                move_by_words(clicks)
-        if clicks:
-            self._between_keys(move)
+            """Take all the clicks there are by now at once, as their letters have all been moved by already."""
+            total = clicks
+            while user32.PeekMessageW(ctypes.byref(message), None, WM_INPUT, WM_INPUT, PM_REMOVE):
+                total += _read(message.lParam)
+            if total and user32.GetForegroundWindow() == window and not (held_modifiers() or shift_held()):
+                move_by_words(total)
+        self._between_keys(move)
 
 
 def _listen(window: int, wanted: bool) -> None:

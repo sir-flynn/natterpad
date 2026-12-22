@@ -108,6 +108,18 @@ class DialTest(unittest.TestCase):
         self.pump(0.5)
         self.assertEqual(self.box.index("insert"), "1.4")
 
+    def test_a_click_that_comes_during_the_wait_counts_too(self):
+        self.put(len(_TEXT))
+        with mock.patch.object(typer, "OWN_KEYS", 0):
+            click = typer._arrow(VK_LEFT)
+        with self.typing:
+            typer._send(click)
+            time.sleep(0.03)
+            typer._send(click)
+            time.sleep(0.03)
+        self.pump(0.5)
+        self.assertEqual(self.box.index("insert"), "1.8")
+
     def test_nothing_lands_in_the_middle_of_typing(self):
         self.put(10)
         with self.typing:
