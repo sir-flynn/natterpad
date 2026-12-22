@@ -33,7 +33,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 >
 > *Flynn, who makes Natterpad*
 
-Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. This works between windows, not between tabs or panes of one window: there, wait until your words are typed.
+Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. That needs a window for each agent: tabs and panes of one window aren't told apart, so wait there until your words are typed. With [live typing](#live-typing), always wait, as starting a phrase in another window drops what is left of the last one.
 
 ## Features
 
@@ -194,7 +194,7 @@ This replaces the old service and `vibekey` command, and moves your settings, na
 
 ## Install on Windows
 
-For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, and used with a real keypad on one computer so far. It has **not been tried with an NVIDIA GPU** yet.
+For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, and used with a real keypad on one computer so far. That one has an NVIDIA GPU, which it used.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-Setup-<version>.exe`.
@@ -336,7 +336,7 @@ Your words appear in a small window at the bottom of the screen instead of where
 - You can start the next phrase while the last one is still being typed. It is stacked above it, and they are typed in order. The toad's throat has a yellow edge while it listens, which swells with your voice so that you can see it hears you, even in a whisper, and meanwhile the phrases waiting are lighter green.
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less. While charging it is green with a lightning bolt, and the time until it is full is under it.
 
-This has not been tried with a real keypad on Windows yet.
+Nobody has confirmed yet that the pop-up works well with a real keypad on Windows.
 
 ### Live typing
 
@@ -374,7 +374,7 @@ While the keypad charges, the battery in the pop-up has a lightning bolt, with a
 
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, or every minute while charging. The keypad doesn't say when it will be full, so that time is an estimate: from a charge that we measured, corrected by how fast yours goes. If the keypad doesn't answer, it is asked again after the next phrase.
 
-If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level works with a real keypad on Linux, but has not been tried with one on Windows yet. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
+If you installed on Linux before this was added, run `./install.sh` again to allow it. Reading the level has worked with a real keypad on Linux and Windows. The way to talk to the keypad was worked out by [OpenVibeKey](https://github.com/palaemonboy/OpenVibeKey).
 
 ### Milestones
 
