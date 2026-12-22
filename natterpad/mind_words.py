@@ -16,7 +16,7 @@ _SAID = {  # when it leans towards flow, and when it leans away
 _DRIVERS = {PACE: ("faster talking", "slower talking"), FLOW: ("longer phrases", "shorter phrases"),
             PAUSES: ("shorter pauses", "longer pauses"), VARIETY: ("more varied words", "words that you repeat")}
 _TREND_DAYS, _LINK_DAYS = 7, 10  # the fewest that can show one
-_CHANCE = 0.005  # so low because people look every day: a false trend shows up in 1 of 20 months, or 1 of 5 at worst
+_CHANCE = 0.005  # so low because people look every day: 1 in 20 see a false one in a month, 1 in 5 if days are alike
 
 
 def title(score: int) -> str:

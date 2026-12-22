@@ -35,13 +35,14 @@ def respell(text: str, before: str = ".") -> str:
     language = get("language")
     pairs = _pairs(language)
     names = {word.lower() for name in load_names() for word in _LETTERS.findall(name)}
+
     def change(match: re.Match[str]) -> str:
         nonlocal before
         word, last = match.group(), before
         before = word
         if _NO_PROSE.search(word):
             return word
-        first = last.rstrip("\"'”’)")[-1:] in {".", "?", "!"} and not _TITLE.match(text, match.end())
+        first = _ends(last) and (_ends(word) or not _TITLE.match(text, match.end()))
         return _LETTERS.sub(lambda part: _change(part.group(), first, last), word)
 
     def _change(part: str, first: bool, last: str) -> str:
@@ -56,6 +57,11 @@ def respell(text: str, before: str = ".") -> str:
         return other if part.islower() else other.upper() if part.isupper() else other.capitalize()
 
     return _WORD.sub(change, text)
+
+
+def _ends(word: str) -> bool:
+    """Whether a sentence ends with it."""
+    return word.rstrip("\"'”’)")[-1:] in {".", "?", "!"}
 
 
 def _by_context(word: str, last: str) -> str | None:

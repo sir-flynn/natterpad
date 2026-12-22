@@ -58,7 +58,9 @@ class SpellingTest(unittest.TestCase):
     def test_names_at_the_start_of_a_sentence_stay(self):
         for text in ("Gray called me.", "Labor Day is near.", "Belize is warm."):
             self.assertEqual(self.spell(text), text)
-        self.check({"The sky is gray.": "The sky is grey.", "Color matters.": "Colour matters."})
+        self.check({"The sky is gray.": "The sky is grey.", "Color matters.": "Colour matters.",
+                    "Theater. We went.": "Theatre. We went.", "“Favorite?” Blue.": "“Favourite?” Blue."})
+        self.assertEqual(self.spell("We snowshoed.", "american"), "We snowshoed.")
 
     def test_the_word_before_it_decides(self):
         with mock.patch.object(spelling, "get", return_value="english"), \

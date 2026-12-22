@@ -884,7 +884,6 @@ maneuverable manoeuvrable
 maneuvered manoeuvred
 maneuvering manoeuvring
 maneuvers manoeuvres
-mantes mantoes
 marshaled marshalled
 marshaling marshalling
 marveled marvelled
@@ -1453,7 +1452,6 @@ snorkeled snorkelled
 snorkeling snorkelling
 snowplow snowplough
 snowplows snowploughs
-snowshed snowshoed
 socialization socialisation
 socialize socialise
 socialized socialised
@@ -2487,7 +2485,6 @@ manoeuvre maneuver
 manoeuvred maneuvered
 manoeuvres maneuvers
 manoeuvring maneuvering
-mantoes mantes
 marvellous marvelous
 materialisation materialization
 materialise materialize
@@ -2971,7 +2968,6 @@ slenderises slenderizes
 slenderising slenderizing
 snowplough snowplow
 snowploughs snowplows
-snowshoed snowshed
 socialisation socialization
 socialise socialize
 socialised socialized

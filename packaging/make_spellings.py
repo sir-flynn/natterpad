@@ -17,7 +17,8 @@ _TARGET = Path(__file__).parents[1] / "natterpad/spellings.py"
 _NOTICE = '"""British and American spellings. Made by packaging/make_spellings.py. See LICENSE-spellings."""\n'
 _LEFT = {"fagot", "fagots", "faggot", "faggots",  # an insult in one of the two spellings
          "prized", "prised", "whiskey", "whiskeys", "whisky", "whiskies", "naught", "naughts", "nought", "noughts",
-         "asshole", "assholes", "arsehole", "arseholes"}  # these mean, or sound, something else
+         "asshole", "assholes", "arsehole", "arseholes",  # these mean, or sound, something else
+         "snowshed", "snowshoed", "mantes", "mantoes"}  # and these are mistakes in the list
 
 
 def main() -> None:

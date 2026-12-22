@@ -13,7 +13,7 @@ It is made for one keypad, the [Ulanzi Vibe Key AU05](https://www.ulanzi.com/pro
 
 Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
-[Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+[Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Your words appear in [a small box](#the-pop-up) while you hold the key. Let go and the phrase is checked once more, then typed. If you would rather have the words typed as you talk, choose [live typing](#live-typing), which is how it works on a Mac.
 
@@ -51,20 +51,23 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 - **Hears whispering.** Hold the keypad close and [whisper](#can-i-dictate-by-whispering).
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
+- **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
 
 **Everyday use**
 
 - **Works offline,** once the speech model has downloaded.
-- **Shows the battery.** There is an icon in the pop-up, and [a warning](#battery-warning) when it is low.
+- **Shows the battery.** The icon in the pop-up has a lightning bolt while the keypad charges, and says about how long that will take. There is [a warning](#battery) when it is low, and the toad's eyes are crossed out.
 - **Knows your screen.** With several screens on GNOME, the pop-up appears on [the one in use](#the-pop-up).
 - **Changes settings without a restart.**
 - **Counts the time you save.** [Your stats](#your-stats) keep numbers, never words.
+- **Shows your pace as you talk.** A live graph says how many words behind your keyboard would be.
+- **Shows how your thoughts flow.** If you turn it on, [Mind](#your-mind) gives each day a score next to your own usual, and says in plain words what changes.
 - **Leaves your other keys alone.** On Linux only the keypad is captured. On a Mac only F13 and F14 are, and on Windows also Enter while a phrase is on its way.
 
 | | Linux | Windows | Mac |
 | --- | --- | --- | --- |
-| Live typing, names, stats | Yes | Yes | Yes |
+| Live typing, names, spelling, stats and Mind | Yes | Yes | Yes |
 | Confirm waits for your words | Yes | Yes | Not yet |
 | Pop-up, battery icon, warnings and milestones | Yes | Yes | Not yet |
 | Used with a real keypad | Yes | Not yet | Not yet |
@@ -285,7 +288,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `stats` | `on` | Count words and time |
-| `mind` | `off` | Also measure your [pauses and word variety](#your-stats), which needs `stats` to be on |
+| `mind` | `off` | Also measure your [pauses and word variety](#your-mind), which needs `stats` to be on |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
@@ -355,9 +358,11 @@ Natterpad types it as:
 
 To turn it off, run `natterpad settings set email off`.
 
-### Battery warning
+### Battery
 
 Linux and Windows only. It is not on the Mac yet.
+
+While the keypad charges, the battery in the pop-up has a lightning bolt, with about how long it will take beside it. The toad near the clock holds one too. At 10% or less, its eyes are crossed out.
 
 A pop-up warns you when the keypad's battery reaches 10%, and again at 5%. `natterpad battery` shows the level, and so does the menu of Natterpad's icon. You are warned once at each level until you charge it. The level is read when Natterpad starts and then after a phrase or every ten minutes, or every minute while charging. The keypad doesn't say when it will be full, so that time is an estimate: from a charge that we measured, corrected by how fast yours goes. If the keypad doesn't answer, it is asked again after the next phrase.
 
@@ -401,7 +406,11 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, where the numbers go up as you talk. A graph of your pace appears there while you do, with how many words behind your keyboard would be. Point at a speed, a day or an hour there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
+`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, where the numbers go up as you talk. A graph of your pace appears there while you do, with how many words behind your keyboard would be. Point at a speed, a day or an hour there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
+
+<img src="docs/images/stats-window.png" width="830" alt="The Stats page while somebody talks, with made-up numbers: 3 hours 32 minutes saved, speaking at 136 words a minute and typing at 60. A graph of the last 30 seconds says: Your keyboard would be 48 words behind. Below are the words by hour of the day, the phrases and the habits.">
+
+*The numbers in the picture are made up.*
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, in the settings or as below, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.
@@ -427,7 +436,13 @@ natterpad stats --reset   # delete them
 
 Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
 
-**How your thoughts flow** has a page of its own, **Mind**, between the stats and the settings. It gives each day a score from your pace, how much you say in one go, your pauses and your word variety. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It takes a clear change to be called a trend, but it can still be chance. It compares you with yourself, and says nothing about your health.
+### Your mind
+
+**Mind**, the page between the stats and the settings, shows how your thoughts flow. It gives each day a score from your pace, how much you say in one go, your pauses and your word variety. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It takes a clear change to be called a trend, but it can still be chance. It compares you with yourself, and says nothing about your health.
+
+<img src="docs/images/mind-window.png" width="830" alt="The Mind page, with made-up numbers. The score is 70, where 50 is a usual day, inside a round shape that is wider where the day was above the usual. Beside it: The next phrase came sooner, 4.5 seconds between phrases against 7.4 usually. A line of the last two weeks is rising by about 16 points a week, most of all from shorter pauses.">
+
+*The numbers in the picture are made up.*
 
 **Pauses and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you pause and how you vary your words can hint at how you are feeling. Four more numbers are then saved for each day: how many pauses of up to a minute there were between your phrases, how long those were together, how many stretches of 50 words were looked at, and how many different words were in them. To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved. `natterpad stats --reset` deletes it, with all your other stats.
 
@@ -498,7 +513,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
-- With the `mind` setting on, which it isn't by default, [your pauses and word variety](#your-stats) are measured. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
+- With the `mind` setting on, which it isn't by default, [your pauses and word variety](#your-mind) are measured. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. With the pop-up, the phrase waits there even if you dictate in another window meanwhile, and it is already corrected. With live typing, starting a new phrase in another window drops the rest of the old one, and after you come back the final correction happens only in terminals, because clicking back into other apps can move the cursor.
 - The pop-up corrects a phrase before any of it is typed. With live typing, if you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
@@ -532,6 +547,7 @@ Then delete this folder and restart the computer, which removes the remaining ke
 ```bash
 ./run.sh                                  # run in the foreground (stop the service first)
 uv run python -m unittest discover tests  # run the tests
+uv run python -m docs.images.pages        # draw the pictures of the window again (Linux)
 ```
 
 On Windows and Mac, `uv run python -m natterpad` runs it from source. On a Mac, your terminal app then needs the permissions. [CI](.github/workflows/ci.yml) builds the Windows installer with PyInstaller and Inno Setup, and the Mac app with PyInstaller. [RELEASING.md](RELEASING.md) says how to publish a version.
