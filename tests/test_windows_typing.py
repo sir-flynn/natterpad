@@ -9,16 +9,18 @@ if sys.platform != "win32":
     raise unittest.SkipTest("Windows only")
 
 from ctypes import wintypes
+from unittest import mock
 
-from natterpad.windows import strokes
-from natterpad.windows.typer import Typer, _send, _tap
+from natterpad.windows import strokes, typer
+from natterpad.windows.typer import Typer, _key, _send, _tap
 from natterpad.windows.winapi import (
-    LRESULT, WM_KEYDOWN, WM_KEYUP, WNDCLASSW, kernel32, user32,
+    KEYEVENTF_KEYUP, LRESULT, WM_KEYDOWN, WM_KEYUP, WNDCLASSW, kernel32, user32,
 )
 
 _WM_CHAR = 0x0102
 _PM_REMOVE = 1
 _CAPS_LOCK = 0x14, 0x3A
+_CTRL = 0x11, 0x1D
 _TOPMOST = 0x00000008
 _VISIBLE_WINDOW = 0x10CF0000
 _WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -98,11 +100,30 @@ class HoardingWindowTest(unittest.TestCase):
 
     def test_caps_lock_changes_nothing(self):
         window = self.open(0.001)
+        self.assertTrue(strokes.plain_keys("a"))
         _send(_tap(*_CAPS_LOCK))
         self.addCleanup(_send, _tap(*_CAPS_LOCK))
         time.sleep(0.3)
+        self.assertFalse(strokes.plain_keys("a"), "its state was read once and kept")
         Typer().type("Quite calm. ")
         self.assertEqual(window.text(), "Quite calm. ")
+
+    def test_a_key_pressed_meanwhile_makes_no_shortcut(self):
+        self.open(0.001)
+        self.addCleanup(_send, [_key(*_CTRL, KEYEVENTF_KEYUP)])
+        with mock.patch.object(typer, "wait_until_read", lambda: (_send([_key(*_CTRL)]), time.sleep(0.05))):
+            with mock.patch.object(typer, "_tap", wraps=_tap) as taps:
+                Typer().type("aBc")
+        self.assertEqual([bool(call.kwargs) for call in taps.call_args_list], [False, True, True])
+
+    def test_the_rest_of_a_word_stays_out_of_another_window(self):
+        first, others = self.open(0.001), []
+
+        def switch():
+            others.append(self.open(0.001))
+        with mock.patch.object(typer, "wait_until_read", switch), self.assertLogs(typer.log, "WARNING"):
+            Typer().type("abCd")
+        self.assertEqual((first.text(), others[0].text()), ("ab", ""))
 
     def test_ordinary_letters_have_their_own_keys(self):
         keys = strokes.plain_keys("abc xyz H")
