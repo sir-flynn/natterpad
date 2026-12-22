@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from natterpad import worker
 from natterpad.cleanup import append_words, drop_last_word, spell_names
 from natterpad.dictation import Dictation
+from natterpad.sessions import Sessions
 from natterpad.transcriber import phrase_from_words, select_new_words, whole_words
 
 
@@ -92,6 +93,14 @@ class EditTest(unittest.TestCase):
         self.session.finish_job(self.rec)
         self.assertEqual(self.desktop.windows["first"], "Run the tests. \n")
         self.assertFalse(self.session.confirm(), "nothing is on its way, so Enter goes straight to the window")
+
+    def test_our_own_keys_stay_out_of_typing(self):
+        sessions, sent = Sessions(self.session), []
+        self.assertTrue(sessions.between_keys(lambda: sent.append("free"), 0.01))
+        with self.session._typing:
+            self.assertFalse(sessions.between_keys(lambda: sent.append("typing"), 0.01))
+        self.assertTrue(sessions.between_keys(lambda: sent.append("free again"), 0.01))
+        self.assertEqual(sent, ["free", "free again"])
 
     def test_confirm_elsewhere_is_not_held_back(self):
         self.session.add_words(self.rec, "run")

@@ -1,10 +1,8 @@
 """The dial's arrow keys in a real text box, next to the keyboard hook."""
 import queue
 import sys
-import threading
 import time
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 if sys.platform != "win32":
@@ -15,7 +13,9 @@ import tkinter
 from natterpad import settings_watch
 from natterpad.desktop.actions import Action
 from natterpad.dictation import Dictation
+from natterpad.sessions import Sessions
 from natterpad.windows import dial, typer
+from natterpad.windows.focus import WindowsFocus
 from natterpad.windows.key_filter import KeyFilter
 from natterpad.windows.keyboard_hook import KeyboardHook
 from natterpad.windows.winapi import VK_LEFT, VK_RIGHT
@@ -32,8 +32,9 @@ class DialTest(unittest.TestCase):
         cls.word = mock.patch.object(settings_watch, "get", return_value="word").start()
         mock.patch.object(dial, "get", cls.word).start()
         cls.addClassCleanup(mock.patch.stopall)
-        cls.free = threading.Lock()
-        dial.Dial(lambda send: Dictation.between_keys(SimpleNamespace(_typing=cls.free), send, 0.1)).start()
+        live = Dictation(queue.Queue(), typer.Typer(), WindowsFocus(), lambda: None, 10.0)
+        cls.typing, sessions = live._typing, Sessions(live)
+        dial.Dial(lambda send: sessions.between_keys(send, 0.1)).start()
         time.sleep(1.5)  # it looks at the setting once a second
 
     def setUp(self):
@@ -109,7 +110,7 @@ class DialTest(unittest.TestCase):
 
     def test_nothing_lands_in_the_middle_of_typing(self):
         self.put(10)
-        with self.free:
+        with self.typing:
             self.assertEqual(self.turn(VK_LEFT), 9)
 
     def test_the_hook_still_sees_the_keys_of_this_program(self):
