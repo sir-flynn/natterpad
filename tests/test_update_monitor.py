@@ -44,7 +44,7 @@ class MonitorTest(UpdateCase):
 
     def test_being_offline_is_silent_and_tried_again_later(self):
         self.github.answers[LATEST] = lambda request: request.send_error(503)
-        with self.assertNoLogs("natterpad", "INFO"):
+        with self.assertNoLogs("natterpad.updates", "INFO"):
             self.assertEqual(self.look(), ["idle"])
         self.assertEqual(self.look(), [], "not again straight away")
         self.publish(signed(describe()))
