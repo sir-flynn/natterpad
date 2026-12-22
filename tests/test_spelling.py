@@ -55,6 +55,18 @@ class SpellingTest(unittest.TestCase):
         ours = "We use color labs in color."
         self.assertEqual(self.spell(ours, names=("Color Labs",)), ours)
 
+    def test_names_at_the_start_of_a_sentence_stay(self):
+        for text in ("Gray called me.", "Labor Day is near.", "Belize is warm."):
+            self.assertEqual(self.spell(text), text)
+        self.check({"The sky is gray.": "The sky is grey.", "Color matters.": "Colour matters."})
+
+    def test_the_word_before_it_decides(self):
+        with mock.patch.object(spelling, "get", return_value="english"), \
+                mock.patch.object(spelling, "load_names", return_value=()):
+            self.assertEqual(spelling.respell("Organization said", "Health"), "Organization said")
+            self.assertEqual(spelling.respell("meters away", "five"), "metres away")
+        self.check({"New tires.": "New tyres.", "He tires easily.": "He tires easily."})
+
     def test_nothing_else_changes(self):
         for text in ("", "Two  spaces\nand a line. ", "“Yes,” they said… it's 10%!"):
             self.assertEqual(self.spell(text), text)

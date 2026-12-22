@@ -8,15 +8,15 @@ _NOTABLE = 0.5  # spreads from the usual
 _TITLES = ((65, "In full flow"), (55, "Flowing well"), (45, "A usual day"), (35, "Taking your time"),
            (0, "A slower day"))
 _SAID = {  # when it leans towards flow, and when it leans away
-    PACE: ("The words came quickly.", "You took your time."),
-    FLOW: ("Your thoughts ran on.", "You spoke in short bursts."),
-    PAUSES: ("The next thought came quickly.", "You stopped to think for longer."),
-    VARIETY: ("You covered new ground.", "You kept to the same words."),
+    PACE: ("You talked faster.", "You talked slower."),
+    FLOW: ("You said more in one go.", "You said less in one go."),
+    PAUSES: ("The next phrase came sooner.", "You left longer pauses."),
+    VARIETY: ("Your words were more varied.", "You used the same words more often."),
 }
 _DRIVERS = {PACE: ("faster talking", "slower talking"), FLOW: ("longer phrases", "shorter phrases"),
             PAUSES: ("shorter pauses", "longer pauses"), VARIETY: ("more varied words", "words that you repeat")}
 _TREND_DAYS, _LINK_DAYS = 7, 10  # the fewest that can show one
-_TREND_CHANCE, _LINK_CHANCE = 0.1, 0.05
+_CHANCE = 0.005  # so low because people look every day: a false trend shows up in 1 of 20 months, or 1 of 5 at worst
 
 
 def title(score: int) -> str:
@@ -38,13 +38,13 @@ def _compared(measure: Measure, reading: Reading) -> str:
 
 
 def trend_in_words(readings: list[Reading]) -> Insight:
-    """Only a trend that is unlikely to be chance is called one."""
+    """Only what is unlikely to be chance is called a trend."""
     places, scores = [reading.day.when.toordinal() for reading in readings], [reading.score for reading in readings]
     if len(readings) < _TREND_DAYS:
         left = _TREND_DAYS - len(readings)
         return "Too early for a trend.", f"It takes {left} more {'day' if left == 1 else 'days'} of dictation."
     weekly = 7 * slope(places, scores)
-    if chance(places, scores) > _TREND_CHANCE or abs(weekly) < 1:
+    if chance(places, scores) > _CHANCE or abs(weekly) < 1:
         return "No clear trend.", _link(readings) or _best(readings)
     rising = weekly > 0
     return (f"{'Rising' if rising else 'Falling'} by about {abs(weekly):.0f} points a week.",
@@ -60,15 +60,16 @@ def _driver(readings: list[Reading], places: list[int], rising: bool) -> str:
             moves[measure] = slope(*map(list, zip(*known))) * (1 if rising else -1)
     if not moves or max(moves.values()) <= 0:
         return ""
-    return f"Mostly from {_DRIVERS[max(moves, key=moves.get)][not rising]}."
+    return f"Most of all from {_DRIVERS[max(moves, key=moves.get)][not rising]}."
 
 
 def _link(readings: list[Reading]) -> str:
-    words, scores = [reading.day.words for reading in readings], [reading.score for reading in readings]
-    if len(readings) < _LINK_DAYS or chance(words, scores) > _LINK_CHANCE:
+    # The number of words won't do, as longer phrases raise both that and the score.
+    phrases, scores = [reading.day.phrases for reading in readings], [reading.score for reading in readings]
+    if len(readings) < _LINK_DAYS or chance(phrases, scores) > _CHANCE:
         return ""
-    more = slope(words, scores) > 0
-    return f"You flow {'more' if more else 'less'} on days when you dictate more."
+    more = slope(phrases, scores) > 0
+    return f"You flow {'more' if more else 'less'} on days when you dictate more often."
 
 
 def _best(readings: list[Reading]) -> str:

@@ -52,6 +52,13 @@ class PagesTest(unittest.TestCase):
             self.assertEqual(settings.get(name), value)
             self.assertNotIn(("set", name, value), self.actions(Page.SETTINGS))
 
+    def test_the_mind_page_explains_itself_before_it_is_turned_on(self):
+        self.assertIn(("page", "mind"), self.actions(Page.SETTINGS))
+        self.assertNotIn(("set", "mind", "on"), self.actions(Page.SETTINGS))
+        self.assertIn(("set", "mind", "on"), self.actions(Page.MIND))
+        settings.change("mind", "on")
+        self.assertIn(("set", "mind", "off"), self.actions(Page.SETTINGS))
+
     def test_every_setting_on_the_page_exists_somewhere(self):
         known = {"typing-speed", "tray", "lights", "light-level", "talk-light", "dial", *settings.SETTINGS}
         self.assertLessEqual({row.setting for _, rows in settings_image._PANELS for row in rows}, known)

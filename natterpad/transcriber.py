@@ -228,8 +228,9 @@ class Transcriber:
         for segment in segments:
             pieces = ((start + word.start, start + word.end, word.word) for word in segment.words or [])
             words += whole_words(pieces, committed_until)
-        text, committed_until = select_new_words(words, committed_until, duration, final)
-        return respell(text), committed_until
+        text, watermark = select_new_words(words, committed_until, duration, final)
+        before = next((word.strip() for _, end, word in reversed(words) if end <= committed_until + _TYPED), ".")
+        return respell(text, before), watermark
 
     def review(self, audio: np.ndarray) -> Review:
         """One pass over the whole utterance, then punctuation that matches the pauses."""

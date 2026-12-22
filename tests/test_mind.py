@@ -74,29 +74,30 @@ class MindTest(unittest.TestCase):
 
     def test_the_words_match_the_numbers(self):
         said = dict(mind_words.today_in_words(_readings(*[_counts()] * 4, _counts(flow=30, pause=14))[-1]))
-        self.assertEqual(said, {"Your thoughts ran on.": "30 words in one go, against 20 usually.",
-                                "You stopped to think for longer.": "14.0 s between phrases, against 8.0 usually."})
+        self.assertEqual(said, {"You said more in one go.": "30 words in one go, against 20 usually.",
+                                "You left longer pauses.": "14.0 s between phrases, against 8.0 usually."})
         self.assertEqual(mind_words.today_in_words(_readings(*[_counts()] * 4)[-1])[0][0], "Much like your other days.")
 
     def test_a_trend_and_what_is_behind_it(self):
         rising = [_counts(flow=15 + number) for number in range(12)]
         self.assertRegex(" ".join(mind_words.trend_in_words(_readings(*rising))),
-                         r"^Rising by about \d+ points a week\. Mostly from longer phrases\.$")
+                         r"^Rising by about \d+ points a week\. Most of all from longer phrases\.$")
         self.assertRegex(" ".join(mind_words.trend_in_words(_readings(*rising[::-1]))),
-                         r"^Falling by about \d+ points a week\. Mostly from shorter phrases\.$")
+                         r"^Falling by about \d+ points a week\. Most of all from shorter phrases\.$")
 
     def test_no_trend_is_made_up(self):
         self.assertEqual(mind_words.trend_in_words(_readings(*[_counts()] * 5)),
                          ("Too early for a trend.", "It takes 2 more days of dictation."))
         self.assertEqual(mind_words.trend_in_words(_readings(*[_counts()] * 9))[0], "No clear trend.")
         chances = random.Random(1)
-        found = sum(chance(list(range(14)), [chances.random() for _ in range(14)]) <= 0.1 for _ in range(300))
-        self.assertLess(found, 45, "about one in ten at most")
+        found = sum(chance(list(range(14)), [chances.random() for _ in range(14)]) <= mind_words._CHANCE
+                    for _ in range(300))
+        self.assertLess(found, 6, "about one in 200")
 
     def test_the_link_with_how_much_was_said(self):
         days = [_counts(flow=flow, phrases=5 * flow) for flow in (20, 28, 17, 25, 19, 27, 16, 26, 18, 24, 21, 22)]
         self.assertEqual(mind_words.trend_in_words(_readings(*days)),
-                         ("No clear trend.", "You flow more on days when you dictate more."))
+                         ("No clear trend.", "You flow more on days when you dictate more often."))
 
 
 class MindImageTest(unittest.TestCase):
@@ -115,6 +116,17 @@ class MindImageTest(unittest.TestCase):
         self.assertEqual(actions, [("set", "mind", "on")])
         self.assertEqual(self.draw(_data(), on=())[1], [], "nothing to turn on while words aren't counted")
 
+    def test_it_says_since_when_there_are_pauses(self):
+        old = {name: _counts()[name] for name in ("phrases", "typed", "seconds")}
+        for days, said in (((old, old, _counts(), _counts()), "pauses and variety since 21 Dec"),
+                           ((_counts(),) * 4, ""), ((old,) * 4, "")):
+            self.assertEqual(mind_image._since(_readings(*days)), said)
+
+    def test_impossible_figures_are_damage(self):
+        for typed in (float("inf"), 1e308):
+            with self.assertRaises((ValueError, ArithmeticError)):
+                _readings(_counts(), _counts(), _counts() | {"typed": typed})
+
     def test_too_few_days(self):
         self.assertIn("1 more day ", self.draw(_data(_counts(), _counts()))[0])
 
@@ -122,7 +134,7 @@ class MindImageTest(unittest.TestCase):
         text, actions = self.draw(_data(*[_counts(flow=15 + number) for number in range(12)]))
         self.assertIn("where 50 is a usual day. Today, from 50 phrases.", text)
         self.assertIn("Rising by about", text)
-        self.assertIn("It isn't a test.", text)
+        self.assertIn("It says nothing about your health.", text)
         self.assertEqual(actions, [])
         self.assertIn("Monday 21 December", self.draw(_data(*[_counts()] * 4, None))[0])
 

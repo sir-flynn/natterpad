@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from PIL import Image
 
-from ..mind import NEEDED, Reading, measured_days, read
+from ..mind import NEEDED, PAUSES, Reading, measured_days, read
 from ..mind_words import Insight, title, today_in_words, trend_in_words
 from ..palette import GRASS, LEAF, POND, QUIET, REED, STRIPE, THROAT
 from ..settings import is_on, overridden
@@ -19,13 +19,16 @@ _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _RIGHT, _BOTTOM = _EDGE + _PANEL + _GAP, HEIGHT - 20
 _LOWER = 372  # where the second panel on the right starts
 _DAYS = 14
-_NO_TEST = "This compares you with your own usual days. It isn't a test."
+_CAVEAT = "Compared with your own usual days. It says nothing about your health."
 _ABOUT = (
     "This page can show how your thoughts flow from day to day: how fast you talk, how much you say in one go,",
     "how long you pause between phrases, and how varied your words are.",
     "",
     "For that, Natterpad has to save numbers about your pauses and words. They can hint at how you are feeling,",
     "so this is off until you turn it on. The numbers stay on this computer, and what you said is never saved.",
+    "Your last 50 words stay in memory as numbers, until you haven't talked for a minute.",
+    "",
+    "You can turn it off again in the settings. That keeps what was saved: only a reset of your stats deletes it.",
 )
 
 
@@ -46,22 +49,22 @@ def draw_mind(data: dict, today: date, fonts: Fonts, scale: float,
 
 
 def _message(canvas: Canvas, heading: str, lines: list[str]) -> str:
-    canvas.picture((WIDTH - 150) / 2, 90, draw_shapes(toad(), canvas.px(150)))
-    canvas.text(WIDTH / 2, 280, heading, 30, THROAT, bold=True, align="m")
+    canvas.picture((WIDTH - 130) / 2, 70, draw_shapes(toad(), canvas.px(130)))
+    canvas.text(WIDTH / 2, 236, heading, 30, THROAT, bold=True, align="m")
     for number, line in enumerate(lines):
-        canvas.text(WIDTH / 2, 326 + 23 * number, line, 15, QUIET, align="m")
+        canvas.text(WIDTH / 2, 282 + 23 * number, line, 15, QUIET, align="m")
     return "\n".join([heading, *filter(None, lines)])
 
 
 def _ask(canvas: Canvas, problem: str) -> tuple[str, list[Click]]:
     lines = [*_ABOUT, "", problem or ("Counting your words is off, and this needs it. Turn it on in the settings first."
-                                      if not is_on("stats") else "You can turn it off again in the settings.")]
-    text = _message(canvas, "How is your mind today?", lines)
+                                      if not is_on("stats") else "")]
+    text = _message(canvas, "How do your thoughts flow?", lines)
     if overridden("mind") or not is_on("stats"):
         return text, []
-    area = (WIDTH / 2 - 70, 510, WIDTH / 2 + 70, 546)
+    area = (WIDTH / 2 - 70, 536, WIDTH / 2 + 70, 572)
     canvas.box(*area, STRIPE, 18)
-    canvas.text(WIDTH / 2, 528, "Turn it on", 15, POND, bold=True, align="m")
+    canvas.text(WIDTH / 2, 554, "Turn it on", 15, POND, bold=True, align="m")
     return text, [Click(area, ("set", "mind", "on"))]
 
 
@@ -78,12 +81,18 @@ def _page(canvas: Canvas, readings: list[Reading], today: date) -> str:
     _panel(canvas, _RIGHT, _TOP, _LOWER - _GAP, "What stands out", "")
     for number, insight in enumerate(said):
         _insight(canvas, _TOP + 58 + 52 * number, insight)
-    canvas.text(_RIGHT + _PAD, _LOWER - _GAP - 18, _NO_TEST, 12, QUIET)
-    _panel(canvas, _RIGHT, _LOWER, _BOTTOM, "Your last two weeks", "")
+    canvas.text(_RIGHT + _PAD, _LOWER - _GAP - 18, _CAVEAT, 12, QUIET)
+    _panel(canvas, _RIGHT, _LOWER, _BOTTOM, "Your last two weeks", _since(readings[-_DAYS:]))
     _insight(canvas, _LOWER + 54, trend)
     _draw_days(canvas, readings, today)
     return "\n".join([f"{heading}: {newest.score}, where 50 is a usual day. {below}.",
-                      *(" ".join(insight) for insight in (*said, trend)), _NO_TEST])
+                      *(" ".join(insight) for insight in (*said, trend)), _CAVEAT])
+
+
+def _since(readings: list[Reading]) -> str:
+    """When the measures began that were not saved before, if that was in between."""
+    first = next((reading.day.when for reading in readings if PAUSES in reading.day.values), None)
+    return f"pauses and variety since {first.day} {first:%b}" if first and first != readings[0].day.when else ""
 
 
 def _panel(canvas: Canvas, left: float, top: float, bottom: float, heading: str, hint: str) -> None:

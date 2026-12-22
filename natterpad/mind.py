@@ -1,5 +1,6 @@
 """How somebody's thoughts flow today, next to their own usual day. It compares, and never diagnoses."""
 from datetime import date, timedelta
+from math import isfinite
 from statistics import mean, pstdev
 from typing import NamedTuple
 
@@ -29,7 +30,6 @@ PACE, FLOW, PAUSES, VARIETY = MEASURES = (
 class Day(NamedTuple):
     when: date
     phrases: int
-    words: int
     values: dict[Measure, float]  # those that were measured
 
 
@@ -54,7 +54,9 @@ def _day(when: date, counts: dict) -> Day:
     shares = {PACE: (60 * of("typed"), of("seconds")), FLOW: (of("typed"), of("phrases")),
               PAUSES: (of("gap_seconds"), of("gaps")), VARIETY: (of("different"), of("spans"))}
     values = {measure: per(*share) for measure, share in shares.items() if share[1]}
-    return Day(when, of("phrases"), of("typed"), values)
+    if not all(map(isfinite, values.values())):
+        raise ValueError("impossible figures")
+    return Day(when, of("phrases"), values)
 
 
 def read(days: list[Day]) -> list[Reading]:

@@ -1,14 +1,17 @@
-"""Makes natterpad/spellings.py from varcon.txt, which is in https://github.com/en-wl/wordlist.
+"""Makes natterpad/spellings.py from varcon/varcon.txt in https://github.com/en-wl/wordlist, release 2020.12.07, commit
+5ef55f9c42730ebe4394a78b77855468a6f15dd2.
 
     python packaging/make_spellings.py varcon.txt american-english british-english
 
 The other two are Debian's packages wamerican and wbritish. A word is taken only if one has it and the other doesn't,
 and if its spelling doesn't depend on what is meant: a "check" can be a cheque, so it is left alone.
 """
+import hashlib
 import re
 import sys
 from pathlib import Path
 
+_SHA256 = "340858b990255ec409adcf7faaf2b992aa2a76a16f30b4b9e2663863191dba33"
 _COMMON = 70  # the highest level of words that are found in an ordinary dictionary
 _TARGET = Path(__file__).parents[1] / "natterpad/spellings.py"
 _NOTICE = '"""British and American spellings. Made by packaging/make_spellings.py. See LICENSE-spellings."""\n'
@@ -18,12 +21,15 @@ _LEFT = {"fagot", "fagots", "faggot", "faggots",  # an insult in one of the two 
 
 
 def main() -> None:
+    varcon = Path(sys.argv[1]).read_bytes()
+    if hashlib.sha256(varcon).hexdigest() != _SHA256:
+        sys.exit("This is another version of varcon.txt.")
     words = {country: set(Path(path).read_text(encoding="utf-8").split())
              for country, path in zip("AB", sys.argv[2:4], strict=True)}
     first: dict[str, dict[str, str]] = {"A": {}, "B": {}}  # the spelling in the other country
     fine: dict[str, set[str]] = {"A": set(), "B": set()}  # all that can be written in this one
     common = False
-    for line in Path(sys.argv[1]).read_text(encoding="latin-1").splitlines():
+    for line in varcon.decode("latin-1").splitlines():
         if line.startswith("#"):
             level = re.search(r"\(level (\d+)\)", line)
             common = int(level[1]) <= _COMMON if level else common

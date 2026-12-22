@@ -27,6 +27,7 @@ class Row(NamedTuple):
     choices: tuple[tuple[str, str], ...]  # the value, and what it is called here
 
 
+_EXPLAINED = {("mind", "on"): ("page", "mind")}  # which says what is saved before it is turned on
 _SWITCH = (("on", "On"), ("off", "Off"))
 _PANELS = (
     ("Typing", (
@@ -130,7 +131,8 @@ def _choices(canvas: Canvas, right: float, middle: float, row: Row, fixed: bool)
         if chosen:
             canvas.box(x, top, x + width, bottom, QUIET if fixed else STRIPE, 14)
         elif not fixed:
-            clicks.append(Click((x, top, x + width, bottom), ("set", row.setting, value)))
+            action = _EXPLAINED.get((row.setting, value), ("set", row.setting, value))
+            clicks.append(Click((x, top, x + width, bottom), action))
         canvas.text(x + width / 2, middle, name, 13, POND if chosen else QUIET, bold=chosen, align="m")
         x += width
     return clicks
