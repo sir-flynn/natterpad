@@ -4,11 +4,13 @@ Anything doubtful stays as it was said, as a wrong line break is worse than a mi
 """
 import re
 
-_NAME = r"(?!I\b)[A-Z][\w'’-]*\.?"
+_TITLE = r"(?:Dr|Mr|Mrs|Ms|Prof)"
+_NAME = rf"(?!I\b)(?:{_TITLE}\.? )?[A-Z][\w'’-]*"
 _NAMES = rf"{_NAME}(?: (?:and |& )?{_NAME}){{0,3}}"
 _GROUP = r"(?i:all|both|everyone|everybody|folks|team|there|sir or madam|sir/madam|sir|madam)"
 _GREETING = re.compile(rf"((?:Hi|Hello|Hey|Dear|(?:Good )?(?i:morning|afternoon|evening))(?:,? (?:{_GROUP}|{_NAMES}))?)"
-                       r"(?:(?<!\.)[,.!:](?: +|$)|$)")
+                       r"(?:[,.!:](?: +|$)|$)")
+_ONLY_TITLE = re.compile(rf" {_TITLE}$")  # its full stop doesn't end the greeting
 _CLOSING = (r"(?i:(?:with )?(?:kind|best|warm|kindest|warmest)(?: and (?:kind|best|warm))? (?:regards|wishes)|regards"
             r"|yours (?:sincerely|faithfully|truly)|sincerely|all the best|many thanks)")
 _CASUAL = r"(?i:thanks|thank you|thanks again|cheers|best|speak soon|talk soon|see you soon)"
@@ -38,16 +40,20 @@ def lay_out(text: str, at_start: bool = True, follows: bool = False) -> str:
 
 
 def _greeting(text: str) -> tuple[str, str]:
-    if not (found := _GREETING.match(text)):
+    if not (found := _GREETING.match(text)) or _ONLY_TITLE.search(found[1]):
         return "", text
-    return f"{found[1].replace(',', '').rstrip('.')},", text[found.end():]
+    return f"{found[1].replace(',', '')},", text[found.end():]
 
 
 def _closing(text: str, greeting: str, follows: bool) -> tuple[str, str]:
-    """The sign-off only counts at the very end, and not if it thanks the person who was greeted."""
+    """The sign-off only counts at the very end.
+
+    "Thanks, John" may also be said to John, so it needs a greeting to somebody else, or to stand alone.
+    """
     if found := _SIGNED.search(text):
-        name = found[3].rstrip(".")
-        if name in greeting:
+        name = found[3]
+        greeted = not set(name.split()).isdisjoint(re.findall(r"[^\s,]+", greeting))
+        if greeted or (found[2] and not greeting and (found.start() or not follows)):
             return text, ""
         closing = f"{_capital(found[1] or found[2])},\n{name}"
     elif (found := _UNSIGNED.search(text)) and (found.start() or follows):  # alone, it may be the whole message

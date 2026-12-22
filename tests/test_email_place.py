@@ -23,6 +23,8 @@ class IsEmailTest(unittest.TestCase):
                            ("chrome", "Outlook - Claude - Google Chrome"), ("chrome", "Fix - Gmail - ChatGPT"),
                            ("chrome", "Outlook | WhatsApp"), ("chrome", "Gmail - Wikipedia - Google Chrome"),
                            ("chrome", "Gmail - Google Search - Google Chrome"), ("chrome", "Outlook | general - Slack"),
+                           ("msedge", "Fix - Outlook - Claude - Microsoft Edge"),
+                           ("msedge", "sam@example.com - Gmail - ChatGPT - Microsoft Edge"),
                            ("chrome", "Calendar - Sam Jones - Outlook"), ("olk", "People - Sam Jones - Outlook"),
                            ("Code", "a - sam@example.com - Gmail"), ("ptyxis", "Gmail"), ("chrome", ""), ("", "")):
             self.assertFalse(is_email(app, title), (app, title))

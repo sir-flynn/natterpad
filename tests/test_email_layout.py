@@ -25,7 +25,8 @@ class LayOutTest(unittest.TestCase):
         for text in ("Hi I wanted to ask about this.", "Hello Can you help?", "Highly likely, I think.",
                      "Dear me, that is late.", "Hi thanks for that.", "I said hi John, and left.",
                      "Hi Sam and Jo can you look?", "Dear John Smith I am writing.", "Hi Monday works for me.",
-                     "Hi Has it arrived?", "Hi all of you.", "Morning meetings, as ever, run late."):
+                     "Hi Has it arrived?", "Hi Dr. Smith I am late.", "Hi Mrs. Jones can you look?",
+                     "Hi all of you.", "Morning meetings, as ever, run late."):
             with self.subTest(text):
                 self.assertEqual(lay_out(text), text)
 
@@ -34,7 +35,8 @@ class LayOutTest(unittest.TestCase):
 
     def test_sign_offs(self):
         for said, closing in (("Best wishes, Sam Jones", "Best wishes,\nSam Jones"), ("Many thanks.", "Many thanks,"),
-                              ("Yours sincerely, Sam.", "Yours sincerely,\nSam"), ("Cheers, Sam.", "Cheers,\nSam"),
+                              ("Yours sincerely, Sam.", "Yours sincerely,\nSam"),
+                              ("All the best, Sam.", "All the best,\nSam"),
                               ("Kind regards Sam", "Kind regards,\nSam"), ("Kind Regards.", "Kind regards,")):
             with self.subTest(said):
                 self.assertEqual(lay_out(f"It is attached. {said}"), f"It is attached.\n\n{closing}")
@@ -42,12 +44,18 @@ class LayOutTest(unittest.TestCase):
     def test_sentences_that_only_end_like_a_sign_off(self):
         for text in ("Please give him my kind regards.", "Many thanks for the help.", "It works now. Thanks.",
                      "Send my best wishes to Sam.", "Thanks, John, for that.", "That is the best, Sam.",
-                     "Sounds good. Thanks John.", "When? Best Monday.", "Many thanks."):
+                     "Sounds good. Thanks John.", "When? Best Monday.", "Sounds good. Thanks, John.",
+                     "Thanks, John.", "Many thanks."):
             with self.subTest(text):
                 self.assertEqual(lay_out(text), text)
 
     def test_nobody_signs_off_as_the_person_they_greet(self):
         self.assertEqual(lay_out("Hi John, that is great. Thanks, John."), "Hi John,\n\nThat is great. Thanks, John.")
+
+    def test_names_that_only_look_alike(self):
+        for greeted, signed in ("John", "Jo"), ("Samantha", "Sam"), ("Anna", "Ann"):
+            self.assertEqual(lay_out(f"Hi {greeted}, it is done. Cheers, {signed}."),
+                             f"Hi {greeted},\n\nIt is done.\n\nCheers,\n{signed}")
 
     def test_a_comma_before_the_sign_off_becomes_a_full_stop(self):
         self.assertEqual(lay_out("See you then, kind regards, Sam."), "See you then.\n\nKind regards,\nSam")
