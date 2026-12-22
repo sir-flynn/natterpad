@@ -169,6 +169,16 @@ class StatsWindowTest(unittest.TestCase):
         self.assertEqual(json.loads(saved.read_text()), {"dial": "letter"})
         self.assertEqual(self.screen.window(), place)
 
+    def test_a_page_is_drawn_once_after_a_click_on_its_tab(self):
+        place = self.open(_COUNTED)
+        for number, (page, other) in enumerate(((Page.STATS, Page.SETTINGS), (Page.SETTINGS, Page.STATS)), 2):
+            self.click(place, *self.middle_of(("page", other), page))
+            self.wait(lambda: self.drawings() == number)
+            time.sleep(2.5)
+            self.assertEqual(self.drawings(), number, "nothing has changed since")
+        self.record(5000)
+        self.wait(lambda: self.drawings() == 4)
+
     def test_quick_clicks_are_all_saved(self):
         place = self.open(_COUNTED, "settings")
         wanted = {"dial": "letter", "stats": "off", "updates": "off", "email": "off"}

@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from datetime import date
 
@@ -22,6 +23,7 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
 _BARS = 100  # points, more than the title bar and the desktop's own bars need
 _CHECK_MS = 250
+_PAUSE = 0.7  # seconds between drawings, as each one keeps a processor busy while somebody talks
 _PAGES = ("stats", "settings")
 
 
@@ -119,6 +121,7 @@ class StatsWindow(Gtk.ApplicationWindow):
         self._clicked: list[list[str]] = []  # what still has to be done
         self._seen: list = []
         self._drawing = False
+        self._drawn_at = 0.0
         keys = Gtk.ShortcutController()
         keys.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string("Escape"),
                                            Gtk.NamedAction.new("window.close")))
@@ -163,11 +166,14 @@ class StatsWindow(Gtk.ApplicationWindow):
     def _check(self) -> bool:
         """Has new figures drawn on another thread, as the window would not respond meanwhile."""
         if self._files and not self._drawing and (self._clicked or self._page != self._drawn_page
-                                                  or _saved_state(self._files) != self._seen):
+                                                  or self._has_changed()):
             clicked, self._clicked = self._clicked, []
             self._drawing = True
             threading.Thread(target=self._draw_again, args=(self._room, self._page, clicked), daemon=True).start()
         return GLib.SOURCE_CONTINUE
+
+    def _has_changed(self) -> bool:
+        return time.monotonic() - self._drawn_at > _PAUSE and _saved_state(self._files) != self._seen
 
     def _draw_again(self, room: list[float], page: str, clicked: list[list[str]]) -> None:
         state = _saved_state(self._files)
@@ -176,11 +182,12 @@ class StatsWindow(Gtk.ApplicationWindow):
 
     def _finish(self, room: list[float], page: str, screen: dict | None, state: list) -> None:
         """An outdated picture changes nothing, so that _check has another one drawn if that is still needed."""
-        self._drawing = False
+        self._drawing, self._drawn_at = False, time.monotonic()
         if room is not self._room or page != self._page:
             return
         self._seen, self._drawn_page = state, page
         if screen:
+            self._files = screen["files"]
             self._view.fill(screen)
 
 
