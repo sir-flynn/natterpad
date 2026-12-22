@@ -149,6 +149,8 @@ _declare(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
 _declare(user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
 _declare(user32.VkKeyScanExW, wintypes.SHORT, wintypes.WCHAR, wintypes.HKL)
 _declare(user32.MapVirtualKeyExW, wintypes.UINT, wintypes.UINT, wintypes.UINT, wintypes.HKL)
+_declare(user32.ToUnicodeEx, ctypes.c_int, wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_ubyte),
+         wintypes.LPWSTR, ctypes.c_int, wintypes.UINT, wintypes.HKL)
 _declare(user32.GetGUIThreadInfo, wintypes.BOOL, wintypes.DWORD, ctypes.POINTER(GUITHREADINFO))
 _declare(user32.SendMessageTimeoutW, LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
          wintypes.UINT, wintypes.UINT, ctypes.c_void_p)

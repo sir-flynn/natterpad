@@ -6,7 +6,7 @@ from itertools import takewhile
 
 from ..desktop.typer import RememberingTyper
 from .focus import WindowsFocus, held_modifiers, shift_held
-from .strokes import plain_keys, wait_until_read
+from .strokes import Key, keys_for, wait_until_read
 from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
 
 log = logging.getLogger(__name__)
@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 _VK_BACK, _SCAN_BACK = 0x08, 0x0E
 _VK_RETURN, _SCAN_RETURN = 0x0D, 0x1C
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
+_VK_SHIFT, _SCAN_SHIFT = 0x10, 0x2A
 _MODIFIER_WAIT = 1.0
 
 
@@ -25,16 +26,21 @@ class Typer(RememberingTyper):
         window = user32.GetForegroundWindow()
         rest = text
         while rest:
-            keys = plain_keys(rest)  # each time, as the user may have pressed Ctrl meanwhile
-            if rest[0] not in keys:
+            keys = keys_for(rest)  # each time, as the user may have pressed Ctrl meanwhile
+            shift = rest[0] in keys and keys[rest[0]].shift
+            alike = [*takewhile(lambda key: key and key.shift == shift, map(keys.get, rest))]
+            if not alike or shift:
                 wait_until_read()
-                keys = plain_keys(rest[1:])
             if user32.GetForegroundWindow() != window:
                 break  # the rest is for when the user comes back
-            count = 1 + sum(1 for _ in takewhile(keys.__contains__, rest[1:]))
-            first = _tap(*keys[rest[0]]) if rest[0] in keys else _tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE)
-            _send([*first, *(event for char in rest[1:count] for event in _tap(*keys[char]))])
-            rest = rest[count:]
+            if not alike:
+                _send(_tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE))
+            elif shift:
+                if not _send_with_shift(alike, window):
+                    continue
+            else:
+                _send(_taps(alike))
+            rest = rest[len(alike) or 1:]
         return len(text) - len(rest)
 
     def _send_backspaces(self, count: int) -> None:
@@ -60,6 +66,24 @@ def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
 
 def _tap(vk: int = 0, scan: int = 0, flags: int = 0) -> list[INPUT]:
     return [_key(vk, scan, flags), _key(vk, scan, flags | KEYEVENTF_KEYUP)]
+
+
+def _taps(keys: list[Key]) -> list[INPUT]:
+    return [event for key in keys for event in _tap(key.vk, key.scan)]
+
+
+def _send_with_shift(keys: list[Key], window: int) -> bool:
+    """False if nothing was typed, as the user has changed window or pressed a key that would make a shortcut."""
+    _send([_key(_VK_SHIFT, _SCAN_SHIFT)])
+    try:
+        wait_until_read()
+        if held_modifiers() or user32.GetForegroundWindow() != window:
+            return False
+        _send(_taps(keys))
+        wait_until_read()
+        return True
+    finally:
+        _send([_key(_VK_SHIFT, _SCAN_SHIFT, KEYEVENTF_KEYUP)])
 
 
 def _release_modifiers() -> list[INPUT]:

@@ -100,11 +100,11 @@ class HoardingWindowTest(unittest.TestCase):
 
     def test_caps_lock_changes_nothing(self):
         window = self.open(0.001)
-        self.assertTrue(strokes.plain_keys("a"))
+        self.assertTrue(strokes.keys_for("a"))
         _send(_tap(*_CAPS_LOCK))
         self.addCleanup(_send, _tap(*_CAPS_LOCK))
         time.sleep(0.3)
-        self.assertFalse(strokes.plain_keys("a"), "its state was read once and kept")
+        self.assertFalse(strokes.keys_for("a"), "its state was read once and kept")
         Typer().type("Quite calm. ")
         self.assertEqual(window.text(), "Quite calm. ")
 
@@ -125,10 +125,12 @@ class HoardingWindowTest(unittest.TestCase):
             self.assertEqual(Typer().type("abCd"), 2)
         self.assertEqual((first.text(), others[0].text()), ("ab", ""))
 
-    def test_ordinary_letters_have_their_own_keys(self):
-        keys = strokes.plain_keys("abc xyz H")
-        self.assertEqual(set(keys), set("abc xyz"))
-        self.assertEqual(keys["a"][0], ord("A"))
+    def test_letters_have_their_own_keys(self):
+        self.open(0.001)
+        keys = strokes.keys_for("abc xyz H é")
+        self.assertEqual(set(keys), set("abc xyz H"))
+        self.assertEqual((keys["a"].vk, keys["a"].shift), (ord("A"), False))
+        self.assertEqual((keys["H"].vk, keys["H"].shift), (ord("H"), True))
 
 
 if __name__ == "__main__":
