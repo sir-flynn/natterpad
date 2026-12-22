@@ -13,7 +13,7 @@ It is made for one keypad, the [Ulanzi Vibe Key AU05](https://www.ulanzi.com/pro
 
 Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
-[Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+[Many AI agents](#working-with-many-ai-agents) · [Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Your words appear in [a small box](#the-pop-up) while you hold the key. Let go and the phrase is checked once more, then typed. If you would rather have the words typed as you talk, choose [live typing](#live-typing), which is how it works on a Mac.
 
@@ -26,6 +26,14 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 </p>
 
 *An illustration of [live typing](#live-typing), not a screen recording. Timing is simplified. The pop-up shows the words first, and types them when you let go.*
+
+## Working with many AI agents
+
+> Dictating with Natterpad has made it easier for me to work with many agents, like 10 to 20 at the same time. I can just speak, get the thoughts off my mind directly, and have them acted on.
+>
+> *Flynn, who makes Natterpad*
+
+Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back, so they don't end up with the wrong agent.
 
 ## Features
 
@@ -70,7 +78,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 | Live typing, names, spelling, stats and Mind | Yes | Yes | Yes |
 | Confirm waits for your words | Yes | Yes | Not yet |
 | Pop-up, battery icon, warnings and milestones | Yes | Yes | Not yet |
-| Used with a real keypad | Yes | Not yet | Not yet |
+| Used with a real keypad | Yes | Yes | Not yet |
 
 ## How much time can dictation save?
 
@@ -167,7 +175,7 @@ The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0
 journalctl --user -u natterpad -f
 ```
 
-**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, names list, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
+**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
 
 Ubuntu and KDE show such icons by themselves. On GNOME elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without anything to show it, dictation works as usual. The icon has been tried on GNOME, but not on KDE or other desktops yet.
 
@@ -186,7 +194,7 @@ This replaces the old service and `vibekey` command, and moves your settings, na
 
 ## Install on Windows
 
-For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, but **not yet with a real keypad or NVIDIA GPU**.
+For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, and used with a real keypad on one computer so far. It has **not been tried with an NVIDIA GPU** yet.
 
 1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
 2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-Setup-<version>.exe`.
@@ -200,7 +208,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon for the [most used ones](#settings), or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
@@ -240,7 +248,7 @@ If macOS also asks for **Input Monitoring**, that is for noticing other keys too
 
 macOS 27 is untested. It calls the second permission **Device Control and Data Access**, or **System & App Protection Override** from 27.3.
 
-**Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
+**Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, the log, **Start at Login**, Restart and Quit.
 
 **Settings:** choose **Settings** from the menu for the [most used ones](#settings). **Advanced settings**, at the bottom right of that window, opens a Terminal window where the `natterpad` command works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
@@ -468,7 +476,7 @@ No. It is a microphone with keys and a knob, and [needs voice typing software](h
 
 ### Does it work on Windows?
 
-Yes, there is [an installer](#install-on-windows) for Windows 10 and 11. It hasn't been tried with a real keypad yet.
+Yes, there is [an installer](#install-on-windows) for Windows 10 and 11. It has been used with a real keypad on one computer so far.
 
 ### Does it work on a Mac?
 
