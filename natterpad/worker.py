@@ -9,7 +9,7 @@ import numpy as np
 from .config import (
     MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, SAMPLE_RATE, TAIL_SECONDS,
 )
-from .dictation import Dictation
+from .dictation import Dictation, NotResponding
 from .recording import Recording
 from .settings import gpu_sleep_seconds, is_on
 from .sessions import Sessions
@@ -177,6 +177,9 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
             _wake(rec, transcriber, on_room)
             stream_utterance(rec, session, transcriber)
             failures = 0
+        except NotResponding:
+            log.warning("a phrase was given up, as the program it was typed into did not respond")
+            session.lose_words(rec)  # typing the rest could repeat what the program still shows later
         except Exception as err:
             no_room = _out_of_memory(err)
             if no_room:

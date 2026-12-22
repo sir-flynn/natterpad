@@ -10,6 +10,7 @@ from unittest import mock
 import numpy as np
 
 from natterpad import settings, worker
+from natterpad.dictation import NotResponding
 from natterpad.transcriber import Transcriber
 
 
@@ -70,6 +71,19 @@ class GpuSleepTest(unittest.TestCase):
         self.assertIn("INFO:natterpad.worker:the speech model is awake", logs.output)
         self.assertEqual(heard, [True])
         self.wait_for(lambda: not self.transcriber.awake)
+
+    def test_a_program_that_is_stuck_is_not_a_fault_of_the_model(self):
+        jobs, sessions, done = queue.Queue(), mock.Mock(), threading.Semaphore(0)
+        with mock.patch.object(worker, "stream_utterance", side_effect=NotResponding):
+            with self.assertLogs("natterpad.worker", "WARNING") as logs:
+                self.start(jobs, sessions, done.release, self.fail)
+                for _ in range(worker.MAX_FAILURES + 1):
+                    jobs.put(phrase(released=True))
+                    self.assertTrue(done.acquire(timeout=5))
+        self.on_fatal.assert_not_called()
+        sessions.current.settle.assert_not_called()  # the rest is not typed
+        self.assertEqual(sessions.current.lose_words.call_count, worker.MAX_FAILURES + 1)
+        self.assertIn("did not respond", logs.output[0])
 
     def test_lets_go_of_a_phrase_once_it_is_done(self):
         jobs = queue.Queue()

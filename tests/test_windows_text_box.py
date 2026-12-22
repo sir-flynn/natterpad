@@ -11,6 +11,7 @@ if sys.platform != "win32":
 from ctypes import wintypes
 from unittest import mock
 
+from natterpad.dictation import NotResponding
 from natterpad.windows import text_box, typer
 from natterpad.windows.focus import focused_control
 from natterpad.windows.typer import Typer
@@ -99,7 +100,7 @@ class TextBoxTest(unittest.TestCase):
         time.sleep(0.2)
         with mock.patch.object(typer, "_send", self.fail), mock.patch.object(text_box, "_WAIT_MS", 100):
             for action, value in (Typer().type, "word"), (Typer().backspace, 4):
-                with self.assertRaises(TimeoutError):
+                with self.assertRaises(NotResponding):
                     action(value)
         busy.join(5)
 

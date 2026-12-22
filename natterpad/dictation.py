@@ -23,6 +23,10 @@ _ENTER_DELAY = 0.2  # an app that takes fast typing for a paste would make Enter
 OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
 
 
+class NotResponding(Exception):
+    """The program that is typed into has been stuck for too long. It may still show the last words later."""
+
+
 class Typer(Protocol):
     """Types into the focused window."""
 
