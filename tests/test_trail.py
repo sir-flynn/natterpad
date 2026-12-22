@@ -59,6 +59,16 @@ class CursorTest(unittest.TestCase):
             with self.subTest(text, moves=moves):
                 self.assertEqual(self.after(text, moves), expected)
 
+    def test_a_line_break_in_the_way_ends_the_trail(self):
+        """Apps differ in what they delete there, and in where the cursor goes."""
+        for change in (lambda trail: trail.drop_word(1.0), lambda trail: trail.follow(Move.LEFT, 1.0)):
+            trail = Trail()
+            trail.add("window", "Hi Jo,\n\n", 0.0)
+            self.assertFalse(trail.unfinished)
+            change(trail)
+            self.assertTrue(trail.empty)
+            self.assertIsNone(trail.window)
+
     def test_words_put_in_come_before_the_rest(self):
         self.after("I like toads. ", "l")
         self.trail.add("1", "green ", 3.0)

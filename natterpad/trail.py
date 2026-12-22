@@ -52,6 +52,8 @@ class Trail:
         return bool(window) and window == self.window and activity is not None and activity <= self.at + own_keys
 
     def drop_word(self, now: float) -> None:
+        if self._text.rstrip(" ").endswith("\n"):
+            return self.forget()  # apps differ in what they delete there
         self._text, dropped = drop_last_word(self._text)
         self._note_dropped(dropped)
         self.at = now
@@ -59,11 +61,11 @@ class Trail:
     def follow(self, move: Move, now: float) -> None:
         """Keep up with the cursor, or forget everything where that can't be done."""
         self.at = now
-        if move is Move.LEFT and (word := _LAST_WORD.search(self._text)):
+        if move is Move.LEFT and (word := _LAST_WORD.search(self._text)) and "\n" not in word.group():
             self._text = self._text[:word.start()]
             self._after = word.group() + self._after
             self._joined = False
-        elif move is Move.RIGHT and (word := _NEXT_WORD.match(self._after)):
+        elif move is Move.RIGHT and (word := _NEXT_WORD.match(self._after)) and "\n" not in word.group():
             self._text += word.group()
             self._after = self._after[word.end():]
             self._joined = False

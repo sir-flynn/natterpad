@@ -42,8 +42,8 @@ class Typer(Protocol):
 
     def delete_word(self) -> None: ...
 
-    def new_line(self) -> None:
-        """Shift with Enter, as chat apps don't send the text then."""
+    def new_line(self) -> bool:
+        """Shift with Enter, as chat apps don't send the text then. False if a held key is in the way."""
 
     def enter(self) -> bool:
         """False if a held key such as Shift would turn it into something else, so nothing was sent."""
@@ -234,14 +234,15 @@ class Dictation:
             else:
                 shown = self._typer.typeable(reviewed).strip()
                 shown = remove_cuts(shown, rec.text, rec.cuts) if shown else live.strip()
-                rec.text = self._lay_out_email(shown + " " if shown else "")
+                rec.text = self._lay_out_email(rec, shown + " " if shown else "")
             rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
         self._finish(rec)
         on_typed()
 
-    def _lay_out_email(self, text: str, at_start: bool = True) -> str:
-        return lay_out(text, at_start) if is_on("email") and self._focus.in_email() else text
+    def _lay_out_email(self, rec: Recording, text: str, at_start: bool = True, follows: bool = False) -> str:
+        here = bool(rec.window) and self._focus.window() == rec.window
+        return lay_out(text, at_start, follows) if here and is_on("email") and self._focus.in_email() else text
 
     def revert(self, rec: Recording) -> None:
         """Take back a phrase that was too short to be speech."""
@@ -303,7 +304,8 @@ class Dictation:
                         log.info("keeping the live text; the cursor may have moved")
                         rec.text = rec.fallback
                 if rec.screen != rec.text:
-                    self._type_next_word(rec)
+                    if not self._type_next_word(rec):
+                        return False
                 elif last and rec.confirm:
                     pause = self._typed_at + _ENTER_DELAY - time.monotonic()
                     if pause <= 0:
@@ -330,19 +332,26 @@ class Dictation:
         while rec.screen != rec.text:
             if self._away(rec):
                 return False
-            self._type_next_word(rec)
+            if not self._type_next_word(rec):
+                return False
         rec.fallback = rec.screen
         return True
 
-    def _type_next_word(self, rec: Recording) -> None:
-        """Whole words, so that Cancel never finds half of one."""
+    def _type_next_word(self, rec: Recording) -> bool:
+        """Whole words, so that Cancel never finds half of one. False if a new line has to wait."""
+        if rec.text.startswith("\n", len(rec.screen)) and not self._focus.in_email():
+            # The user has gone to another tab of the same window, where it could do something else.
+            rest = " ".join(rec.text[len(rec.screen):].split())
+            rec.text = rec.fallback = f"{rec.screen}{'' if rec.screen[-1:].isspace() else ' '}{rest} "
         added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
         if added == "\n":
-            self._typer.new_line()
+            if not self._typer.new_line():
+                return False
             rec.screen += added
         else:
             rec.screen += added[:self._typer.type(added)]
         rec.typed_at = self._typed_at = time.monotonic()
+        return True
 
     def _can_delete(self, rec: Recording) -> bool:
         """False when Backspace could land somewhere other than at the end of this phrase."""

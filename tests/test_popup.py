@@ -22,6 +22,7 @@ class FakeScreen:
     def __init__(self):
         self.focused = "first"
         self.email = False
+        self.leaves_tab = False  # after the first new line
         self.windows = {"first": "", "second": ""}
         self.activity = None
         self.words = None  # what the pop-up shows
@@ -56,6 +57,8 @@ class FakeScreen:
 
     def new_line(self):
         self.windows[self.focused] += "\n"
+        self.email = self.email and not self.leaves_tab
+        return True
 
     def in_email(self):
         return self.email
@@ -128,6 +131,17 @@ class PopupSessionTest(unittest.TestCase):
             self.phrase(text)
         self.assertEqual(self.screen.windows["first"],
                          "Hi Jo,\n\nThe file is attached. Hello Sam, he said. \n\nKind regards,\nSam ")
+
+    def test_a_sign_off_goes_below_where_the_desktop_says_nothing_of_the_user(self):
+        self.screen.email = True
+        self.settle("The file is attached.")
+        self.phrase("Kind regards, Sam.")
+        self.assertEqual(self.screen.windows["first"], "The file is attached. \n\nKind regards,\nSam ")
+
+    def test_no_new_line_once_the_user_has_gone_to_another_tab(self):
+        self.screen.email = self.screen.leaves_tab = True
+        self.assertTrue(self.settle("Hi Jo, it is done. Kind regards, Sam."))
+        self.assertEqual(self.screen.windows["first"], "Hi Jo,\nIt is done. Kind regards, Sam ")
 
     def test_elsewhere_or_switched_off_an_email_is_typed_as_it_was(self):
         self.assertTrue(self.settle("Hi Jo, it is done. Kind regards, Sam."))

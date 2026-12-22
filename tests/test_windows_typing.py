@@ -114,10 +114,18 @@ class HoardingWindowTest(unittest.TestCase):
         keys.type("it is done")
         self.assertEqual(window.text(), "hi jo½,\r\rit is done")
 
+    def test_a_new_line_waits_for_a_held_key(self):
+        window = self.open(0.001)
+        self.addCleanup(_send, [_key(*_CTRL, KEYEVENTF_KEYUP)])
+        _send([_key(*_CTRL)])
+        time.sleep(0.1)
+        self.assertFalse(Typer().new_line())
+        self.assertEqual(window.text(), "")
+
     def test_an_email_window_is_known_by_its_program_and_title(self):
         window = self.open(0.001)
         self.assertEqual(focus._program(window.window).casefold(), PureWindowsPath(sys.executable).stem.casefold())
-        user32.SetWindowTextW(window.window, "Inbox - Gmail - Google Chrome")
+        user32.SetWindowTextW(window.window, "Inbox - sam@example.com - Gmail - Google Chrome")
         self.assertFalse(focus.WindowsFocus().in_email(), "Python is no browser")
         with mock.patch.object(focus, "_program", return_value="chrome"):
             self.assertTrue(focus.WindowsFocus().in_email())

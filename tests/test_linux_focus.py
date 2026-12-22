@@ -22,19 +22,27 @@ class LookupTest(unittest.TestCase):
         return mock.patch.object(self.helper, "_exchange", side_effect=answers)
 
     def test_questions_asked_together_share_a_lookup(self):
-        with self.answers(focus._Answer("ptyxis", "1:a", 99.0), focus._Answer("code", "2:b", 100.0)) as exchange:
+        with self.answers(("ptyxis", "1:a", 99.0), ("code", "2:b", 100.0)) as exchange:
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("1:a", 99.0))
             self.assertEqual(exchange.call_count, 1)
             self.now += focus._SAME_MOMENT
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", 100.0))
 
     def test_an_answer_that_was_on_its_way_when_asked_is_too_old(self):
-        with self.answers(focus._Answer("code", "2:b", None)):
-            self.helper._answer, self.helper._answered_at = focus._Answer("ptyxis", "1:a", None), self.now + 0.3
+        with self.answers(("code", "2:b", None)):
+            self.helper._answer, self.helper._answered_at = ("ptyxis", "1:a", None), self.now + 0.3
             self.assertEqual(self.desktop.window(), "2:b", "the first lookup ended while this one waited for it")
 
+    def test_the_title_is_asked_for_only_to_know_an_email(self):
+        with mock.patch.object(self.helper, "_request", side_effect=lambda line: [
+                "Firefox", "1:a", 0, "Mail - Sam - Outlook" if line == "title" else ""]) as request:
+            self.desktop.window()
+            request.assert_called_once_with("")
+            self.assertTrue(self.desktop.in_email())
+        self.assertNotIn("Sam", str(vars(self.helper)))
+
     def test_a_failed_lookup_is_not_shared(self):
-        with self.answers(TimeoutError("no answer"), focus._Answer("code", "2:b", None)), \
+        with self.answers(TimeoutError("no answer"), ("code", "2:b", None)), \
                 self.assertLogs("natterpad.linux.focus", "WARNING"):
             self.assertIsNone(self.desktop.window())
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", None))

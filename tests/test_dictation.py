@@ -59,7 +59,10 @@ class FakeDesktop:
         return True
 
     def new_line(self):
+        if self.shift:
+            return False
         self.windows[self.focused] += "\n"
+        return True
 
     def in_email(self):
         return self.email
@@ -100,6 +103,21 @@ class EditTest(unittest.TestCase):
         self.session.finish_job(self.rec)
         self.assertEqual(self.desktop.windows["first"], "Run the tests. \n")
         self.assertFalse(self.session.confirm(), "nothing is on its way, so Enter goes straight to the window")
+
+    def test_an_email_is_laid_out_in_the_correction(self):
+        self.desktop.email = True
+        self.session.add_words(self.rec, "Hi Jo it is done")
+        self.session.settle(self.rec, "Hi Jo, it is done.", lambda: None)
+        self.assertEqual(self.desktop.windows["first"], "Hi Jo,\n\nIt is done. ")
+
+    def test_an_email_in_another_window_changes_nothing_here(self):
+        """The first window may be a terminal, where a new line would run something."""
+        self.session.add_words(self.rec, "Hi Jo it is done")
+        self.desktop.focused, self.desktop.email = "second", True
+        threading.Timer(0.3, lambda: (setattr(self.desktop, "email", False),
+                                      setattr(self.desktop, "focused", "first"))).start()
+        self.session.settle(self.rec, "Hi Jo, it is done.", lambda: None)
+        self.assertEqual(self.desktop.windows, {"first": "Hi Jo, it is done. ", "second": ""})
 
     def test_our_own_keys_stay_out_of_typing(self):
         sessions, sent = Sessions(self.session), []

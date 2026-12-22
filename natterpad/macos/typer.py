@@ -24,8 +24,9 @@ class Typer(RememberingTyper):
     def _send_delete_word(self) -> None:
         self._tap(DELETE, Quartz.kCGEventFlagMaskAlternate)
 
-    def _send_new_line(self) -> None:
+    def _send_new_line(self) -> bool:
         self._tap(RETURN, Quartz.kCGEventFlagMaskShift)
+        return True
 
     def _send_enter(self) -> bool:
         self._tap(RETURN)

@@ -71,9 +71,10 @@ class Typer:
             for _ in range(count):
                 self._tap(e.KEY_BACKSPACE, False)
 
-    def new_line(self) -> None:
+    def new_line(self) -> bool:
         with self._lock:
             self._tap(e.KEY_ENTER, True)
+        return True  # Linux does not say which keys are held
 
     def enter(self) -> bool:
         with self._lock:

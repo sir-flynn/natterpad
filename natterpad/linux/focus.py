@@ -12,7 +12,6 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import NamedTuple
 
 from ..email_place import is_email
 
@@ -60,23 +59,19 @@ def modifier_for_app(name: str | None) -> str:
     return "ctrl"
 
 
-class _Answer(NamedTuple):
-    app: str | None = None
-    window: str | None = None
-    activity: float | None = None  # when a key or the mouse was last used
-    email: bool = False
-
-
 class _Helper:
-    """Keeps the lookup process running, because starting it takes most of the time."""
+    """Keeps the lookup process running, because starting it takes most of the time.
+
+    An answer is the app's name, the window's identity, and when a key or the mouse was last used.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
-        self._answer: _Answer | None = None
+        self._answer: tuple[str, str, float | None] | None = None
         self._answered_at = 0.0
 
-    def ask(self) -> _Answer:
+    def ask(self) -> tuple[str | None, str | None, float | None]:
         asked_at = time.monotonic()
         with self._lock:
             if self._answer and 0 <= asked_at - self._answered_at < _SAME_MOMENT:  # not from before the question
@@ -86,23 +81,39 @@ class _Helper:
                 self._answered_at = time.monotonic()
                 return self._answer
             except (OSError, ValueError) as err:
-                log.warning("focused window lookup failed: %s", err)
-                self._stop()
-                self._answer = None
-                return _Answer()
+                self._give_up(err)
+                return None, None, None
 
-    def _exchange(self) -> _Answer:
+    def in_email(self) -> bool:
+        """The only question that needs the window's title, which is not kept."""
+        with self._lock:
+            try:
+                name, _, _, title = self._request("title")
+            except (OSError, ValueError) as err:
+                self._give_up(err)
+                return False
+        return is_email(name, title)
+
+    def _give_up(self, err: Exception) -> None:
+        log.warning("focused window lookup failed: %s", type(err).__name__)  # its text could hold the title
+        self._stop()
+        self._answer = None
+
+    def _exchange(self) -> tuple[str, str, float | None]:
+        name, identity, idle, _ = self._request("")
+        return name, identity, None if idle is None else time.monotonic() - idle
+
+    def _request(self, line: str) -> list:
         if self._proc is None:
             self._proc = subprocess.Popen(
                 [_SYSTEM_PYTHON, "-I", str(_LOOKUP)], text=True, bufsize=1,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )
-        self._proc.stdin.write("\n")
+        self._proc.stdin.write(f"{line}\n")
         ready, _, _ = select.select([self._proc.stdout], [], [], _LOOKUP_SECONDS)
         if not ready:
             raise TimeoutError("no answer")
-        name, identity, title, idle = json.loads(self._proc.stdout.readline())
-        return _Answer(name, identity, None if idle is None else time.monotonic() - idle, is_email(name, title))
+        return json.loads(self._proc.stdout.readline())
 
     def _stop(self) -> None:
         if self._proc is not None:
@@ -118,18 +129,18 @@ class DesktopFocus:
     """What the desktop reports about the focused window and the user."""
 
     def app_name(self) -> str | None:
-        return _helper.ask().app or None
+        return _helper.ask()[0] or None
 
     def window(self) -> str | None:
         """An identity which stays the same when the window's title changes."""
-        return _helper.ask().window
+        return _helper.ask()[1]
 
     def in_email(self) -> bool:
-        return _helper.ask().email
+        return _helper.in_email()
 
     def last_activity(self) -> float | None:
         """When any key or mouse was last used. Only GNOME reports this."""
-        return _helper.ask().activity
+        return _helper.ask()[2]
 
     def clicks_move_cursor(self) -> bool:
         """False in a terminal, where clicking to return leaves the cursor where it was."""

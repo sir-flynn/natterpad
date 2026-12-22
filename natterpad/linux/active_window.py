@@ -1,5 +1,6 @@
 """Answers each line of input with the active window: a JSON list of its application name,
-its identity, its title, and the seconds since any key or mouse was used (null when unknown).
+its identity, the seconds since any key or mouse was used (null when unknown), and its title
+if the line says "title".
 
 Run as a script by the system Python, which has the AT-SPI bindings that the
 virtual environment lacks.
@@ -13,7 +14,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, Gio, GLib  # noqa: E402  (the version must be chosen first)
 
 
-def active_window() -> tuple[str, str, str]:
+def active_window(titled: bool) -> tuple[str, str, str]:
     desktop = Atspi.get_desktop(0)
     desktop.clear_cache()  # a long-lived process would otherwise see old focus
     for index in range(desktop.get_child_count()):
@@ -21,7 +22,8 @@ def active_window() -> tuple[str, str, str]:
             app = desktop.get_child_at_index(index)
             window = _active_child(app) if app else None
             if window:
-                return app.get_name() or "", f"{app.get_process_id()}:{window.path}", window.get_name() or ""
+                title = titled and window.get_name()
+                return app.get_name() or "", f"{app.get_process_id()}:{window.path}", title or ""
         except GLib.Error:
             continue  # one app that has quit or hung must not hide the others
     return "", "", ""
@@ -49,5 +51,6 @@ def idle_seconds(bus: Gio.DBusConnection) -> float | None:
 if __name__ == "__main__":
     Atspi.init()
     session_bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    for _request in sys.stdin:
-        print(json.dumps([*active_window(), idle_seconds(session_bus)]), flush=True)
+    for request in sys.stdin:
+        name, identity, window_title = active_window(request.strip() == "title")
+        print(json.dumps([name, identity, idle_seconds(session_bus), window_title]), flush=True)

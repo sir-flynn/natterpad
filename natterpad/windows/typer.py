@@ -58,9 +58,13 @@ class Typer(RememberingTyper):
         _send([_key(_VK_CONTROL, _SCAN_CONTROL), *_tap(_VK_BACK, _SCAN_BACK),
                _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
 
-    def _send_new_line(self) -> None:
+    def _send_new_line(self) -> bool:
+        window = user32.GetForegroundWindow()
         wait_until_read()  # characters that were sent before must not turn into this key
-        _send([*_release_modifiers(), *_press(Key(_VK_RETURN, _SCAN_RETURN, shift=True))])
+        if held_modifiers() or shift_held() or user32.GetForegroundWindow() != window:
+            return False
+        _send(_press(Key(_VK_RETURN, _SCAN_RETURN, shift=True)))
+        return True
 
     def _send_enter(self) -> bool:
         """Never waits, because the user may be switching windows with Alt+Tab."""

@@ -28,6 +28,7 @@ _WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]
 _ENTER: Card = (Piece(" [Enter]"),)  # shown after a phrase that Confirm was pressed for
 _TELL_AFTER = 1.0  # waiting for less than this needs no explanation
 _REMEMBER = 120.0  # how long the end of what was typed may still be carried on
+_SAME_EMAIL = 120.0  # a sign-off said this soon belongs to what was typed last in its window
 _PATIENCE = 5.0  # the mouse may never rest, so type after this long all the same
 
 _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what to call once it is typed
@@ -76,6 +77,7 @@ class PopupDictation(Dictation):
         self._finished: list[_Finished] = []  # oldest first, guarded by self._lock
         self._more = threading.Event()
         self._trail = Trail()
+        self._typed_in: str | None = None  # the window of the last phrase
         threading.Thread(target=self._keep_typing, name="typing", daemon=True).start()
 
     def press(self) -> None:
@@ -315,7 +317,7 @@ class PopupDictation(Dictation):
             log.info("a phrase is waiting, as %s", why)
         self._show()
 
-    def _type_next_word(self, rec: Recording) -> None:
+    def _type_next_word(self, rec: Recording) -> bool:
         rec.started_at = rec.started_at or time.monotonic()
         activity = self._focus.last_activity()
         if not self._trail.holds(rec.window, activity, OWN_KEYS):
@@ -323,15 +325,19 @@ class PopupDictation(Dictation):
         if not rec.screen:
             self._fit_in(rec)
         before = len(rec.screen)
-        super()._type_next_word(rec)
+        if not super()._type_next_word(rec):
+            return False
+        self._typed_in = rec.window
         if rec.window and activity is not None:  # otherwise it could never be used
             self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
         self._show()
+        return True
 
     def _fit_in(self, rec: Recording) -> None:
         """Make the phrase part of the sentence that the cursor is in, if that is known."""
         if not self._trail.in_the_middle:
-            rec.text = self._lay_out_email(rec.text, self._trail.empty)
+            follows = self._typed_in == rec.window and time.monotonic() - self._typed_at < _SAME_EMAIL
+            rec.text = self._lay_out_email(rec, rec.text, self._trail.empty, follows)
         if rec.text.startswith("\n"):
             rec.fallback = rec.text
             return
