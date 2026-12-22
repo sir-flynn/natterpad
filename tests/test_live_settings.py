@@ -52,6 +52,7 @@ class LiveSettingsTest(SettingsCase):
 
     @unittest.skipIf(sys.platform == "darwin", "no pop-up there yet")
     def test_a_release_goes_to_the_session_that_was_pressed(self):
+        settings.change("display", "live")
         live, popup = mock.Mock(busy=False), mock.Mock(busy=False)
         sessions = Sessions(live, popup)
         sessions.press()
@@ -74,6 +75,7 @@ class LiveSettingsTest(SettingsCase):
     @unittest.skipIf(sys.platform == "darwin", "no pop-up there yet")
     def test_the_display_changes_only_between_phrases(self):
         live, popup = SimpleNamespace(busy=True), SimpleNamespace(busy=False)
+        settings.change("display", "live")
         sessions = Sessions(live, popup)
         settings.change("display", "popup")
         self.assertFalse(sessions.choose())
