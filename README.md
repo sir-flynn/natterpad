@@ -368,7 +368,7 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
+`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, which updates as you dictate. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.
