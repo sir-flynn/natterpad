@@ -475,6 +475,7 @@ Please report security problems [privately](SECURITY.md).
 systemctl --user disable --now natterpad
 rm -r ~/.config/systemd/user/natterpad.service*
 rm ~/.local/bin/natterpad
+rm -r ~/.local/share/natterpad ~/.local/share/applications/io.github.sir_flynn.natterpad.stats.desktop
 rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names and settings
 sudo rm /etc/udev/rules.d/70-natterpad.rules
 gnome-extensions uninstall natterpad@sir-flynn.github.io  # on GNOME

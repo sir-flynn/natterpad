@@ -29,6 +29,7 @@ from ..usual_voice import VOICE_FILE
 from ..version import Version
 from ..worker import dictation_worker
 from . import service
+from .desktop_entry import add_entry
 from .focus import DesktopFocus
 from .instance import claim_instance
 from .keypad import Keypad, find_keyboard
@@ -109,6 +110,7 @@ def main() -> None:
     loading = values(MODEL_SETTINGS)
     popup = HelperPopup()
     tray = HelperTray(State(is_service=service.is_this_process()), partial(say, popup))
+    add_entry()
     watch(("tray",), values(("tray",)), tray.follow_setting)
     model = load_model()
     tray.change(loading="", ready=ready_text(model))

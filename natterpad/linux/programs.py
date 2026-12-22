@@ -5,7 +5,10 @@ from pathlib import Path
 
 from .helper import SYSTEM_PYTHON, script
 
-_ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[2]
+APP_ID = "io.github.sir_flynn.natterpad.stats"  # of the stats window
+STATS_WINDOW = (*script("stats_window.py"), APP_ID, str(ROOT / ".venv/bin/python"), "-m",
+                "natterpad.linux.stats_picture")  # run in ROOT
 _HAS_GTK = "import gi; gi.require_version('Gtk', '4.0')"
 # How each terminal takes a command. The first two are whichever one the user prefers.
 _TERMINALS = (("xdg-terminal-exec",), ("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("ptyxis", "--"),
@@ -21,7 +24,7 @@ def open_file(target: str, token: str) -> None:
 
 def open_command(name: str, token: str, stay: bool = False) -> None:
     """Runs `natterpad NAME` in a terminal, which then waits for Enter, or for more commands."""
-    _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(_ROOT / "run.sh"), name)
+    _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(ROOT / "run.sh"), name)
 
 
 def open_stats(token: str) -> None:
@@ -29,8 +32,7 @@ def open_stats(token: str) -> None:
     if subprocess.run([SYSTEM_PYTHON, "-Ic", _HAS_GTK], stderr=subprocess.DEVNULL).returncode:
         open_command("stats", token)
         return
-    _launch(token, *script("stats_window.py"), str(_ROOT / ".venv/bin/python"), "-m",
-            "natterpad.linux.stats_picture", folder=_ROOT)
+    _launch(token, *STATS_WINDOW, folder=ROOT)
 
 
 def open_log(token: str) -> None:

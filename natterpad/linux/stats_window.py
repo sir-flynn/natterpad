@@ -1,7 +1,7 @@
 """The stats, in a window of their own. Run as a script by the system Python, which has GTK.
 
-It is given the command that draws them, see stats_picture.py. There is one window at a time: running this again
-brings it to the front with the newest figures.
+It is given the id that the desktop knows it by, and the command that draws them, see stats_picture.py. There is one
+window at a time: running this again brings it to the front with the newest figures.
 """
 import base64
 import json
@@ -11,10 +11,10 @@ import sys
 import gi
 
 gi.require_version("Gdk", "4.0")
+gi.require_version("Graphene", "1.0")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
-_ID = "io.github.sir_flynn.natterpad.stats"
 _BARS = 100  # points, more than the title bar and the desktop's own bars need
 
 
@@ -88,13 +88,15 @@ class StatsWindow(Gtk.ApplicationWindow):
         image = _texture(screen["picture"])
         picture = Gtk.Picture.new_for_paintable(image)
         picture.set_alternative_text(screen["text"])
-        picture.set_size_request(*screen["size"])
+        room = Gtk.Box()  # the picture itself would ask for as many points as it has pixels
+        room.set_size_request(*screen["size"])
         details = Details(screen["tips"], image.get_width() / screen["size"][0])
         pointer = Gtk.EventControllerMotion()
         for event in ("enter", "motion"):
             pointer.connect(event, lambda _pointer, x, y: details.follow(x, y))
         pointer.connect("leave", lambda _pointer: details.leave())
-        overlay = Gtk.Overlay(child=picture)
+        overlay = Gtk.Overlay(child=room)
+        overlay.add_overlay(picture)
         overlay.add_overlay(details)
         overlay.add_controller(pointer)
         return overlay
@@ -114,12 +116,12 @@ def _scale(shown_on: Gdk.Monitor | Gdk.Surface) -> float:
 
 
 def _activate(app: Gtk.Application) -> None:
-    window = app.get_active_window() or StatsWindow(app, sys.argv[1:])
+    window = app.get_active_window() or StatsWindow(app, sys.argv[2:])
     window.open()
 
 
 if __name__ == "__main__":
-    application = Gtk.Application(application_id=_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+    application = Gtk.Application(application_id=sys.argv[1], flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
     application.connect("startup", lambda _app: Gtk.Settings.get_default().set_property(
         "gtk-application-prefer-dark-theme", True))
     application.connect("activate", _activate)
