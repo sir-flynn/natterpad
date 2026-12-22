@@ -56,7 +56,8 @@ def draw_settings(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Image
     canvas = Canvas(WIDTH, HEIGHT, POND, fonts, scale)
     canvas.picture(_EDGE, 26, draw_shapes(toad(), canvas.px(78)))
     canvas.text(_EDGE + 96, 53, "Settings", 34, THROAT, bold=True)
-    canvas.text(_EDGE + 97, 88, problem or f"Changes work at once. This is Natterpad {VERSION}.", 16, STRIPE if problem else QUIET)
+    canvas.text(_EDGE + 97, 88, problem or f"Changes work at once. This is Natterpad {VERSION}.", 16,
+                STRIPE if problem else QUIET)
     clicks: list[Click] = []
     left, top = _EDGE, _TOP
     for title, rows in _PANELS:
@@ -89,7 +90,8 @@ def _allowed(setting: str, value: str) -> bool:
 def _as_text() -> str:
     lines = [f"{row.label}: {dict(row.choices).get(get(row.setting), get(row.setting))}"
              for _, rows in _PANELS for row in _here(rows)]
-    return "\n".join([f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal.", *lines])
+    title = f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal."
+    return "\n".join([title, *lines])
 
 
 def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row]) -> list[Click]:
