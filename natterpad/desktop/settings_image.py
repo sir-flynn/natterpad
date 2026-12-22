@@ -18,6 +18,7 @@ _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _TOP, _HEAD, _ROW = 120, 44, 44
 _TYPING = "My own typing speed"
 _RIGHT_COLUMN = "Natterpad"  # the first panel there
+ADVANCED = (WIDTH - _EDGE - 134, HEIGHT - 48, WIDTH - _EDGE, HEIGHT - 20)  # opens a terminal, for all of them
 
 
 class Row(NamedTuple):
@@ -78,6 +79,8 @@ def draw_settings(fonts: Fonts, scale: float, problem: str, typed: str | None) -
         clicks += _panel(canvas, left, top, title, rows)
         top += _HEAD + len(rows) * _ROW + 8 + _GAP
     clicks += _more(canvas, left, top, typed)
+    canvas.text(ADVANCED[2] - 4, (ADVANCED[1] + ADVANCED[3]) / 2, "Advanced settings", 13, QUIET, align="r")
+    clicks.append(Click(ADVANCED, ("open", "settings")))
     return canvas.image, "\n".join([*([problem] if problem else []), _as_text()]), clicks
 
 
@@ -144,9 +147,7 @@ def _more(canvas: Canvas, left: float, top: float, typed: str | None) -> list[Cl
     canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 15, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
     clicks = draw_typing_speed(canvas, left + _PANEL - _PAD, middle, typed)
-    for x, name, what in ((left + _PAD, "Edit my names", "names"), (left + _PAD + 146, "All settings", "settings")):
-        area = (x, top + 136, x + 134, top + 164)
-        canvas.box(*area, GRASS, 14)
-        clicks.append(Click(area, ("open", what)))
-        canvas.text(x + 67, top + 150, name, 13, THROAT, bold=True, align="m")
-    return clicks
+    names = (left + _PAD, top + 136, left + _PAD + 134, top + 164)
+    canvas.box(*names, GRASS, 14)
+    canvas.text((names[0] + names[2]) / 2, top + 150, "Edit my names", 13, THROAT, bold=True, align="m")
+    return [*clicks, Click(names, ("open", "names"))]

@@ -20,7 +20,9 @@ import numpy as np
 import sounddevice as sd
 from Foundation import NSDistributedNotificationCenter
 
-from tests.mac_desktop import TextBoxes, create_au05, press, pump
+from tests.mac_desktop import TextBoxes, click, create_au05, press, pump
+from natterpad.desktop.clicks import HEIGHT, WIDTH
+from natterpad.desktop.settings_image import ADVANCED
 from natterpad.macos.key_codes import CODES
 
 APP = Path("/Applications/Natterpad.app")
@@ -100,6 +102,15 @@ def choose(item: str) -> str:
         run("osascript", "-e", 'tell application "System Events" to key code 53')
     pump(1)
     return names
+
+
+def click_in_window(area: tuple[float, float, float, float]) -> None:
+    """With the mouse, in the middle of a part of the open page, which is as wide as the window."""
+    place = run("osascript", "-e", 'tell application "System Events" to tell process "Natterpad" to get '
+                "(position of window 1) & (size of window 1)")
+    x, y, width, height = map(float, place.split(","))
+    scale = width / WIDTH
+    click(x + scale * (area[0] + area[2]) / 2, y + height - scale * (HEIGHT - (area[1] + area[3]) / 2))
 
 
 def screenshot(name: str) -> None:
@@ -289,10 +300,10 @@ def use_menu() -> None:
     screenshot("settings")
     windows = run("osascript", "-e", 'tell application "System Events" to get name of windows of process "Natterpad"')
     check(windows == "Natterpad" and not run("pgrep", "-x", "Terminal"), "Settings opens the window")
-    choose("All Settings")
+    click_in_window(ADVANCED)
     pump(5)
-    screenshot("all-settings")
-    check(run("pgrep", "-x", "Terminal"), "All Settings opens a terminal")
+    screenshot("advanced-settings")
+    check(run("pgrep", "-x", "Terminal"), "Advanced settings opens a terminal")
     run("pkill", "-x", "Terminal")
     print(run(COMMAND, "settings", "set", "talk-key", "F15"))
     print(run(LINK, "restart"))

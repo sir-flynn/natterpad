@@ -54,10 +54,10 @@ class StateTest(unittest.TestCase):
 
     def test_the_menu_offers_what_is_possible(self):
         self.assertEqual(labels(_READY), ["Ready on the GPU", "Check for updates", "", "Stats", "Settings",
-                                          "All settings", "Edit names", "Open log", "Restart", "Quit"])
+                                          "Edit names", "Open log", "Restart", "Quit"])
         state = _READY._replace(battery=Battery(60, True), update=Version(1, 2, 3), is_service=False)
         self.assertEqual(labels(state), ["Ready on the GPU", "Keypad battery: 60%, charging", "Update to 1.2.3",
-                                         "What's new in 1.2.3", "", "Stats", "Settings", "All settings",
+                                         "What's new in 1.2.3", "", "Stats", "Settings",
                                          "Edit names", "Quit"])
         self.assertIsNone(state._replace(checking=True).menu()[2].item)
 
@@ -230,10 +230,6 @@ class ActionTest(unittest.TestCase):
             command = self.run_item(item)
             self.assertTrue(command[2].endswith("/stats_window.py"), command)
             self.assertEqual((command[4], command[-1]), (item, "natterpad.linux.stats_picture"))
-
-    def test_all_settings_open_in_a_terminal(self):
-        command = self.run_item(Item.ALL_SETTINGS)
-        self.assertEqual((command[0], command[-1]), ("gnome-terminal", "settings"))
 
     def test_without_gtk_they_open_in_a_terminal(self):
         self.gtk = False
