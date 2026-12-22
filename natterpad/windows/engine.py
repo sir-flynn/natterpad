@@ -17,6 +17,7 @@ from ..popup_session import PopupDictation
 from ..sessions import Sessions
 from ..settings import keys
 from ..talk_light import TalkLight
+from .dial import Dial
 from .focus import MousePointer, WindowsFocus
 from .key_filter import KeyFilter
 from .keyboard_hook import KeyboardHook
@@ -27,6 +28,7 @@ from .popup import LayeredPopup
 from .tray import Tray
 from .typer import Typer
 
+_DIAL_WAIT = 0.1  # later, the cursor could be somewhere else
 _LOST_RELEASE_SECONDS = 1.5  # Windows repeats a held key more often than this
 
 
@@ -57,6 +59,7 @@ class WindowsEngine(Engine):
         self._talk_light.start()
         self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
         KeyboardHook(self._keys).start()
+        Dial(lambda send: self._session.between_keys(send, _DIAL_WAIT)).start()
 
     def _act(self, action: Action) -> None:
         super()._act(action)

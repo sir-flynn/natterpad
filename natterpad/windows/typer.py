@@ -8,7 +8,10 @@ from ..desktop.typer import RememberingTyper
 from .focus import WindowsFocus, focused_control, held_modifiers, shift_held
 from .strokes import Key, keys_for, wait_until_read
 from .text_box import erase, insert, is_text_box
-from .winapi import INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, user32
+from .winapi import (
+    INPUT, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, OWN_KEYS, VK_LEFT,
+    VK_RIGHT, user32,
+)
 
 log = logging.getLogger(__name__)
 
@@ -16,6 +19,7 @@ _VK_BACK, _SCAN_BACK = 0x08, 0x0E
 _VK_RETURN, _SCAN_RETURN = 0x0D, 0x1C
 _VK_CONTROL, _SCAN_CONTROL = 0x11, 0x1D
 _VK_SHIFT, _SCAN_SHIFT = 0x10, 0x2A
+_ARROW_SCANS = {VK_LEFT: 0x4B, VK_RIGHT: 0x4D}
 _MODIFIER_WAIT = 1.0
 
 
@@ -60,6 +64,17 @@ class Typer(RememberingTyper):
             return False
         _send(_tap(_VK_RETURN, _SCAN_RETURN))
         return True
+
+
+def move_by_words(count: int) -> None:
+    """Make words of the letters that the arrow keys have just moved by. Less than 0 is to the left."""
+    arrow, back = (VK_LEFT, VK_RIGHT) if count < 0 else (VK_RIGHT, VK_LEFT)
+    _send([*_arrow(back) * abs(count), _key(_VK_CONTROL, _SCAN_CONTROL), *_arrow(arrow) * abs(count),
+           _key(_VK_CONTROL, _SCAN_CONTROL, KEYEVENTF_KEYUP)])
+
+
+def _arrow(vk: int) -> list[INPUT]:
+    return _tap(vk, _ARROW_SCANS[vk], KEYEVENTF_EXTENDEDKEY)
 
 
 def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:

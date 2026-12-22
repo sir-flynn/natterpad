@@ -84,3 +84,6 @@ class Sessions:
     def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None,
                 move: Move | None = None) -> None:
         self.current.disturb(add_space, send, move)
+
+    def between_keys(self, send: Callable[[], None], wait: float) -> bool:
+        return self.current.between_keys(send, wait)
