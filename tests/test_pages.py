@@ -11,6 +11,7 @@ from natterpad import settings
 from natterpad.desktop import canvas, settings_image, stats_watch
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
+from natterpad.version import VERSION
 
 
 class PagesTest(unittest.TestCase):
@@ -68,6 +69,9 @@ class PagesTest(unittest.TestCase):
         self.assertIsNone(watch.newer())
         watch._drawing.join(10)
         self.assertIn("Count my words: Off", watch.newer().text)
+
+    def test_the_version_is_told(self):
+        self.assertIn(f"Natterpad {VERSION}", draw_page(Page.SETTINGS, None, 1.0).text)
 
     def test_a_value_without_a_button_is_told(self):
         settings.change("gpu-sleep", "10")

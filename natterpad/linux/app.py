@@ -26,7 +26,7 @@ from ..tone import Voice
 from ..transcriber import Transcriber
 from ..updates.monitor import UpdateMonitor
 from ..usual_voice import VOICE_FILE
-from ..version import Version
+from ..version import VERSION, Version
 from ..worker import dictation_worker
 from . import service
 from .desktop_entry import add_entry
@@ -151,7 +151,7 @@ def main() -> None:
 
     dev = wait_for_keyboard()
     passthrough = UInput.from_device(dev, name="natterpad-passthrough")
-    log.info("dictation ready")
+    log.info("dictation ready, Natterpad %s", VERSION)
     while True:
         dev = dev or wait_for_keyboard()
         keypad = None

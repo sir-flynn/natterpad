@@ -4,8 +4,8 @@ import logging
 import os
 import sys
 import threading
-from ctypes import wintypes
 from collections.abc import Callable
+from ctypes import wintypes
 from functools import lru_cache
 from pathlib import Path
 

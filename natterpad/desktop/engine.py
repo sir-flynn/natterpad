@@ -16,6 +16,7 @@ from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..tone import Voice
 from ..transcriber import Transcriber
 from ..usual_voice import VOICE_FILE
+from ..version import VERSION
 from ..worker import dictation_worker
 from .actions import Action
 from .look import Look, Status
@@ -115,7 +116,7 @@ class Engine(ABC):
         watch(("display",), values(("display",)), self._session.choose)
         watch(KEY_SETTINGS, keys, self._try_keys)
         watch(MODEL_SETTINGS, loading, self._change_model)
-        log.info("dictation ready")
+        log.info("dictation ready, Natterpad %s", VERSION)
         self._status.show(Look.READY, self._ready_text, notify=True)
 
     def _make_live(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
