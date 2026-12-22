@@ -79,7 +79,12 @@ class DialTest(unittest.TestCase):
     def test_ctrl_never_lands_on_a_word_that_is_being_typed(self):
         written = []
         self.out.write.side_effect = lambda _type, code, value: (written.append((code, value)), time.sleep(0.001))
-        typer = mock.Mock(typeable=lambda text: text, type=lambda text: (written.append(text), time.sleep(0.001)))
+
+        def type_text(text):
+            written.append(text)
+            time.sleep(0.001)
+            return len(text)
+        typer = mock.Mock(typeable=lambda text: text, type=type_text)
         focus = mock.Mock(window=lambda: "1", last_activity=lambda: None)
         session = Dictation(queue.Queue(), typer, focus, self.fail, stale_seconds=3)
         self.keypad._on_other = session.disturb
@@ -100,6 +105,7 @@ class DialTest(unittest.TestCase):
             elif item[0] == e.KEY_LEFTCTRL:
                 held = bool(item[1])
                 turns += held
+        self.assertEqual(rec.screen, rec.text, "all of it was typed")
         self.assertEqual(hit, 0)
         self.assertGreater(turns, 0)
 
