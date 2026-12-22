@@ -5,6 +5,7 @@ the newest Unicode character, so all of them would turn into that one. A real ke
 though its letter may come out small, as Shift has been let go by then.
 """
 import ctypes
+import threading
 import time
 from typing import NamedTuple
 
@@ -54,7 +55,16 @@ def _types(vk: int, shift: int, layout: int, char: str) -> bool:
 
 
 def _keys_are_changed() -> bool:
-    return bool(user32.GetKeyState(_VK_CAPITAL) & 1 or shift_held() or held_modifiers())
+    return bool(shift_held() or held_modifiers() or _caps_lock_is_on())
+
+
+def _caps_lock_is_on() -> bool:
+    """Asked in a new thread, as Windows tells one that has had windows only what those have seen."""
+    states: list[int] = []
+    thread = threading.Thread(target=lambda: states.append(user32.GetKeyState(_VK_CAPITAL)))
+    thread.start()
+    thread.join()
+    return bool(states[0] & 1)
 
 
 def wait_until_read() -> None:

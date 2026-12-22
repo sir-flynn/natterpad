@@ -39,6 +39,13 @@ class HoardingWindow:
         self._thread.start()
         self._opened.wait(5)
 
+    @staticmethod
+    def create(kind):
+        window = user32.CreateWindowExW(_TOPMOST, kind, "test", _VISIBLE_WINDOW, 50, 50, 400, 200, None, None, None,
+                                        None)
+        user32.SetForegroundWindow(window)
+        return window
+
     def text(self):
         """What has arrived, once nothing more does."""
         before = None
@@ -62,9 +69,7 @@ class HoardingWindow:
         kind = WNDCLASSW(lpfnWndProc=ctypes.cast(procedure, ctypes.c_void_p), lpszClassName=f"Hoarding{id(self)}",
                          hInstance=kernel32.GetModuleHandleW(None))
         user32.RegisterClassW(ctypes.byref(kind))
-        self.window = user32.CreateWindowExW(_TOPMOST, kind.lpszClassName, "hoarding", _VISIBLE_WINDOW, 50, 50, 400,
-                                             200, None, None, None, None)
-        user32.SetForegroundWindow(self.window)
+        self.window = self.create(kind.lpszClassName)
         self._opened.set()
         message = wintypes.MSG()
         while self._busy is not None:
@@ -104,6 +109,9 @@ class HoardingWindowTest(unittest.TestCase):
         self.assertEqual(window.text().lower(), "hello nasa and café ")
 
     def test_caps_lock_changes_nothing(self):
+        own = HoardingWindow.create("STATIC")  # Windows then keeps this thread's own idea of which keys are down
+        self.addCleanup(user32.DestroyWindow, own)
+        user32.PeekMessageW(ctypes.byref(wintypes.MSG()), None, 0, 0, _PM_REMOVE)
         window = self.open(0.001)
         self.assertTrue(strokes.keys_for("a"))
         _send(_tap(*_CAPS_LOCK))
