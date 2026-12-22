@@ -10,6 +10,7 @@ from ApplicationServices import (
     AXUIElementCreateSystemWide, AXUIElementGetPid, AXUIElementSetMessagingTimeout, kAXErrorCannotComplete,
 )
 
+from ..email_place import is_email
 from .carbon import is_secure_event_input_enabled
 
 _ANSWER_SECONDS = 0.25  # an app that has hung must not hold up the talk key
@@ -43,6 +44,13 @@ class MacFocus:
                 self._known[pid] = _identity(pid, None if error else window)
                 return self._known[pid]
         return self._known.get(pid)  # a busy app has not changed its window
+
+    def in_email(self) -> bool:
+        app = self._app()
+        program = app and NSRunningApplication.runningApplicationWithProcessIdentifier_(_pid(app))
+        window = program and _attribute(app, "AXFocusedWindow")
+        return bool(program) and is_email(program.bundleIdentifier() or "",
+                                          (window and _attribute(window, "AXTitle")) or "")
 
     def in_password_field(self) -> bool:
         if not is_secure_event_input_enabled():

@@ -12,6 +12,9 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from typing import NamedTuple
+
+from ..email_place import is_email
 
 log = logging.getLogger(__name__)
 
@@ -57,19 +60,23 @@ def modifier_for_app(name: str | None) -> str:
     return "ctrl"
 
 
-class _Helper:
-    """Keeps the lookup process running, because starting it takes most of the time.
+class _Answer(NamedTuple):
+    app: str | None = None
+    window: str | None = None
+    activity: float | None = None  # when a key or the mouse was last used
+    email: bool = False
 
-    An answer is the app's name, the window's identity, and when a key or the mouse was last used.
-    """
+
+class _Helper:
+    """Keeps the lookup process running, because starting it takes most of the time."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
-        self._answer: tuple[str, str, float | None] | None = None
+        self._answer: _Answer | None = None
         self._answered_at = 0.0
 
-    def ask(self) -> tuple[str | None, str | None, float | None]:
+    def ask(self) -> _Answer:
         asked_at = time.monotonic()
         with self._lock:
             if self._answer and 0 <= asked_at - self._answered_at < _SAME_MOMENT:  # not from before the question
@@ -82,9 +89,9 @@ class _Helper:
                 log.warning("focused window lookup failed: %s", err)
                 self._stop()
                 self._answer = None
-                return None, None, None
+                return _Answer()
 
-    def _exchange(self) -> tuple[str, str, float | None]:
+    def _exchange(self) -> _Answer:
         if self._proc is None:
             self._proc = subprocess.Popen(
                 [_SYSTEM_PYTHON, "-I", str(_LOOKUP)], text=True, bufsize=1,
@@ -94,8 +101,8 @@ class _Helper:
         ready, _, _ = select.select([self._proc.stdout], [], [], _LOOKUP_SECONDS)
         if not ready:
             raise TimeoutError("no answer")
-        name, identity, idle = json.loads(self._proc.stdout.readline())
-        return name, identity, None if idle is None else time.monotonic() - idle
+        name, identity, title, idle = json.loads(self._proc.stdout.readline())
+        return _Answer(name, identity, None if idle is None else time.monotonic() - idle, is_email(name, title))
 
     def _stop(self) -> None:
         if self._proc is not None:
@@ -111,15 +118,18 @@ class DesktopFocus:
     """What the desktop reports about the focused window and the user."""
 
     def app_name(self) -> str | None:
-        return _helper.ask()[0] or None
+        return _helper.ask().app or None
 
     def window(self) -> str | None:
         """An identity which stays the same when the window's title changes."""
-        return _helper.ask()[1]
+        return _helper.ask().window
+
+    def in_email(self) -> bool:
+        return _helper.ask().email
 
     def last_activity(self) -> float | None:
         """When any key or mouse was last used. Only GNOME reports this."""
-        return _helper.ask()[2]
+        return _helper.ask().activity
 
     def clicks_move_cursor(self) -> bool:
         """False in a terminal, where clicking to return leaves the cursor where it was."""

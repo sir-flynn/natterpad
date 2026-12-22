@@ -77,6 +77,16 @@ class Trail:
         self._joined = self._joined or text.rstrip().rstrip(_CLOSERS).endswith(_ENDINGS)
 
     @property
+    def empty(self) -> bool:
+        """True if nothing is known to be before the cursor."""
+        return not self._text.strip()
+
+    @property
+    def in_the_middle(self) -> bool:
+        """True if there are words after the cursor."""
+        return bool(self._after.strip())
+
+    @property
     def needs_space(self) -> bool:
         """True right after a word."""
         return bool(self._text) and not self._text[-1].isspace() and not _LEADING.search(self._text)
@@ -98,6 +108,8 @@ class Trail:
     @property
     def unfinished(self) -> bool:
         """True in the middle of a sentence. False too when nothing is left to judge by."""
+        if self._text.endswith("\n"):
+            return False
         text = self._text.rstrip().rstrip(_CLOSERS)
         return bool(text) and not text.endswith(_ENDINGS)
 

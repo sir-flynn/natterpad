@@ -38,6 +38,9 @@ class RememberingTyper(ABC):
     def _send_delete_word(self) -> None: ...
 
     @abstractmethod
+    def _send_new_line(self) -> None: ...
+
+    @abstractmethod
     def _send_enter(self) -> bool:
         """False if a held key is in the way, and nothing was sent."""
 
@@ -63,6 +66,11 @@ class RememberingTyper(ABC):
                 return
             self._typed = remaining
             self._send_delete_word()
+
+    def new_line(self) -> None:
+        with self._lock:
+            self._send_new_line()
+            self._typed = ""
 
     def enter(self) -> bool:
         with self._lock:

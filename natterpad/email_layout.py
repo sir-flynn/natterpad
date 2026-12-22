@@ -12,8 +12,8 @@ _NOT_NAMES = {"Can", "Could", "Did", "Do", "How", "I'm", "I've", "I'd", "I'll", 
               "Please", "Sorry", "Thank", "Thanks", "That", "The", "This", "We", "What", "When", "Where", "Why",
               "Would", "You"}
 
-_CLOSING = (r"(?:(?:With )?(?:kind|best|warm|kindest|warmest|many)(?: and (?:kind|best|warm))? (?:regards|wishes)|Regards"
-            r"|Yours (?:sincerely|faithfully|truly)|Sincerely|All the best|Many thanks)")
+_CLOSING = (r"(?:(?:With )?(?:kind|best|warm|kindest|warmest|many)(?: and (?:kind|best|warm))? (?:regards|wishes)"
+            r"|Regards|Yours (?:sincerely|faithfully|truly)|Sincerely|All the best|Many thanks)")
 _CASUAL = r"(?:Thanks|Thank you|Thanks again|Cheers|Best|Speak soon|Talk soon|See you soon)"
 _SIGNED = re.compile(rf"(?:^|(?<=[.?!,]) +)((?i:{_CLOSING}|{_CASUAL}))[,.!]? +({_NAMES})[.!]?$")
 _UNSIGNED = re.compile(rf"(?:^|(?<=[.?!,]) +)((?i:{_CLOSING}))[,.!]?$")
@@ -22,15 +22,18 @@ _UNSIGNED = re.compile(rf"(?:^|(?<=[.?!,]) +)((?i:{_CLOSING}))[,.!]?$")
 def lay_out(text: str, at_start: bool = True) -> str:
     """The same words, with line breaks. Text without a greeting or a sign-off is returned as it was.
 
-    at_start is False when this carries on from words that were dictated before it.
+    at_start is False when this carries on from words that were dictated before it. A sign-off then goes below them.
     """
+    space = text[len(text.rstrip()):]
     text = text.strip()
     greeting, message = _greeting(text) if at_start else ("", text)
     message, closing = _closing(message)
     if not greeting and not closing:
-        return text
+        return text + space
+    if not at_start and not message:
+        return f"\n\n{closing}{space}"
     message = message[:1].upper() + message[1:] if greeting else message
-    return "\n\n".join(filter(None, (greeting, message, closing))) + ("\n\n" if greeting and not message else "")
+    return "\n\n".join(filter(None, (greeting, message, closing))) + (space if message or closing else "\n\n")
 
 
 def _greeting(text: str) -> tuple[str, str]:

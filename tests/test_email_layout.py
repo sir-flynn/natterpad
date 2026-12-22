@@ -13,7 +13,8 @@ class LayOutTest(unittest.TestCase):
                          "Dear Dr. Smith,\n\nI am writing about the invoice.")
 
     def test_greetings(self):
-        for said, greeting in (("Hello.", "Hello,"), ("Good morning, everyone.", "Good morning everyone,"), ("Hi all,", "Hi all,"),
+        for said, greeting in (("Hello.", "Hello,"), ("Hi all,", "Hi all,"),
+                               ("Good morning, everyone.", "Good morning everyone,"),
                                ("Good afternoon team.", "Good afternoon team,"), ("Hi Ann and Bob,", "Hi Ann and Bob,"),
                                ("Dear Sir or Madam,", "Dear Sir or Madam,"), ("Hey Jo!", "Hey Jo,"),
                                ("Hi Mary-Ann O'Neill,", "Hi Mary-Ann O'Neill,"), ("Hi John", "Hi John,"),
@@ -47,7 +48,7 @@ class LayOutTest(unittest.TestCase):
     def test_in_parts(self):
         self.assertEqual(lay_out("Hi John."), "Hi John,\n\n")
         self.assertEqual(lay_out("Hello John, he said.", at_start=False), "Hello John, he said.")
-        self.assertEqual(lay_out("Kind regards, Sam.", at_start=False), "Kind regards,\nSam")
+        self.assertEqual(lay_out("Kind regards, Sam.", at_start=False), "\n\nKind regards,\nSam")
 
     def test_nothing_else_is_changed(self):
         for text in ("", "Fix the test and push it.", "Can you check line 40, please?"):

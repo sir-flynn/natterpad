@@ -21,6 +21,7 @@ class FakeScreen:
 
     def __init__(self):
         self.focused = "first"
+        self.email = False
         self.windows = {"first": "", "second": ""}
         self.activity = None
         self.words = None  # what the pop-up shows
@@ -52,6 +53,12 @@ class FakeScreen:
     def enter(self):
         self.windows[self.focused] += "\n"
         return True
+
+    def new_line(self):
+        self.windows[self.focused] += "\n"
+
+    def in_email(self):
+        return self.email
 
     def window(self):
         return self.focused
@@ -105,6 +112,29 @@ class PopupSessionTest(unittest.TestCase):
         self.session.finish_job(rec)
         typed.wait(8 if rec.text else 0)
         return rec.screen == rec.text
+
+    def phrase(self, text):
+        self.assertTrue(self.settle(text, self.start()))
+
+    def test_an_email_in_one_go(self):
+        self.screen.email = True
+        self.assertTrue(self.settle("Hi Jo, the file is attached. Kind regards, Sam."))
+        self.assertEqual(self.screen.windows["first"], "Hi Jo,\n\nThe file is attached.\n\nKind regards,\nSam ")
+
+    def test_an_email_in_parts(self):
+        self.screen.email, self.screen.activity = True, 0.0
+        self.settle("Hi Jo.")
+        for text in ("The file is attached.", "Hello Sam, he said.", "Kind regards, Sam."):
+            self.phrase(text)
+        self.assertEqual(self.screen.windows["first"],
+                         "Hi Jo,\n\nThe file is attached. Hello Sam, he said. \n\nKind regards,\nSam ")
+
+    def test_elsewhere_or_switched_off_an_email_is_typed_as_it_was(self):
+        self.assertTrue(self.settle("Hi Jo, it is done. Kind regards, Sam."))
+        self.screen.email = True
+        with mock.patch.object(dictation, "is_on", return_value=False):
+            self.phrase("Hi Jo, it is done. Kind regards, Sam.")
+        self.assertNotIn("\n", self.screen.windows["first"])
 
     def test_the_popup_follows_the_voice_until_the_key_is_released(self):
         rec = self.utterance()

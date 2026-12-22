@@ -11,13 +11,15 @@ from typing import Protocol
 from .cleanup import append_words, drop_last_word
 from .config import RESUME_DELAY, RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
+from .email_layout import lay_out
 from .recording import Recording
+from .settings import is_on
 from .trail import Move
 
 log = logging.getLogger(__name__)
 
 _CHUNK = 8  # characters deleted between checks that the window is still focused
-_NEXT_WORD = re.compile(r"\s*\S+|\s+")
+_NEXT_WORD = re.compile(r"\n|[^\S\n]*\S+|[^\S\n]+")
 _YIELD = 0.002  # lets a waiting keypad key in between words
 _ENTER_DELAY = 0.2  # an app that takes fast typing for a paste would make Enter a new line
 OWN_KEYS = 0.1  # the desktop may register our last keystroke this much late
@@ -40,6 +42,9 @@ class Typer(Protocol):
 
     def delete_word(self) -> None: ...
 
+    def new_line(self) -> None:
+        """Shift with Enter, as chat apps don't send the text then."""
+
     def enter(self) -> bool:
         """False if a held key such as Shift would turn it into something else, so nothing was sent."""
 
@@ -49,6 +54,9 @@ class Focus(Protocol):
 
     def window(self) -> str | None:
         """An identity for the focused window. Empty if none reports focus, None if unknown."""
+
+    def in_email(self) -> bool:
+        """True if the focused window is known to be for email."""
 
     def last_activity(self) -> float | None:
         """When any key or mouse was last used, on the time.monotonic() clock. None if unknown."""
@@ -226,11 +234,14 @@ class Dictation:
             else:
                 shown = self._typer.typeable(reviewed).strip()
                 shown = remove_cuts(shown, rec.text, rec.cuts) if shown else live.strip()
-                rec.text = shown + " " if shown else ""
+                rec.text = self._lay_out_email(shown + " " if shown else "")
             rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
         self._finish(rec)
         on_typed()
+
+    def _lay_out_email(self, text: str, at_start: bool = True) -> str:
+        return lay_out(text, at_start) if is_on("email") and self._focus.in_email() else text
 
     def revert(self, rec: Recording) -> None:
         """Take back a phrase that was too short to be speech."""
@@ -326,7 +337,11 @@ class Dictation:
     def _type_next_word(self, rec: Recording) -> None:
         """Whole words, so that Cancel never finds half of one."""
         added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
-        rec.screen += added[:self._typer.type(added)]
+        if added == "\n":
+            self._typer.new_line()
+            rec.screen += added
+        else:
+            rec.screen += added[:self._typer.type(added)]
         rec.typed_at = self._typed_at = time.monotonic()
 
     def _can_delete(self, rec: Recording) -> bool:

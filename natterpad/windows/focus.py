@@ -2,8 +2,10 @@
 import ctypes
 import time
 from ctypes import wintypes
+from pathlib import PureWindowsPath
 
-from .winapi import GA_ROOT, GUITHREADINFO, user32
+from ..email_place import is_email
+from .winapi import GA_ROOT, GUITHREADINFO, PROCESS_QUERY_LIMITED_INFORMATION, kernel32, user32
 
 _TERMINAL_CLASSES = {
     "CASCADIA_HOSTING_WINDOW_CLASS",  # Windows Terminal
@@ -24,6 +26,12 @@ class WindowsFocus:
     def window(self) -> str:
         """An identity which stays the same when the window's title changes."""
         return _identity(user32.GetForegroundWindow())
+
+    def in_email(self) -> bool:
+        window = user32.GetForegroundWindow()
+        title = ctypes.create_unicode_buffer(512)
+        user32.GetWindowTextW(window, title, len(title))
+        return is_email(_program(window), title.value)
 
     def last_activity(self) -> float | None:
         """Only held modifiers. The keyboard hook and PhraseWatch report other keys and clicks."""
@@ -59,6 +67,19 @@ def class_name(window: int | None) -> str:
     name = ctypes.create_unicode_buffer(256)
     user32.GetClassNameW(window, name, len(name))
     return name.value
+
+
+def _program(window: int | None) -> str:
+    """The name of the program's file, without .exe. Empty if Windows doesn't say."""
+    number = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(window, ctypes.byref(number))
+    process = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, number)
+    if not process:
+        return ""
+    path = ctypes.create_unicode_buffer(1024)
+    kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(wintypes.DWORD(len(path))))
+    kernel32.CloseHandle(process)
+    return PureWindowsPath(path.value).stem
 
 
 def held_modifiers() -> list[int]:

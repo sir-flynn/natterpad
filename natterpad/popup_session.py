@@ -330,6 +330,11 @@ class PopupDictation(Dictation):
 
     def _fit_in(self, rec: Recording) -> None:
         """Make the phrase part of the sentence that the cursor is in, if that is known."""
+        if not self._trail.in_the_middle:
+            rec.text = self._lay_out_email(rec.text, self._trail.empty)
+        if rec.text.startswith("\n"):
+            rec.fallback = rec.text
+            return
         if rec.opening and self._trail.unfinished:
             rec.text = reopen(rec.text, rec.opening)
             rec.card = (rec.card[0]._replace(text=reopen(rec.card[0].text, rec.opening)), *rec.card[1:])

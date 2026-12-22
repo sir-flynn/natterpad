@@ -17,6 +17,7 @@ class FakeDesktop:
 
     def __init__(self):
         self.focused = "first"
+        self.email = False
         self.windows = {"first": "", "second": ""}
         self.deleted = 0
         self.shift = False
@@ -56,6 +57,12 @@ class FakeDesktop:
             return False
         self.type("\n")
         return True
+
+    def new_line(self):
+        self.windows[self.focused] += "\n"
+
+    def in_email(self):
+        return self.email
 
     def window(self):
         return self.focused

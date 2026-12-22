@@ -18,6 +18,7 @@ WINEVENTPROC = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintype
 
 WH_KEYBOARD_LL = 13
 EVENT_SYSTEM_FOREGROUND = 0x0003
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 WM_NULL = 0x0000
 WM_INPUT = 0x00FF
 WM_CLOSE = 0x0010
@@ -201,6 +202,7 @@ _declare(user32.GetRawInputData, wintypes.UINT, wintypes.HANDLE, wintypes.UINT, 
 _declare(user32.GetRawInputDeviceInfoW, wintypes.UINT, wintypes.HANDLE, wintypes.UINT, ctypes.c_void_p,
          ctypes.POINTER(wintypes.UINT))
 _declare(user32.GetForegroundWindow, wintypes.HWND)
+_declare(user32.GetWindowTextW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 _declare(user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT))
 _declare(user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
 _declare(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
@@ -220,6 +222,10 @@ _declare(user32.SendMessageTimeoutW, LRESULT, wintypes.HWND, wintypes.UINT, wint
 _declare(user32.MessageBoxW, ctypes.c_int, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT)
 _declare(kernel32.CreateFileW, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
          wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+_declare(kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+_declare(kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
+_declare(kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+         ctypes.POINTER(wintypes.DWORD))
 _declare(kernel32.SetErrorMode, wintypes.UINT, wintypes.UINT)
 _declare(kernel32.GetCurrentThread, wintypes.HANDLE)
 _declare(kernel32.SetThreadPriority, wintypes.BOOL, wintypes.HANDLE, ctypes.c_int)

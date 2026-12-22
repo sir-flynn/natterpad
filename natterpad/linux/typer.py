@@ -71,6 +71,10 @@ class Typer:
             for _ in range(count):
                 self._tap(e.KEY_BACKSPACE, False)
 
+    def new_line(self) -> None:
+        with self._lock:
+            self._tap(e.KEY_ENTER, True)
+
     def enter(self) -> bool:
         with self._lock:
             self._tap(e.KEY_ENTER, False)
