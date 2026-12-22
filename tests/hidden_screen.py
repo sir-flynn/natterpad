@@ -9,6 +9,13 @@ import unittest
 
 SYSTEM_PYTHON = "/usr/bin/python3"
 _MAP_STATE, _VIEWABLE = 23, 2
+_CLIENT_MESSAGE = 33
+
+
+class _ClientMessage(ctypes.Structure):  # an XEvent, which is as large as 24 longs
+    _fields_ = [("kind", ctypes.c_int), ("serial", ctypes.c_ulong), ("sent", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("data", ctypes.c_long * 17)]
 
 
 def skip_without(gtk_version):
@@ -33,7 +40,7 @@ class Screen:
             self.name = f":{file.readline().strip()}"
         self._x11 = ctypes.CDLL("libX11.so.6")
         self._x11.XOpenDisplay.restype = ctypes.c_void_p
-        self._x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        self._x11.XDefaultRootWindow.restype = self._x11.XInternAtom.restype = ctypes.c_ulong
         self._display = ctypes.c_void_p(self._x11.XOpenDisplay(self.name.encode()))
         self._root = ctypes.c_ulong(self._x11.XDefaultRootWindow(self._display))
         test.addCleanup(self._x11.XCloseDisplay, self._display)
@@ -41,12 +48,32 @@ class Screen:
 
     def window(self):
         """(x, y, width, height), or None if it is not showing."""
+        return self._find()[1]
+
+    def _find(self):
+        """Our window, and where it is."""
         for window in self._windows() - self._others:
             attributes = (ctypes.c_int * 64)()  # XWindowAttributes: first the place and size, and later map_state
             if self._x11.XGetWindowAttributes(self._display, ctypes.c_ulong(window), attributes) \
                     and attributes[2] > 300 and attributes[_MAP_STATE] == _VIEWABLE:
-                return tuple(attributes[:4])
-        return None
+                return window, tuple(attributes[:4])
+        return None, None
+
+    def point(self, x, y):
+        """Moves the mouse pointer there."""
+        self._x11.XWarpPointer(self._display, ctypes.c_ulong(0), self._root, 0, 0, 0, 0, int(x), int(y))
+        self._x11.XSync(self._display, False)
+
+    def close_window(self):
+        """Asks our window to close, like the button in its title bar does."""
+        window = self._find()[0]
+        event = _ClientMessage(kind=_CLIENT_MESSAGE, window=window, message=self._atom(b"WM_PROTOCOLS"), format=32)
+        event.data[0] = self._atom(b"WM_DELETE_WINDOW")
+        self._x11.XSendEvent(self._display, ctypes.c_ulong(window), False, 0, ctypes.byref(event))
+        self._x11.XSync(self._display, False)
+
+    def _atom(self, name):
+        return self._x11.XInternAtom(self._display, name, False)
 
     def _windows(self):
         root, parent, count = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
