@@ -15,6 +15,7 @@ from .recording import Recording
 from .settings import gpu_sleep_seconds, is_on
 from .sessions import Sessions
 from .stats import record_phrase
+from .thinking import Thinking
 from .transcriber import Review, Transcriber
 
 log = logging.getLogger(__name__)
@@ -47,7 +48,8 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
     return committed_until_next
 
 
-def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, live: LiveCount) -> None:
+def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, live: LiveCount,
+                     thinking: Thinking) -> None:
     """Type words as they stabilise, then correct them."""
     committed_until = 0.0
     seen = -1
@@ -91,9 +93,17 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             log.info("%.1fs of sound; its words were ready %.1fs after the key was let go", seconds,
                      time.monotonic() - rec.released_at)
         _settle(rec, session, live, review.text,
-                lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped))
+                lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped,
+                                      _measure(rec, thinking)))
         return
     live.drop(rec)
+
+
+def _measure(rec: Recording, thinking: Thinking) -> dict[str, float] | None:
+    if is_on("mind") and is_on("stats"):
+        return thinking.measure(rec.screen, rec.pressed_at, rec.released_at)
+    thinking.forget()
+    return None
 
 
 def _settle(rec: Recording, session: Dictation, live: LiveCount, reviewed: str, on_typed: Callable[[], None]) -> None:
@@ -185,7 +195,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
     If room is found after all, on_room is called with None.
     """
     failures = 0
-    live = LiveCount()
+    live, thinking = LiveCount(), Thinking()
     live.clear()
     while True:
         rec = _next_phrase(jobs, transcriber)
@@ -193,7 +203,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         no_room = False
         try:
             _wake(rec, transcriber, on_room)
-            stream_utterance(rec, session, transcriber, live)
+            stream_utterance(rec, session, transcriber, live, thinking)
             failures = 0
         except NotResponding:
             log.warning("a phrase was given up, as the program it was typed into did not respond")

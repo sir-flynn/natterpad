@@ -284,6 +284,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `stats` | `on` | Count words and time |
+| `mind` | `off` | Also measure [how your thoughts flow](#your-stats), which needs `stats` to be on |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
 | `model` | `automatic` | faster-whisper model name or Hugging Face repo |
@@ -424,6 +425,8 @@ natterpad stats --reset   # delete them
 ```
 
 Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
+
+With `natterpad settings set mind on`, four more numbers are saved for each day: how many pauses of up to a minute there were between your phrases, how long those were together, and two that say how many different words you use in every 50. To compare them, your last 50 words are remembered in memory as numbers and not as words, until you have been quiet for a minute and then talk again, or Natterpad stops. This says more about you than counting words does, so it is off unless you want it.
 
 ## Troubleshooting
 

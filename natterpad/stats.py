@@ -54,8 +54,12 @@ def reset(path: Path = STATS_FILE) -> None:
 
 
 def record_phrase(screen: str, seconds: float, spoken: int, fillers: int, retyped: int,
-                  path: Path = STATS_FILE, now: datetime | None = None) -> None:
-    """Add one finished phrase to today's counts. A problem here must never stop dictation."""
+                  thinking: dict[str, float] | None = None, path: Path = STATS_FILE,
+                  now: datetime | None = None) -> None:
+    """Add one finished phrase to today's counts. A problem here must never stop dictation.
+
+    thinking is what it adds to the measures in thinking.py, if the user wants those.
+    """
     if not screen.split() or not is_on("stats"):
         return
     now = now or datetime.now()
@@ -65,6 +69,9 @@ def record_phrase(screen: str, seconds: float, spoken: int, fillers: int, retype
         with _lock(path):
             data = _load_or_set_aside(path, now)
             add(phrase, data, now)
+            day = data["days"][now.date().isoformat()]
+            for name, amount in (thinking or {}).items():
+                day[name] = round(day.get(name, 0) + amount, 1)
             _save(data, path)
     except Exception as err:
         log.warning("could not save the usage counts: %s", type(err).__name__)
