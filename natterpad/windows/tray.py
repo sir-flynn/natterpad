@@ -42,10 +42,10 @@ class Tray:
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Stats", lambda: self._stats.open()),
+            pystray.MenuItem("Stats", lambda: self._stats.open(), default=True),
             pystray.MenuItem("Settings", lambda: _open_settings()),
             pystray.MenuItem("Edit names", lambda: os.startfile(create_names_file())),
-            pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE), default=True),
+            pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE)),
             pystray.MenuItem("Restart", lambda: on_restart()),
             pystray.MenuItem("Quit", lambda: on_quit()),
         ))

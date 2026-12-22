@@ -114,7 +114,7 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
-- For [the pop-up](#the-pop-up) and the [icon in the top bar](#install-on-linux): the system packages `python3-gi` and `gir1.2-gtk-3.0` (Ubuntu names). Without them there is no icon, and words are typed live.
+- For [the pop-up](#the-pop-up) and the [icon in the top bar](#install-on-linux): the system packages `python3-gi` and `gir1.2-gtk-3.0` (Ubuntu names). Without the first there is no icon, and without either, words are typed live.
 - Optional, with `python3-gi`: `gir1.2-gtk-4.0` for the stats window, and `gir1.2-atspi-2.0` so the Cancel key can tell terminals from other apps.
 
 Dictation is in English only.
@@ -193,7 +193,7 @@ For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Wind
 
 If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind your voice: on our 4-thread test machine, each update took 1 to 3 seconds.
 
-**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
+**Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
 **Settings:** choose **Settings** from the tray icon, or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
