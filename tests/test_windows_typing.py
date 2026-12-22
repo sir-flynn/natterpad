@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 import unittest
+from pathlib import PureWindowsPath
 
 if sys.platform != "win32":
     raise unittest.SkipTest("Windows only")
@@ -12,7 +13,7 @@ if sys.platform != "win32":
 from ctypes import wintypes
 from unittest import mock
 
-from natterpad.windows import strokes, typer
+from natterpad.windows import focus, strokes, typer
 from natterpad.windows.typer import Typer, _key, _send, _tap
 from natterpad.windows.winapi import (
     KEYEVENTF_KEYUP, LRESULT, WM_KEYDOWN, WM_KEYUP, WNDCLASSW, kernel32, user32,
@@ -104,6 +105,22 @@ class HoardingWindowTest(unittest.TestCase):
                 Typer().type(text)
                 self.assertEqual(window.text(), text)
                 window.close()
+
+    def test_new_lines_keep_their_place(self):
+        window, keys = self.open(0.015), Typer()
+        keys.type("hi jo½,")
+        keys.new_line()
+        keys.new_line()
+        keys.type("it is done")
+        self.assertEqual(window.text(), "hi jo½,\r\rit is done")
+
+    def test_an_email_window_is_known_by_its_program_and_title(self):
+        window = self.open(0.001)
+        self.assertEqual(focus._program(window.window).casefold(), PureWindowsPath(sys.executable).stem.casefold())
+        user32.SetWindowTextW(window.window, "Inbox - Gmail - Google Chrome")
+        self.assertFalse(focus.WindowsFocus().in_email(), "Python is no browser")
+        with mock.patch.object(focus, "_program", return_value="chrome"):
+            self.assertTrue(focus.WindowsFocus().in_email())
 
     def test_capitals_come_out_small_at_worst(self):
         window = self.open(0.015)

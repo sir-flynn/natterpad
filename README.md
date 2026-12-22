@@ -42,6 +42,10 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 - **Confirm can be early.** Press it before the words have arrived, and Enter is sent after them.
 - **Cancel takes back the last word,** and an Enter that is still waiting.
 
+**Emails**
+
+- **Lays out an email.** In an email program, or Gmail or Outlook in a browser, [the greeting and the sign-off](#emails) go on lines of their own.
+
 **Words**
 
 - **Hears whispering.** Hold the keypad close and [whisper](#can-i-dictate-by-whispering).
@@ -276,6 +280,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
 | `correction` | `on` | Check each phrase again when the key is released |
 | `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
+| `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `stats` | `on` | Count words and time |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
@@ -321,6 +326,29 @@ This has not been tried with a real keypad on Windows yet.
 ### Live typing
 
 After `natterpad settings set display live`, words are typed into the window as you talk. Let go and the phrase is checked once more, with only the changed ending retyped. This is the only way on a Mac. To go back to the pop-up, use `natterpad settings set display popup`.
+
+### Emails
+
+In an email, say the greeting first and the sign-off last, in one go or in several:
+
+> Hi Jo, the file is attached. Kind regards, Sam.
+
+Natterpad types it as:
+
+> Hi Jo,
+>
+> The file is attached.
+>
+> Kind regards,<br>
+> Sam
+
+- Nothing is added that you didn't say, so your signature stays as it is.
+- It does this only where it can tell that the window is for email: Outlook, Thunderbird, Apple Mail and a few other programs, or a browser tab whose title says Gmail, Outlook or another known webmail. Anywhere else, and in an email without a greeting or sign-off, your words are typed as usual.
+- If it can't tell, it changes nothing. New lines are typed with Shift+Enter, as in most chat apps that doesn't send the message.
+- On Linux, the app has to report its window title through the desktop's accessibility service.
+- With live typing, a sign-off that you say on its own stays on the line that you are on.
+
+To turn it off, run `natterpad settings set email off`.
 
 ### Battery warning
 
@@ -459,6 +487,7 @@ English only.
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
+- To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window. They are never saved, logged or sent anywhere.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
 - If you switch to another window mid-phrase, typing pauses. At most the rest of one word goes into the other window. Tabs and text boxes in the same window are not told apart. Come back within a minute of releasing the key and the missing words are typed. With the pop-up, the phrase waits there even if you dictate in another window meanwhile, and it is already corrected. With live typing, starting a new phrase in another window drops the rest of the old one, and after you come back the final correction happens only in terminals, because clicking back into other apps can move the cursor.

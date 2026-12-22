@@ -64,6 +64,12 @@ class TypingTest(unittest.TestCase):
         self.typer.type("work")
         self.assertEqual(self.shown(), "Café costs £5, it's \"ok\" work")
 
+    def test_a_new_line(self):
+        self.typer.type("Hi Jo,")
+        self.typer.new_line()
+        self.typer.type("it is done")
+        self.assertEqual(self.shown().replace("\u2028", "\n"), "Hi Jo,\nit is done")
+
     def test_one_backspace_for_every_character(self):
         text = self.typer.typeable("naïve ½ ﬁ 한국 日本 ไทย ñ Å ≠ € क्षि")
         self.typer.type("x" + text)
