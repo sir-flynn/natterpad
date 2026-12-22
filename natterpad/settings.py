@@ -101,8 +101,8 @@ SETTINGS = {
     "talk-key": Setting("F13", _key(), "hold this key to dictate"),
     "cancel-key": Setting("F14", _key(NO_KEY), "press this key to delete the previous word"),
     "correction": Setting("on", _switch, "check each phrase again when the key is released"),
-    "display": Setting("live", _display, "live types as you talk" if MACOS
-                       else "live types as you talk, popup shows words first"),
+    "display": Setting("live" if MACOS else "popup", _display, "live types as you talk" if MACOS
+                       else "popup shows words first, live types as you talk"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
     "updates": Setting("on", _switch, "ask GitHub once a day if there is a new version"),
     "device": Setting(AUTOMATIC, _one_of(AUTOMATIC, "cuda", "cpu"), "cuda for an NVIDIA GPU, or cpu"),

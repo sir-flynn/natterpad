@@ -15,7 +15,7 @@ Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
 [Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
-Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Words appear while you hold the key. Let go and the phrase is checked once more, with only the changed ending retyped. If you would rather see the words before they are typed, turn on [the pop-up](#the-pop-up).
+Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Your words appear in [a small box](#the-pop-up) while you hold the key. Let go and the phrase is checked once more, then typed. If you would rather have the words typed as you talk, choose [live typing](#live-typing), which is how it works on a Mac.
 
 <p>
 <picture>
@@ -31,8 +31,8 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. W
 
 **Typing**
 
-- **Live typing.** Words arrive in the window as you speak, through a virtual keyboard, so apps need no plugin.
-- **Or a pop-up first.** [The pop-up](#the-pop-up) shows your words, highlights what it corrected, and then types them once. It is solid while you talk and see-through afterwards. As the words are typed they fade out of it, and it closes when they are done.
+- **A pop-up first.** [The pop-up](#the-pop-up) shows your words, highlights what it corrected, and then types them once. It is solid while you talk and see-through afterwards. As the words are typed they fade out of it, and it closes when they are done.
+- **Or live typing.** With [live typing](#live-typing), words arrive in the window as you speak. Either way they are typed as if on a keyboard, so apps need no plugin.
 - **No waiting between phrases.** In the pop-up, new phrases stack up and are typed in order.
 - **Stays with your window.** A phrase goes to the window you started it in. If you switch away, it [waits for you to come back](#privacy-and-security).
 - **Leaves your clipboard alone.** It is never used.
@@ -114,7 +114,8 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
 - About 4.5 GB of disk space for the dependencies and the speech model.
 - [uv](https://docs.astral.sh/uv/), which also provides Python 3.12.
-- Optional: the system packages `python3-gi` and `gir1.2-atspi-2.0` (Ubuntu names), so the Cancel key can tell terminals from other apps.
+- For [the pop-up](#the-pop-up): the system packages `python3-gi` and `gir1.2-gtk-3.0` (Ubuntu names). Without them, words are typed live.
+- Optional: `gir1.2-atspi-2.0`, with `python3-gi`, so the Cancel key can tell terminals from other apps.
 
 Dictation is in English only.
 
@@ -270,7 +271,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `talk-key` | `F13` | Hold to dictate |
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
 | `correction` | `on` | Check each phrase again when the key is released |
-| `display` | `live` | `live` types words into the window as you talk. `popup` shows them in a [pop-up](#the-pop-up) first, and is not on the Mac yet |
+| `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
 | `stats` | `on` | Count words and time |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
 | `device` | `automatic` | `cuda` for an NVIDIA GPU, or `cpu` |
@@ -297,7 +298,7 @@ If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
 Linux and Windows only. It is not on the Mac yet.
 
-After `natterpad settings set display popup`, your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used.
+Your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used.
 
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
 - On GNOME, a phrase that carries on a sentence starts with a small letter, such as after you deleted a word. It keeps its capital if you have typed or used the mouse since, or if it starts with a name. Some names are also ordinary words, such as Brave, so [add those to your names](#settings).
@@ -311,6 +312,10 @@ After `natterpad settings set display popup`, your words appear in a small windo
 - The battery below the microphone shows how full the keypad is. It is red at 10% or less, and green while charging.
 
 This has not been tried with a real keypad on Windows yet.
+
+### Live typing
+
+After `natterpad settings set display live`, words are typed into the window as you talk. Let go and the phrase is checked once more, with only the changed ending retyped. This is the only way on a Mac. To go back to the pop-up, use `natterpad settings set display popup`.
 
 ### Battery warning
 
