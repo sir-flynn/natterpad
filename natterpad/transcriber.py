@@ -15,6 +15,7 @@ from .config import (
 )
 from .names import load_names
 from .prosody import laugh_span
+from .spelling import respell
 from .tone import Voice
 from .trail import opening
 
@@ -227,7 +228,8 @@ class Transcriber:
         for segment in segments:
             pieces = ((start + word.start, start + word.end, word.word) for word in segment.words or [])
             words += whole_words(pieces, committed_until)
-        return select_new_words(words, committed_until, duration, final)
+        text, committed_until = select_new_words(words, committed_until, duration, final)
+        return respell(text), committed_until
 
     def review(self, audio: np.ndarray) -> Review:
         """One pass over the whole utterance, then punctuation that matches the pauses."""
@@ -249,5 +251,5 @@ class Transcriber:
             return self._voice.mark(sentence, mark, speech, SAMPLE_RATE)
 
         text = phrase_from_words(words, audio, end_mark=end_mark)
-        return Review(text, len(words), count_fillers(words),
-                      opening(text, load_names(), self._model.hf_tokenizer.token_to_id))
+        first = opening(text, load_names(), self._model.hf_tokenizer.token_to_id)
+        return Review(respell(text), len(words), count_fillers(words), respell(first))

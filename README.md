@@ -282,6 +282,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
 | `correction` | `on` | Check each phrase again when the key is released |
 | `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
+| `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `stats` | `on` | Count words and time |
 | `mind` | `off` | Also measure your [pauses and word variety](#your-stats), which needs `stats` to be on |
@@ -426,7 +427,9 @@ natterpad stats --reset   # delete them
 
 Only counts are kept, such as words per day and which hours you dictate in. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
 
-**Pauses and word variety** are measured too if you run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you pause and how you vary your words can hint at how you are feeling. Four more numbers are then saved for each day: how many pauses of up to a minute there were between your phrases, how long those were together, how many stretches of 50 words were looked at, and how many different words were in them. To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved. `natterpad stats --reset` deletes it, with all your other stats.
+**How your thoughts flow** has a page of its own, **Mind**, between the stats and the settings. It gives each day a score from your pace, how much you say in one go, your pauses and your word variety. 50 is a usual day for you, and it needs three days with ten phrases or more to know what that is. It says in plain words what stands out, and over two weeks if you are rising or falling and what is behind that. It only calls something a trend if that would be unlikely by chance. It compares you with yourself, and it isn't a test of your mind or your health.
+
+**Pauses and word variety** are measured too if you turn that page on, or run `natterpad settings set mind on`. It is off unless you want it, because it says more about you than counting words does: how you pause and how you vary your words can hint at how you are feeling. Four more numbers are then saved for each day: how many pauses of up to a minute there were between your phrases, how long those were together, how many stretches of 50 words were looked at, and how many different words were in them. To compare your last 50 words, they are kept in memory as numbers, which could be worked back into words by a program that can read Natterpad's memory. They are gone after a minute without talking. Turning `mind` off stops the measuring but keeps what was saved. `natterpad stats --reset` deletes it, with all your other stats.
 
 ## Troubleshooting
 
@@ -486,7 +489,7 @@ Not at the moment. It looks for the AU05 specifically.
 
 ### Which languages can I dictate in?
 
-English only.
+English only, with British spelling. For American spelling, choose **English (American)** in the settings, or run `natterpad settings set language american`. A word whose spelling depends on what you mean, such as check or cheque, stays as it was heard. So does a name with a capital letter in the middle of a sentence, and any word in your names list.
 
 ## Privacy and security
 
@@ -537,4 +540,4 @@ Issues and pull requests are welcome. [IDEAS.md](IDEAS.md) lists things worth tr
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). The list of British and American spellings is made from VarCon, which has [its own licence](LICENSE-spellings).

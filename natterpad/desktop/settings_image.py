@@ -14,7 +14,7 @@ from .typing_speed import draw_typing_speed, typing_speed
 
 _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
-_TOP, _HEAD, _ROW = 120, 44, 50
+_TOP, _HEAD, _ROW = 120, 44, 44
 _CHOICE_HEIGHT = 28
 _TYPING = "My own typing speed"
 _RIGHT_COLUMN = "Natterpad"  # the first panel there
@@ -30,6 +30,8 @@ class Row(NamedTuple):
 _SWITCH = (("on", "On"), ("off", "Off"))
 _PANELS = (
     ("Typing", (
+        Row("language", "Language", "how words are spelled", (("english", "English"),
+                                                              ("american", "English (American)"))),
         Row("display", "Show my words", "first in the pop-up, or at once", (("popup", "Pop-up"),
                                                                              ("live", "As I talk"))),
         Row("correction", "Check each phrase again", "after you let go of the key", _SWITCH),
@@ -45,6 +47,7 @@ _PANELS = (
     )),
     ("Natterpad", (
         Row("stats", "Count my words", "numbers only, never the words", _SWITCH),
+        Row("mind", "Follow my mind", "pauses and word variety, only as numbers", _SWITCH),
         Row("updates", "Look for updates", "asks GitHub once a day", _SWITCH),
         Row("gpu-sleep", "Free the GPU after", "minutes without dictation", (("1", "1"), ("5", "5"), ("30", "30"),
                                                                              ("off", "Never"))),

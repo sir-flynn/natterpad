@@ -103,6 +103,7 @@ SETTINGS = {
     "correction": Setting("on", _switch, "check each phrase again when the key is released"),
     "display": Setting("live" if MACOS else "popup", _display, "live types as you talk" if MACOS
                        else "popup shows words first, live types as you talk"),
+    "language": Setting("english", _one_of("english", "american"), "english for British spelling, or american"),
     "email": Setting("on", _switch, "put the greeting and sign-off of an email on their own lines"),
     "stats": Setting("on", _switch, "count words and time, never what was said"),
     "mind": Setting("off", _switch, "also measure your pauses and word variety, as numbers"),

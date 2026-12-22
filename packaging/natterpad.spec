@@ -22,7 +22,7 @@ save_all(ROOT / "build" / "wizard")
 analysis = Analysis(
     [str(ROOT / "natterpad" / "__main__.py")],
     pathex=[str(ROOT)],
-    datas=[(str(ROOT / "LICENSE"), "."), *collect_data_files("faster_whisper"), *licences()],
+    datas=[(str(ROOT / "LICENSE"), "."), (str(ROOT / "LICENSE-spellings"), "."), *collect_data_files("faster_whisper"), *licences()],
     binaries=collect_dynamic_libs("ctranslate2"),
     excludes=["tkinter", "natterpad.linux", "natterpad.macos"],
 )
