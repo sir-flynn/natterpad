@@ -7,8 +7,9 @@ from .helper import SYSTEM_PYTHON, script
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_ID = "io.github.sir_flynn.natterpad.stats"  # of the stats window
-STATS_WINDOW = (*script("stats_window.py"), APP_ID, str(ROOT / ".venv/bin/python"), "-m",
-                "natterpad.linux.stats_picture")  # run in ROOT
+_WINDOW = script("stats_window.py")
+_DRAW = (str(ROOT / ".venv/bin/python"), "-m", "natterpad.linux.stats_picture")  # run in ROOT
+STATS_WINDOW = (*_WINDOW, APP_ID, "stats", *_DRAW)
 _HAS_GTK = "import gi; gi.require_version('Gtk', '4.0')"
 # How each terminal takes a command. The first two are whichever one the user prefers.
 _TERMINALS = (("xdg-terminal-exec",), ("x-terminal-emulator", "-e"), ("gnome-terminal", "--"), ("ptyxis", "--"),
@@ -27,12 +28,12 @@ def open_command(name: str, token: str, stay: bool = False) -> None:
     _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(ROOT / "run.sh"), name)
 
 
-def open_stats(token: str) -> None:
-    """In a window, or in a terminal where GTK is missing."""
+def open_window(page: str, token: str) -> None:
+    """The stats or the settings. In a terminal where GTK is missing."""
     if subprocess.run([SYSTEM_PYTHON, "-Ic", _HAS_GTK], stderr=subprocess.DEVNULL).returncode:
-        open_command("stats", token)
+        open_command(page, token, stay=page == "settings")
         return
-    _launch(token, *STATS_WINDOW, folder=ROOT)
+    _launch(token, *_WINDOW, APP_ID, page, *_DRAW, folder=ROOT)
 
 
 def open_log(token: str) -> None:

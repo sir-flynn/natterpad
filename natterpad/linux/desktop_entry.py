@@ -40,7 +40,7 @@ def _entry(icon: Path) -> str:
     """Hidden from the list of apps, as the toad's menu opens the window. The version renews the icon."""
     return f"""[Desktop Entry]
 Type=Application
-Name=Natterpad stats
+Name=Natterpad
 Icon={icon}
 Exec={' '.join(STATS_WINDOW)}
 Path={ROOT}

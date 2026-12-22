@@ -16,20 +16,22 @@ if sys.platform != "linux":
 
 from PIL import Image, ImageFont
 
-from natterpad.desktop.stats_image import HEIGHT, WIDTH
+from natterpad.desktop.clicks import HEIGHT, WIDTH
 from natterpad.linux import stats_picture
 
 _ROOT = Path(__file__).parents[1]
 
 
 class StatsPictureTest(unittest.TestCase):
-    def draw(self, *room, days):
+    def draw(self, *room, days, asked=("stats",)):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder, "natterpad/stats.json")
             path.parent.mkdir()
             path.write_text(json.dumps({"days": days, "hours": [0] * 9 + [1234] + [0] * 14}))
-            result = subprocess.run([sys.executable, "-m", "natterpad.linux.stats_picture", *map(str, room)], cwd=_ROOT,
-                                    env={**os.environ, "XDG_STATE_HOME": folder}, capture_output=True, check=True)
+            result = subprocess.run([sys.executable, "-m", "natterpad.linux.stats_picture", *map(str, room),
+                                     *asked], cwd=_ROOT,
+                                    env={**os.environ, "XDG_STATE_HOME": folder, "XDG_CONFIG_HOME": folder},
+                                    capture_output=True, check=True)
         self.screen = json.loads(result.stdout)
         return self.screen["size"], self.screen["text"], self.size(self.screen["picture"])
 
@@ -57,6 +59,17 @@ class StatsPictureTest(unittest.TestCase):
         self.assertEqual((size, pixels), ([WIDTH // 2, HEIGHT // 2], (WIDTH, HEIGHT)))
         self.assertIn("No stats yet", text)
         self.assertEqual(self.screen["tips"], [])
+
+    def test_a_click_is_done_before_the_page_is_drawn(self):
+        self.draw(1, 1920, 1080, days={}, asked=("settings", "set", "dial", "letter"))
+        self.assertIn("Dial moves by: Letter", self.screen["text"])
+        self.assertEqual(self.screen["page"], "settings")
+        self.assertIn(["set", "dial", "word"], [action for _, action in self.screen["clicks"]])
+        self.assertTrue(self.screen["state"][2], "the settings file is among those that are watched")
+
+    def test_a_click_that_fails_still_shows_the_page(self):
+        self.draw(1, 1920, 1080, days={}, asked=("settings", "set", "dial", "sideways"))
+        self.assertIn("Dial moves by: Word", self.screen["text"])
 
     def test_the_usual_fonts_without_fontconfig(self):
         for problem in (OSError, subprocess.CalledProcessError(1, "fc-match")):

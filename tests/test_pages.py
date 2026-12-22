@@ -1,0 +1,83 @@
+"""The pages of the window, and what clicks on them do."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import ImageFont
+
+from natterpad import settings
+from natterpad.desktop import canvas, settings_image, stats_watch
+from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
+from natterpad.desktop.pages import draw_page, perform
+
+
+class PagesTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name, "settings.json")
+        for patcher in (mock.patch.object(settings, "settings_file", lambda: self.path),
+                        mock.patch.object(stats_watch, "settings_file", lambda: self.path),
+                        mock.patch.object(canvas.Canvas, "_font",
+                                          lambda _self, size, _bold: ImageFont.load_default(size))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def actions(self, page):
+        return [click.action for click in draw_page(page, None, 1.0).clicks]
+
+    def test_every_click_is_inside_the_page_and_apart_from_the_others(self):
+        for scale in (0.6, 1, 2):
+            for page in Page:
+                screen = draw_page(page, None, scale)
+                self.assertEqual(screen.picture.size, (round(WIDTH * scale), round(HEIGHT * scale)))
+                areas = [click.area for click in screen.clicks]
+                for number, (left, top, right, bottom) in enumerate(areas):
+                    self.assertTrue(0 <= left < right <= WIDTH * scale and 0 <= top < bottom <= HEIGHT * scale)
+                    for other in areas[number + 1:]:
+                        self.assertFalse(left < other[2] and other[0] < right and top < other[3] and other[1] < bottom)
+
+    def test_every_choice_can_be_saved_and_is_then_the_chosen_one(self):
+        for _, name, value in [action for action in self.actions(Page.SETTINGS) if action[0] == "set"]:
+            self.assertIs(perform(("set", name, value), Page.SETTINGS, None), Page.SETTINGS)
+            self.assertEqual(settings.get(name), value)
+            self.assertNotIn(("set", name, value), self.actions(Page.SETTINGS))
+
+    def test_every_setting_on_the_page_exists_somewhere(self):
+        known = {"typing-speed", "tray", "lights", "light-level", "talk-light", "dial", *settings.SETTINGS}
+        self.assertLessEqual({row.setting for _, rows in settings_image._PANELS for row in rows}, known)
+
+    def test_a_setting_from_the_environment_cannot_be_clicked(self):
+        with mock.patch.dict(os.environ, {"NATTERPAD_STATS": "off"}):
+            self.assertNotIn(("set", "stats"), [action[:2] for action in self.actions(Page.SETTINGS)])
+
+    def test_the_tabs_and_the_buttons(self):
+        self.assertIs(perform(("page", "settings"), Page.STATS, None), Page.SETTINGS)
+        self.assertIn(("page", "stats"), self.actions(Page.SETTINGS))
+        opened = []
+        perform(("open", "names"), Page.SETTINGS, opened.append)
+        self.assertEqual(opened, ["names"])
+
+    def test_a_click_shows_with_the_next_drawing(self):
+        watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)
+        screen = watch.draw()
+        area = next(click.area for click in screen.clicks if click.action == ("set", "stats", "off"))
+        watch.click(area[0] + 1, area[1] + 1)
+        self.assertIsNone(watch.newer())
+        watch._drawing.join(10)
+        self.assertIn("Count my words: Off", watch.newer().text)
+
+    def test_a_damaged_file_only_leaves_the_click_without_effect(self):
+        watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)
+        self.path.write_text("{")
+        area = next(click.area for click in watch.draw().clicks if click.action[0] == "set")
+        with self.assertLogs(level="WARNING") as logs:
+            watch.click(area[0] + 1, area[1] + 1)
+        self.assertIn("damaged", logs.output[-1])
+        self.assertEqual(self.path.read_text(), "{")
+
+
+if __name__ == "__main__":
+    unittest.main()

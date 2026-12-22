@@ -1,46 +1,74 @@
-"""Keeps an open stats window up to date."""
+"""Keeps the open window up to date."""
 import logging
 import threading
 import time
+from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 from ..config import STATS_FILE
+from ..settings import settings_file
 from .canvas import Fonts
-from .stats_screen import StatsScreen, draw_saved
+from .clicks import Page, find_click
+from .pages import Screen, draw_page, perform
 
 log = logging.getLogger(__name__)
 
 CHECK_SECONDS = 0.25
 
 
+def watched_files() -> list[Path]:
+    return [STATS_FILE, settings_file()]
+
+
 def saved_state() -> list:
-    """Differs whenever the window would. The file is replaced each time that it is saved, so it is never read here."""
-    today = date.today().isoformat()
+    """Differs whenever the window would. The files are replaced each time that they are saved, so neither is read."""
+    return [date.today().isoformat(), *map(_state, watched_files())]
+
+
+def _state(path: Path) -> list[int]:
     try:
-        file = STATS_FILE.stat()
-    except OSError:  # nothing was counted yet, or it was reset
-        return [today]
-    return [today, file.st_ino, file.st_mtime_ns, file.st_size]
+        file = path.stat()
+    except OSError:  # nothing was saved yet, or it was reset
+        return []
+    return [file.st_ino, file.st_mtime_ns, file.st_size]
 
 
 class StatsWatch:
     """For one window, and used by the thread that this belongs to. It ends when that no longer asks."""
 
-    def __init__(self, fonts: Fonts, scale: float) -> None:
-        self._fonts, self._scale = fonts, scale
+    def __init__(self, fonts: Fonts, scale: float, page: Page, open_file: Callable[[str], None]) -> None:
+        self._fonts, self._scale, self._page, self._open_file = fonts, scale, page, open_file
+        self._shown: Screen | None = None
         self._seen: list | None = None
         self._drawing: threading.Thread | None = None
-        self._drawn: StatsScreen | None = None
+        self._drawn: Screen | None = None
 
-    def draw(self) -> StatsScreen:
+    def draw(self) -> Screen:
         self._seen = saved_state()  # first, so that a phrase saved during the drawing is noticed afterwards
-        return draw_saved(self._fonts, self._scale)
+        screen = draw_page(self._page, self._fonts, self._scale)
+        self._shown = self._shown or screen
+        return screen
 
-    def newer(self) -> StatsScreen | None:
+    def show(self, page: Page) -> None:
+        self._page, self._seen = page, None
+
+    def click(self, x: float, y: float) -> None:
+        """In pixels of the picture. What it changes is there with the next newer(). Never raises."""
+        found = find_click(self._shown.clicks, x, y) if self._shown else None
+        if not found:
+            return
+        try:
+            self.show(perform(found.action, self._page, self._open_file))
+        except (OSError, ValueError) as err:
+            log.warning("a click had no effect: %s", err)
+
+    def newer(self) -> Screen | None:
         """To be asked every CHECK_SECONDS. Drawing can take half a second, so it never waits for that."""
         if self._drawing and self._drawing.is_alive():
             return None
         drawn, self._drawn = self._drawn, None
+        self._shown = drawn or self._shown
         if not drawn and saved_state() != self._seen:
             self._drawing = threading.Thread(target=self._draw_again, name="stats-drawing", daemon=True)
             self._drawing.start()

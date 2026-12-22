@@ -220,22 +220,24 @@ class ActionTest(unittest.TestCase):
         self.assertEqual(self.run_item(Item.NAMES), ["xdg-open", "/names.txt"])
         self.assertRegex(self.run_item(Item.NEWS, update)[1], r"^https://github\.com/.*/v1\.2\.3$")
         self.assertEqual(self.run_item(Item.LOG)[:3], ["gnome-terminal", "--", "journalctl"])
-        for item, name in ((Item.SETTINGS, "settings"), (Item.UPDATE, "update")):
-            command = self.run_item(item, update)
-            self.assertEqual((command[0], command[-1]), ("gnome-terminal", name))
-            self.assertTrue(command[-2].endswith("/run.sh"))
+        command = self.run_item(Item.UPDATE, update)
+        self.assertEqual((command[0], command[-1]), ("gnome-terminal", "update"))
+        self.assertTrue(command[-2].endswith("/run.sh"))
 
-    def test_the_stats_open_in_a_window(self):
-        command = self.run_item(Item.STATS)
-        self.assertTrue(command[2].endswith("/stats_window.py"), command)
-        self.assertEqual(command[-1], "natterpad.linux.stats_picture")
+    def test_the_stats_and_the_settings_open_in_a_window(self):
+        for item in (Item.STATS, Item.SETTINGS):
+            command = self.run_item(item)
+            self.assertTrue(command[2].endswith("/stats_window.py"), command)
+            self.assertEqual((command[4], command[-1]), (item, "natterpad.linux.stats_picture"))
 
-    def test_without_gtk_the_stats_open_in_a_terminal(self):
+    def test_without_gtk_they_open_in_a_terminal(self):
         self.gtk = False
-        command = self.run_item(Item.STATS)
-        self.assertEqual((command[0], command[-1]), ("gnome-terminal", "stats"))
+        for item in (Item.STATS, Item.SETTINGS):
+            command = self.run_item(item)
+            self.assertEqual((command[0], command[-1]), ("gnome-terminal", item))
 
     def test_systemd_leaves_variables_to_the_shell(self):
+        self.gtk = False
         script = self.run_item(Item.SETTINGS)[4]
         self.assertEqual(script, '"$$@"; exec "$${SHELL:-sh}"')
 
@@ -267,7 +269,7 @@ class ActionTest(unittest.TestCase):
             self.say.assert_called_once_with("no answer")
             self.assertEqual(self.change.call_args, mock.call(checking=False))
             with mock.patch.object(programs.shutil, "which", return_value=None):
-                self.act(Item.SETTINGS)
+                self.act(Item.LOG)
             self.say.assert_called_once_with("no terminal app was found")
 
 

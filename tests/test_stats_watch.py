@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from natterpad import stats
 from natterpad.desktop import stats_watch
+from natterpad.desktop.clicks import Page
 
 _SECONDS = 10
 
@@ -17,13 +18,13 @@ class StatsWatchTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name, "stats.json")
-        for name, stand_in in (("STATS_FILE", self.path), ("draw_saved", lambda *_: self.draw())):
+        for name, stand_in in (("STATS_FILE", self.path), ("draw_page", lambda *_: self.draw())):
             patcher = patch.object(stats_watch, name, stand_in)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.drawings = 0
         self.draw = self.count
-        self.watch = stats_watch.StatsWatch(None, 1.0)
+        self.watch = stats_watch.StatsWatch(None, 1.0, Page.STATS, None)
         self.watch.draw()
 
     def count(self):

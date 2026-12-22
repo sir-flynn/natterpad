@@ -8,7 +8,8 @@ from .. import facts
 from ..palette import POND, THROAT, TOAD
 from ..summary import total
 from .canvas import Canvas, Fonts
-from .stats_image import HEIGHT, HOUR_COLUMNS, SPEED_ROWS, WEEK_COLUMNS, WIDTH, Area
+from .clicks import HEIGHT, WIDTH, Area
+from .stats_image import HOUR_COLUMNS, SPEED_ROWS, WEEK_COLUMNS
 
 _WIDE, _PAD, _TITLE, _ROW, _AWAY = 222, 14, 30, 23, 8  # points
 _BOTTOM = 8

@@ -32,7 +32,7 @@ class DesktopEntryTest(unittest.TestCase):
         parser.optionxform = str
         parser.read(self.path)
         entry = parser["Desktop Entry"]
-        self.assertEqual((entry["Name"], entry["NoDisplay"]), ("Natterpad stats", "true"))
+        self.assertEqual((entry["Name"], entry["NoDisplay"]), ("Natterpad", "true"))
         self.assertIn(programs.APP_ID, entry["Exec"].split())
         with Image.open(entry["Icon"]) as icon:
             self.assertEqual(icon.size, (256, 256))

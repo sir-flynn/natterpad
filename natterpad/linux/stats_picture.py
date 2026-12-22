@@ -1,11 +1,13 @@
-"""Draws the stats for stats_window.py, which the system Python runs and so can't draw them itself.
+"""Draws a page for stats_window.py, which the system Python runs and so can't draw it itself.
 
-    python -m natterpad.linux.stats_picture SCALE WIDTH HEIGHT
+    python -m natterpad.linux.stats_picture SCALE WIDTH HEIGHT PAGE [ACTION ...]
 
-It prints JSON: {"file": "...", "state": [...], "size": [940, 608], "text": "...", "picture": "...", "tips": [[AREA,
-CORNER, "..."], ...]}. The file is where the figures are saved, and the state is that of desktop/stats_watch.py, from
-before they were read. The size is in points. The pictures are PNG files in base64, sharp at SCALE, and shrunk if a
-screen of WIDTH by HEIGHT points has no room for them. The tips are those of desktop/stats_tips.py.
+It first does what was clicked, if anything. Then it prints JSON: {"page": "stats", "files": ["...", ...],
+"state": [...], "size": [940, 652], "text": "...", "picture": "...", "tips": [[AREA, CORNER, "..."], ...],
+"clicks": [[AREA, ACTION], ...]}. The files are those that the page is drawn from, and the state is that of
+desktop/stats_watch.py, from before they were read. The size is in points. The pictures are PNG files in base64, sharp
+at SCALE, and shrunk if a screen of WIDTH by HEIGHT points has no room for them. The tips are those of
+desktop/stats_tips.py.
 """
 import base64
 import io
@@ -15,11 +17,12 @@ import sys
 
 from PIL import Image
 
-from ..config import STATS_FILE
 from ..desktop.canvas import Fonts
-from ..desktop.stats_image import HEIGHT, WIDTH
-from ..desktop.stats_screen import draw_saved
-from ..desktop.stats_watch import saved_state
+from ..desktop.clicks import HEIGHT, WIDTH, Page
+from ..desktop.pages import draw_page, perform
+from ..desktop.stats_watch import saved_state, watched_files
+from ..names import create_names_file
+from .programs import open_command, open_file
 
 _FAMILIES = "Noto Sans,Liberation Sans,sans-serif"  # the first that is there; wider ones hardly fit
 _USUAL = Fonts(("DejaVuSans.ttf", 0), ("DejaVuSans-Bold.ttf", 0))  # Pillow looks for them by name
@@ -41,14 +44,32 @@ def _match(weight: str) -> tuple[str, int]:
 
 
 def main() -> None:
-    scale, width, height = map(float, sys.argv[1:])
+    scale, width, height = map(float, sys.argv[1:4])
+    page = _act(tuple(sys.argv[5:]), Page(sys.argv[4]))
     scale_down = min(1, width / WIDTH, height / HEIGHT)
     state = saved_state()
-    screen = draw_saved(find_fonts(), scale * scale_down)
-    print(json.dumps({"file": str(STATS_FILE), "state": state,
+    screen = draw_page(page, find_fonts(), scale * scale_down)
+    print(json.dumps({"page": page, "files": [str(path) for path in watched_files()], "state": state,
                       "size": [round(WIDTH * scale_down), round(HEIGHT * scale_down)],
                       "text": screen.text, "picture": _png(screen.picture),
-                      "tips": [[tip.area, tip.corner, _png(tip.picture)] for tip in screen.tips]}))
+                      "tips": [[tip.area, tip.corner, _png(tip.picture)] for tip in screen.tips],
+                      "clicks": screen.clicks}))
+
+
+def _act(action: tuple[str, ...], page: Page) -> Page:
+    """A click that fails still shows the page, which then says how things are."""
+    try:
+        return perform(action, page, _open)
+    except (OSError, ValueError) as err:
+        print(f"a click had no effect: {err}", file=sys.stderr)
+        return page
+
+
+def _open(what: str) -> None:
+    if what == "names":
+        open_file(str(create_names_file()), "")
+    else:
+        open_command("settings", "", stay=True)
 
 
 def _png(picture: Image.Image) -> str:

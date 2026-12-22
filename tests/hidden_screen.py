@@ -64,6 +64,13 @@ class Screen:
         self._x11.XWarpPointer(self._display, ctypes.c_ulong(0), self._root, 0, 0, 0, 0, int(x), int(y))
         self._x11.XSync(self._display, False)
 
+    def click(self):
+        """With the left button, where the pointer is."""
+        tester = ctypes.CDLL("libXtst.so.6")
+        for down in (1, 0):
+            tester.XTestFakeButtonEvent(self._display, 1, down, ctypes.c_ulong(0))
+        self._x11.XSync(self._display, False)
+
     def close_window(self):
         """Asks our window to close, like the button in its title bar does."""
         window = self._find()[0]

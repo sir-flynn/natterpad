@@ -7,7 +7,8 @@ from PIL import ImageColor, ImageFont
 
 from natterpad import stats
 from natterpad.desktop import canvas, stats_screen
-from natterpad.desktop.stats_image import HEIGHT, WIDTH, draw_stats
+from natterpad.desktop.clicks import HEIGHT, WIDTH
+from natterpad.desktop.stats_image import draw_stats
 from natterpad.desktop.stats_tips import draw_tips, find_tip
 from natterpad.palette import LEAF, POND, REED, STRIPE
 

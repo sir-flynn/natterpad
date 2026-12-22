@@ -24,10 +24,8 @@ def act(item: Item, token: str, state: State, change: Callable[..., None], say: 
                 _check(change, say)
             case Item.NEWS if state.update:
                 programs.open_file(notes_url(state.update), token)
-            case Item.STATS:
-                programs.open_stats(token)
-            case Item.SETTINGS:
-                programs.open_command("settings", token, stay=True)
+            case Item.STATS | Item.SETTINGS:
+                programs.open_window(item, token)
             case Item.NAMES:
                 programs.open_file(str(create_names_file()), token)
             case Item.LOG:

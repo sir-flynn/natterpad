@@ -8,21 +8,20 @@ from ..palette import GRASS, LEAF, POND, QUIET, REED, STRIPE, THROAT
 from ..summary import total
 from .artwork import toad
 from .canvas import Canvas, Fonts
+from .clicks import HEIGHT, WIDTH, Area
 from .icon import draw_shapes
 
-WIDTH, HEIGHT = 940, 608  # points
 _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _LEFT, _RIGHT = _EDGE, _EDGE + _PANEL + _GAP
-_UPPER, _UPPER_HEIGHT = 112, 246
+_HEADER = 22  # points above it, beside the tabs
+_UPPER, _UPPER_HEIGHT = 156, 246
 _LOWER, _LOWER_HEIGHT = _UPPER + _UPPER_HEIGHT + _GAP, 188
 _TITLE = 24  # from the top of a panel to the middle of its title
 _TEXT, _SMALL = 14, 12
-_SPEEDS = (45, 79)  # the middle of each row
+_SPEEDS = (80, 114)  # the middle of each row
 _WEEK_TOP, _HOURS_TOP = _UPPER + 68, _LOWER + 64  # of the tallest column
 _WEEK_BASE, _HOURS_BASE = _UPPER + _UPPER_HEIGHT - 36, _LOWER + _LOWER_HEIGHT - 34
-
-Area = tuple[float, float, float, float]  # left, top, right and bottom
 
 
 def _column_areas(panel: float, top: float, base: float, count: int) -> list[Area]:
@@ -65,9 +64,9 @@ def draw_message(title: str, text: str, fonts: Fonts, scale: float) -> Image.Ima
 
 
 def _header(canvas: Canvas, saved: str, rest: str) -> None:
-    canvas.picture(_EDGE, 18, draw_shapes(toad(), canvas.px(78)))
-    canvas.text(_EDGE + 96, 45, saved, 34, THROAT, bold=True)
-    canvas.text(_EDGE + 97, 80, rest, 16, QUIET)
+    canvas.picture(_EDGE, _HEADER + 18, draw_shapes(toad(), canvas.px(78)))
+    canvas.text(_EDGE + 96, _HEADER + 45, saved, 34, THROAT, bold=True)
+    canvas.text(_EDGE + 97, _HEADER + 80, rest, 16, QUIET)
 
 
 def _speeds(canvas: Canvas, speeds: list[tuple[str, float]]) -> None:

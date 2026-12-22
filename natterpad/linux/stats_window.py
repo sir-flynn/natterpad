@@ -1,7 +1,8 @@
-"""The stats, in a window of their own. Run as a script by the system Python, which has GTK.
+"""The stats and the settings, in a window. Run as a script by the system Python, which has GTK.
 
-It is given the id that the desktop knows it by, and the command that draws them, see stats_picture.py. There is one
-window at a time: running this again brings it to the front. While it is open, it follows the figures.
+It is given the id that the desktop knows it by, the page to open, and the command that draws pages, see
+stats_picture.py. There is one window at a time: running this again brings it to the front. While it is open, it follows
+the figures.
 """
 import base64
 import json
@@ -9,6 +10,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from datetime import date
 
 import gi
@@ -56,40 +58,63 @@ class Details(Gtk.Widget):
 
 
 class StatsView(Gtk.Overlay):
-    """The picture, its text for screen readers, and the details."""
+    """The picture, its text for screen readers, and the details. on_click is given an action of the page."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_click: Callable[[list[str]], None]) -> None:
         super().__init__()
+        self._on_click = on_click
+        self._clicks: list = []
+        self._scale = 1.0
         self._room = Gtk.Box()  # the picture itself would ask for as many points as it has pixels
         self._picture = Gtk.Picture()
         self._details = Details()
         pointer = Gtk.EventControllerMotion()
         for event in ("enter", "motion"):
-            pointer.connect(event, lambda _pointer, x, y: self._details.point((x, y)))
+            pointer.connect(event, lambda _pointer, x, y: self._follow(x, y))
         pointer.connect("leave", lambda _pointer: self._details.point(None))
+        press = Gtk.GestureClick()
+        press.connect("pressed", lambda _press, _count, x, y: self._click(x, y))
         self.set_child(self._room)
         self.add_overlay(self._picture)
         self.add_overlay(self._details)
         self.add_controller(pointer)
+        self.add_controller(press)
+
+    def _follow(self, x: float, y: float) -> None:
+        self._details.point((x, y))
+        self.set_cursor_from_name("pointer" if self._find(x, y) else None)
+
+    def _click(self, x: float, y: float) -> None:
+        if action := self._find(x, y):
+            self._on_click(action)
+
+    def _find(self, x: float, y: float) -> list[str] | None:
+        x, y = x * self._scale, y * self._scale
+        return next((action for (left, top, right, bottom), action in self._clicks
+                     if left <= x < right and top <= y < bottom), None)
 
     def fill(self, screen: dict) -> None:
         """Changes what is there, as new widgets would flicker and not know where the pointer is."""
         self._room.set_size_request(*screen["size"])
         self._picture.set_paintable(screen["picture"])
         self._picture.set_alternative_text(screen["text"])
-        self._details.fill(screen["tips"], screen["picture"].get_width() / screen["size"][0])
+        self._scale = screen["picture"].get_width() / screen["size"][0]
+        self._clicks = screen["clicks"]
+        self._details.fill(screen["tips"], self._scale)
 
 
 class StatsWindow(Gtk.ApplicationWindow):
     """Follows the figures while it is open. The program ends when it closes, and the watching with it."""
 
     def __init__(self, app: Gtk.Application, draw: list[str]) -> None:
-        super().__init__(application=app, title="Natterpad stats", resizable=False)
+        super().__init__(application=app, title="Natterpad", resizable=False)
         self._draw = draw
         self._scale = 0.0
         self._room: list[float] = []  # what the newest picture was asked to fit
         self._view: StatsView | None = None
-        self._file = ""  # unknown until the first picture is there
+        self._page = "stats"
+        self._files: list[str] = []  # unknown until the first picture is there
+        self._clicked: list[str] = []  # what still has to be done
         self._seen: list = []
         self._drawing = False
         keys = Gtk.ShortcutController()
@@ -101,8 +126,9 @@ class StatsWindow(Gtk.ApplicationWindow):
             self.get_surface().connect(change, lambda surface, _: self._follow(_scale(surface)))
         GLib.timeout_add(_CHECK_MS, self._check)
 
-    def open(self) -> None:
+    def open(self, page: str) -> None:
         """With the newest figures."""
+        self._page = page
         self._show_figures(self._scale or max(map(_scale, _monitors())))
         self.present()
 
@@ -115,37 +141,44 @@ class StatsWindow(Gtk.ApplicationWindow):
         areas = [monitor.get_geometry() for monitor in _monitors()]
         self._scale = scale
         self._room = [scale, min(area.width for area in areas), min(area.height for area in areas) - _BARS]
-        screen = _drawn(self._draw, self._room)
+        screen = _drawn(self._draw, [*self._room, self._page])
         if screen:
-            self._view = self._view or StatsView()
+            self._view = self._view or StatsView(self._click)
             self._view.fill(screen)
             self.set_child(self._view)
-            self._file, self._seen = screen["file"], screen["state"]
+            self._files, self._seen = screen["files"], screen["state"]
         elif not self._view:
             self.set_child(Gtk.Label(label="The stats could not be drawn. To see them, run natterpad stats in a "
                                      "terminal.", margin_top=40, margin_bottom=40, margin_start=40, margin_end=40))
 
+    def _click(self, action: list[str]) -> None:
+        self._clicked = action
+        self._check()
+
     def _check(self) -> bool:
         """Has new figures drawn on another thread, as the window would not respond meanwhile."""
-        if self._file and not self._drawing and (state := _saved_state(self._file)) != self._seen:
-            self._seen = state
+        if self._files and not self._drawing and (self._clicked or _saved_state(self._files) != self._seen):
+            clicked, self._clicked = self._clicked, []
             self._drawing = True
-            threading.Thread(target=self._draw_again, args=(self._room,), daemon=True).start()
+            threading.Thread(target=self._draw_again, args=(self._room, [self._page, *clicked]), daemon=True).start()
         return GLib.SOURCE_CONTINUE
 
-    def _draw_again(self, room: list[float]) -> None:
-        GLib.idle_add(self._finish, room, _drawn(self._draw, room))
+    def _draw_again(self, room: list[float], asked: list[str]) -> None:
+        state = _saved_state(self._files)
+        screen = _drawn(self._draw, [*room, *asked])
+        GLib.idle_add(self._finish, room, screen, screen["state"] if screen else state)
 
-    def _finish(self, room: list[float], screen: dict | None) -> None:
-        self._drawing = False
+    def _finish(self, room: list[float], screen: dict | None, state: list) -> None:
+        self._drawing, self._seen = False, state
+        self._page = screen["page"] if screen else self._page
         if screen and room is self._room:  # otherwise a newer picture was shown meanwhile
             self._view.fill(screen)
 
 
-def _drawn(draw: list[str], room: list[float]) -> dict | None:
+def _drawn(draw: list[str], asked: list) -> dict | None:
     """What stats_picture.py prints, with its pictures ready to show. Works on any thread."""
     try:
-        printed = subprocess.run([*draw, *map(str, room)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        printed = subprocess.run([*draw, *map(str, asked)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                  timeout=30, check=True).stdout
         screen = json.loads(printed)
         return {**screen, "picture": _texture(screen["picture"]),
@@ -155,14 +188,17 @@ def _drawn(draw: list[str], room: list[float]) -> dict | None:
         return None
 
 
-def _saved_state(path: str) -> list:
+def _saved_state(paths: list[str]) -> list:
     """The same as in desktop/stats_watch.py, which can't be imported here."""
-    today = date.today().isoformat()
+    return [date.today().isoformat(), *map(_state, paths)]
+
+
+def _state(path: str) -> list[int]:
     try:
         file = os.stat(path)
     except OSError:
-        return [today]
-    return [today, file.st_ino, file.st_mtime_ns, file.st_size]
+        return []
+    return [file.st_ino, file.st_mtime_ns, file.st_size]
 
 
 def _texture(picture: str) -> Gdk.Texture:
@@ -178,14 +214,16 @@ def _scale(shown_on: Gdk.Monitor | Gdk.Surface) -> float:
     return shown_on.get_scale() if hasattr(shown_on, "get_scale") else shown_on.get_scale_factor()
 
 
-def _activate(app: Gtk.Application) -> None:
-    window = app.get_active_window() or StatsWindow(app, sys.argv[2:])
-    window.open()
+def _open(app: Gtk.Application, line: Gio.ApplicationCommandLine) -> int:
+    """Also called when this is run again, with the page that was asked for then."""
+    window = app.get_active_window() or StatsWindow(app, sys.argv[3:])
+    window.open(line.get_arguments()[1])
+    return 0
 
 
 if __name__ == "__main__":
-    application = Gtk.Application(application_id=sys.argv[1], flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+    application = Gtk.Application(application_id=sys.argv[1], flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
     application.connect("startup", lambda _app: Gtk.Settings.get_default().set_property(
         "gtk-application-prefer-dark-theme", True))
-    application.connect("activate", _activate)
-    application.run()
+    application.connect("command-line", _open)
+    application.run([sys.argv[0], sys.argv[2]])

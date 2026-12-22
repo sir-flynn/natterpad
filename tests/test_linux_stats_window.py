@@ -1,16 +1,22 @@
 """The real stats window on a hidden screen, with made-up figures."""
+import json
+import os
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import ImageColor, ImageGrab
 
 from natterpad import stats
-from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
-from natterpad.palette import STRIPE, THROAT
+from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
+from natterpad.desktop.stats_image import WEEK_COLUMNS
+from natterpad.desktop.pages import draw_page
+from natterpad.linux.stats_picture import find_fonts
+from natterpad.palette import LEAF, STRIPE, THROAT
 from tests.hidden_screen import SYSTEM_PYTHON, Screen, skip_without
 
 _ROOT = Path(__file__).parents[1]
@@ -35,14 +41,15 @@ class StatsWindowTest(unittest.TestCase):
     def record(self, words):
         stats.record_phrase("word " * words, 300.0, words, 0, 0, path=self.path)
 
-    def open(self, draw):
+    def open(self, draw, page="stats"):
         """The place and size of the window."""
         environment = {"PATH": "/usr/bin:/bin", "HOME": str(self.home), "XDG_STATE_HOME": str(self.home),
+                       "XDG_CONFIG_HOME": str(self.home),
                        "XDG_RUNTIME_DIR": str(self.home), "DISPLAY": self.screen.name, "GDK_BACKEND": "x11",
                        "GSK_RENDERER": "cairo", "GTK_A11Y": "none", "GSETTINGS_BACKEND": "memory",
                        "DBUS_SESSION_BUS_ADDRESS": f"unix:path={self.home}/none"}  # never the user's own
         self.window = subprocess.Popen([SYSTEM_PYTHON, "-I", str(_ROOT / "natterpad/linux/stats_window.py"),
-                                        "natterpad.test.stats", *draw], cwd=_ROOT, env=environment, text=True,
+                                        "natterpad.test.stats", page, *draw], cwd=_ROOT, env=environment, text=True,
                                        stderr=subprocess.PIPE)
         self.addCleanup(self.close)
         place = self.screen.wait_for_window()
@@ -92,9 +99,9 @@ class StatsWindowTest(unittest.TestCase):
         place = self.open(_COUNTED)
         time.sleep(1)
         self.assertEqual(self.drawings(), 1, "nothing has changed yet")
-        self.assertLess(self.drawn(STRIPE), 1500)
+        self.assertLess(self.drawn(STRIPE), 6000)
         self.record(1234)
-        self.wait(lambda: self.drawn(STRIPE) > 5000)
+        self.wait(lambda: self.drawn(STRIPE) > 8000)
         time.sleep(1)
         self.assertEqual(self.drawings(), 2)
         self.assertEqual(self.screen.window(), place)
@@ -131,6 +138,29 @@ class StatsWindowTest(unittest.TestCase):
         self.wait(lambda: self.picture().crop(details).tobytes() != before.tobytes())
         colours = {colour: count for count, colour in self.picture().crop(details).getcolors(10_000)}
         self.assertEqual(max(colours, key=colours.get), ImageColor.getrgb(THROAT), "they are still there")
+
+    def click(self, place, x, y):
+        """In points of the page."""
+        self.screen.point(place[0] + (place[2] - WIDTH) / 2 + x, place[1] + (place[3] - HEIGHT) / 2 + y)
+        time.sleep(0.3)
+        self.screen.click()
+
+    def middle_of(self, action, page):
+        """Where the middle of what does this is, which must not need the user's own files."""
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home)}):
+            clicks = draw_page(page, find_fonts(), 1.0).clicks
+        left, top, right, bottom = next(click.area for click in clicks if click.action == action)
+        return (left + right) / 2, (top + bottom) / 2
+
+    def test_a_setting_is_changed_with_two_clicks(self):
+        place = self.open(_COUNTED)
+        self.click(place, *self.middle_of(("page", "settings"), Page.STATS))
+        self.wait(lambda: self.drawn(LEAF) < 3000)
+        self.click(place, *self.middle_of(("set", "dial", "letter"), Page.SETTINGS))
+        saved = self.home / "natterpad/settings.json"
+        self.wait(saved.exists)
+        self.assertEqual(json.loads(saved.read_text()), {"dial": "letter"})
+        self.assertEqual(self.screen.window(), place)
 
     def test_the_program_ends_when_the_window_closes(self):
         self.open(_DRAW)
