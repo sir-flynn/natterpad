@@ -1,21 +1,22 @@
-"""The stats, in a window of their own."""
+"""The stats and the settings, in a window."""
 import ctypes
 import logging
 import os
 import sys
 import threading
 from ctypes import wintypes
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 from ..desktop.canvas import Fonts
-from ..desktop.stats_image import HEIGHT, WIDTH
+from ..desktop.clicks import HEIGHT, WIDTH, Page
 from ..desktop.stats_watch import CHECK_SECONDS, StatsWatch
 from .screen import screen_in_use
 from .stats_view import StatsView
 from .winapi import (
     DPI_PER_MONITOR_AWARE_V2, DWMWA_USE_IMMERSIVE_DARK_MODE, IDC_ARROW, SW_SHOWNORMAL, VK_ESCAPE, WM_CLOSE,
-    WM_KEYDOWN, WM_TIMER, WNDCLASSW, WS_FIXED_WINDOW, dwmapi, kernel32, shell32, user32,
+    WM_KEYDOWN, WM_LBUTTONDOWN, WM_TIMER, WNDCLASSW, WS_FIXED_WINDOW, dwmapi, kernel32, shell32, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -28,17 +29,18 @@ _TITLE_BAR = 40  # points, more than Windows needs, so that the whole window fit
 class StatsWindow:
     """One window at a time, each on its own thread. It follows the figures while it is open."""
 
-    def __init__(self) -> None:
+    def __init__(self, open_file: Callable[[str], None]) -> None:
+        self._open_file = open_file
         self.handle: int | None = None
         self._opening = threading.Lock()
 
-    def open(self) -> None:
-        threading.Thread(target=self._run, name="stats", daemon=True).start()
+    def open(self, page: Page = Page.STATS) -> None:
+        threading.Thread(target=self._run, args=(page,), name="stats", daemon=True).start()
 
     def close(self) -> None:
         user32.PostMessageW(self.handle, WM_CLOSE, 0, 0)
 
-    def _run(self) -> None:
+    def _run(self, page: Page) -> None:
         user32.SetThreadDpiAwarenessContext(DPI_PER_MONITOR_AWARE_V2)
         view = handle = None
         try:
@@ -47,7 +49,7 @@ class StatsWindow:
                     self.close()
                 area, scale = screen_in_use()
                 room = min((area.right - area.left) / WIDTH, (area.bottom - area.top) / (HEIGHT + _TITLE_BAR))
-                watch = StatsWatch(_fonts(), min(scale, room))
+                watch = StatsWatch(_fonts(), min(scale, room), page, self._open_file)
                 screen = watch.draw()
                 handle = self.handle = _create(area, screen.picture.size)
                 view = StatsView(handle, screen.picture.size)
@@ -82,7 +84,7 @@ def _window_class() -> str:
 
 def _create(area: wintypes.RECT, size: tuple[int, int]) -> int:
     """A window, still hidden, just large enough for the picture, in the middle of the screen."""
-    handle = user32.CreateWindowExW(0, _window_class(), "Natterpad stats", WS_FIXED_WINDOW, area.left, area.top,
+    handle = user32.CreateWindowExW(0, _window_class(), "Natterpad", WS_FIXED_WINDOW, area.left, area.top,
                                     *size, None, None, None, None)
     if not handle:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -107,6 +109,9 @@ def _wait(handle: int, view: StatsView, watch: StatsWatch) -> None:
             user32.DestroyWindow(handle)
         elif message.message == WM_TIMER:
             _refresh(view, watch)
+        elif message.message == WM_LBUTTONDOWN:
+            watch.click(message.lParam & 0xFFFF, message.lParam >> 16 & 0xFFFF)
+            _refresh(view, watch)  # begins at once to draw what has changed
         else:
             view.hover.follow(message)
             user32.TranslateMessage(ctypes.byref(message))

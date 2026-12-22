@@ -1,5 +1,6 @@
 """What is in the stats window: the picture, and the details of whatever the pointer is over."""
 import logging
+from collections.abc import Callable
 
 import objc
 from AppKit import (
@@ -8,7 +9,7 @@ from AppKit import (
 )
 from PIL import Image
 
-from ..desktop.stats_screen import StatsScreen
+from ..desktop.pages import Screen
 from ..desktop.stats_tips import Tip, find_tip
 from .picture import to_nsimage
 
@@ -19,8 +20,9 @@ class StatsView(NSView):
     """Measures from the top left, like the picture does. scale is how many pixels there are to a point."""
 
     @objc.python_method
-    def fill(self, screen: StatsScreen, scale: float) -> None:
-        self._scale = scale
+    def fill(self, screen: Screen, scale: float, on_click: Callable[[float, float], None]) -> None:
+        """on_click is given the place in pixels, and must never raise."""
+        self._scale, self._on_click = scale, on_click
         self._pointer: tuple[float, float] | None = None  # in pixels, while it is over the picture
         self._shown: Tip | None = None
         self.picture = NSImageView.alloc().init()
@@ -34,7 +36,7 @@ class StatsView(NSView):
         self.update(screen)
 
     @objc.python_method
-    def update(self, screen: StatsScreen) -> None:
+    def update(self, screen: Screen) -> None:
         """Also renews the details of a bar that the pointer rests on."""
         size = _points(screen.picture, self._scale)
         self.picture.setImage_(to_nsimage(screen.picture, size))
@@ -46,10 +48,21 @@ class StatsView(NSView):
     def isFlipped(self) -> bool:
         return True
 
+    def hitTest_(self, point):
+        """The pictures would keep the clicks to themselves."""
+        return self if objc.super(StatsView, self).hitTest_(point) else None
+
+    def mouseDown_(self, event) -> None:
+        self._on_click(*self._place(event))
+
     def mouseMoved_(self, event) -> None:
-        point = self.convertPoint_fromView_(event.locationInWindow(), None)
-        self._pointer = point.x * self._scale, point.y * self._scale
+        self._pointer = self._place(event)
         self._point()
+
+    @objc.python_method
+    def _place(self, event) -> tuple[float, float]:
+        point = self.convertPoint_fromView_(event.locationInWindow(), None)
+        return point.x * self._scale, point.y * self._scale
 
     def mouseExited_(self, _event) -> None:
         self._pointer = None

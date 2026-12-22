@@ -10,6 +10,7 @@ from pathlib import Path
 import pystray
 
 from ..battery import Battery
+from ..desktop.clicks import Page
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
@@ -31,7 +32,7 @@ class Tray:
         self._battery: Battery | None = None
         self._update: Version | None = None
         self._update_text = ""
-        self._stats = StatsWindow()
+        self._window = StatsWindow(_open_file)
         self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
             pystray.MenuItem(lambda _item: f"Keypad battery: {self._battery}", None, enabled=False,
@@ -42,8 +43,8 @@ class Tray:
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Stats", lambda: self._stats.open(), default=True),
-            pystray.MenuItem("Settings", lambda: _open_settings()),
+            pystray.MenuItem("Stats", lambda: self._window.open(Page.STATS), default=True),
+            pystray.MenuItem("Settings", lambda: self._window.open(Page.SETTINGS)),
             pystray.MenuItem("Edit names", lambda: os.startfile(create_names_file())),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE)),
             pystray.MenuItem("Restart", lambda: on_restart()),
@@ -114,7 +115,14 @@ class Tray:
             self.show(Look.READY, text)
 
 
-def _open_settings() -> None:
+def _open_file(what: str) -> None:
+    if what == "names":
+        os.startfile(create_names_file())
+    else:
+        _open_console()
+
+
+def _open_console() -> None:
     """A console showing the settings, ready for the commands that change them."""
     command = Path(sys.executable).with_name("bin") / "natterpad.cmd"
     console = Path(os.environ["SystemRoot"], "System32", "cmd.exe")  # not whichever cmd is found first

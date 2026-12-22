@@ -1,5 +1,6 @@
-"""The stats, in a window of their own. Used on the main thread only."""
+"""The stats and the settings, in a window. Used on the main thread only."""
 import logging
+from collections.abc import Callable
 
 from AppKit import (
     NSAppearance, NSAppearanceNameDarkAqua, NSApplication, NSBackingStoreBuffered, NSScreen, NSWindow,
@@ -7,7 +8,7 @@ from AppKit import (
 )
 
 from ..desktop.canvas import Fonts
-from ..desktop.stats_image import HEIGHT, WIDTH
+from ..desktop.clicks import HEIGHT, WIDTH, Page
 from ..desktop.stats_watch import StatsWatch
 from .stats_timer import StatsTimer
 from .stats_view import StatsView
@@ -21,25 +22,26 @@ FONTS = Fonts((_HELVETICA, 0), (_HELVETICA, 1))
 class StatsWindow:
     """It follows the figures while it is open."""
 
-    def __init__(self) -> None:
+    def __init__(self, open_file: Callable[[str], None]) -> None:
+        self._open_file = open_file
         self.window: NSWindow | None = None
         self.timer = StatsTimer.alloc().init()
 
-    def open(self) -> None:
+    def open(self, page: Page = Page.STATS) -> None:
         """Never raises: on the main thread that would bring up an alert."""
         try:
-            self._show()
+            self._show(page)
         except Exception:
             log.exception("the stats could not be shown")
 
-    def _show(self) -> None:
+    def _show(self, page: Page) -> None:
         if self.window is None:
             self.window = _create()
             self.window.setDelegate_(self.timer)
         scale = NSScreen.mainScreen().backingScaleFactor()
-        watch = StatsWatch(FONTS, scale)
+        watch = StatsWatch(FONTS, scale, page, self._open_file)
         view = StatsView.alloc().initWithFrame_(((0, 0), (WIDTH, HEIGHT)))
-        view.fill(watch.draw(), scale)
+        view.fill(watch.draw(), scale, watch.click)
         self.window.setContentView_(view)
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         self.window.makeKeyAndOrderFront_(None)
@@ -51,7 +53,7 @@ def _create() -> NSWindow:
     window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(((0, 0), (WIDTH, HEIGHT)), style,
                                                                            NSBackingStoreBuffered, False)
     window.setReleasedWhenClosed_(False)
-    window.setTitle_("Natterpad stats")
+    window.setTitle_("Natterpad")
     window.setAppearance_(NSAppearance.appearanceNamed_(NSAppearanceNameDarkAqua))
     window.center()
     return window

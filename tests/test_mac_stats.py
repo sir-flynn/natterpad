@@ -11,12 +11,14 @@ from unittest.mock import patch
 if sys.platform != "darwin":
     raise unittest.SkipTest("Mac only")
 
-from AppKit import NSEvent, NSEventTypeMouseMoved
+from AppKit import NSEvent, NSEventTypeLeftMouseDown, NSEventTypeMouseMoved
 from PIL import ImageFont
 
-from natterpad import stats
+from natterpad import settings, stats
 from natterpad.desktop import stats_screen, stats_watch
-from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
+from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
+from natterpad.desktop.pages import draw_page
+from natterpad.desktop.stats_image import WEEK_COLUMNS
 from natterpad.macos import stats_view
 from natterpad.macos.stats_window import FONTS, StatsWindow
 from tests.mac_desktop import pump
@@ -28,9 +30,11 @@ class StatsWindowTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name, "stats.json")
+        self.path, self.settings = Path(folder.name, "stats.json"), Path(folder.name, "settings.json")
         for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
-                                       (stats_watch, "STATS_FILE", self.path)):
+                                       (stats_watch, "STATS_FILE", self.path),
+                                       (stats_watch, "settings_file", lambda: self.settings),
+                                       (settings, "settings_file", lambda: self.settings)):
             patcher = patch.object(module, name, stand_in)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -49,7 +53,7 @@ class StatsWindowTest(unittest.TestCase):
         self.assertEqual(weights, ["Regular", "Bold"])
 
     def test_opens_closes_and_shows_new_figures(self):
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         shown.open()
         self.addCleanup(shown.window.close)
         self.assertTrue(shown.window.isVisible())
@@ -73,12 +77,29 @@ class StatsWindowTest(unittest.TestCase):
         self.assertTrue(view.details.isHidden())
         self.assertIn("1,234 words", shown.window.contentView().picture.accessibilityLabel())
 
-    def pointer_at(self, x, y, window):
+    def pointer_at(self, x, y, window, kind=NSEventTypeMouseMoved):
         make = NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_
-        return make(NSEventTypeMouseMoved, (x, HEIGHT - y), 0, 0, window.windowNumber(), None, 0, 0, 0)
+        return make(kind, (x, HEIGHT - y), 0, 0, window.windowNumber(), None, 0, 0, 0)
+
+    def click(self, action, page, window):
+        """As the window itself passes clicks on, to whatever is under them."""
+        left, top, right, bottom = next(click.area for click in draw_page(page, FONTS, 1.0).clicks
+                                        if click.action == action)
+        window.sendEvent_(self.pointer_at((left + right) / 2, (top + bottom) / 2, window, NSEventTypeLeftMouseDown))
+
+    def test_a_setting_is_changed_with_two_clicks(self):
+        shown = StatsWindow(lambda _what: None)
+        shown.open()
+        self.addCleanup(shown.window.close)
+        picture = shown.window.contentView().picture
+        self.click(("page", "settings"), Page.STATS, shown.window)
+        self.wait(lambda: "Look for updates: On" in picture.accessibilityLabel())
+        self.click(("set", "updates", "off"), Page.SETTINGS, shown.window)
+        self.wait(lambda: "Look for updates: Off" in picture.accessibilityLabel())
+        self.assertEqual(json.loads(self.settings.read_text()), {"updates": "off"})
 
     def test_a_phrase_appears_while_it_is_open(self):
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         shown.open()
         self.addCleanup(shown.window.close)
         view, frame = shown.window.contentView(), shown.window.frame()
@@ -98,7 +119,7 @@ class StatsWindowTest(unittest.TestCase):
 
     def test_new_figures_that_cannot_be_shown_leave_the_last_ones(self):
         self.record(1234)
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         shown.open()
         self.addCleanup(shown.window.close)
         with patch.object(stats_view, "to_nsimage", side_effect=OSError("private words")), \
@@ -109,7 +130,7 @@ class StatsWindowTest(unittest.TestCase):
         self.assertIn("1,234 words", shown.window.contentView().picture.accessibilityLabel())
 
     def test_closing_it_ends_the_watching(self):
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         with patch.object(stats_watch, "saved_state", wraps=stats_watch.saved_state) as look:
             shown.open()
             self.wait(lambda: look.call_count > 2)
@@ -121,7 +142,7 @@ class StatsWindowTest(unittest.TestCase):
 
     def test_details_that_cannot_be_drawn_are_only_logged(self):
         self.path.write_text(json.dumps({"days": {date.today().isoformat(): {"typed": 1}}, "hours": [1] + [0] * 23}))
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         shown.open()
         self.addCleanup(shown.window.close)
         view = shown.window.contentView()
@@ -130,11 +151,11 @@ class StatsWindowTest(unittest.TestCase):
 
     def test_a_failure_is_only_logged(self):
         with patch.object(stats_screen, "load", side_effect=OSError), self.assertLogs(level="ERROR"):
-            StatsWindow().open()
+            StatsWindow(lambda _what: None).open()
 
     def test_a_damaged_file_still_opens_a_window(self):
         self.path.write_text("{")
-        shown = StatsWindow()
+        shown = StatsWindow(lambda _what: None)
         shown.open()
         self.addCleanup(shown.window.close)
         self.assertIn("damaged", shown.window.contentView().picture.accessibilityLabel())

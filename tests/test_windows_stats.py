@@ -16,12 +16,14 @@ from ctypes import wintypes
 
 from PIL import ImageColor, ImageGrab
 
-from natterpad import palette, stats
+from natterpad import palette, settings, stats
 from natterpad.desktop import stats_screen, stats_watch
-from natterpad.desktop.stats_image import HEIGHT, WEEK_COLUMNS, WIDTH
+from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
+from natterpad.desktop.pages import draw_page
+from natterpad.desktop.stats_image import WEEK_COLUMNS
 from natterpad.windows import stats_hover, stats_view
-from natterpad.windows.stats_window import StatsWindow
-from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, WM_MOUSEMOVE, user32
+from natterpad.windows.stats_window import StatsWindow, _fonts
+from natterpad.windows.winapi import VK_ESCAPE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, user32
 
 _SECONDS = 15
 _GDI_OBJECTS = 0
@@ -32,16 +34,18 @@ class StatsWindowTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name, "stats.json")
+        self.path, self.settings = Path(folder.name, "stats.json"), Path(folder.name, "settings.json")
         for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
-                                       (stats_watch, "STATS_FILE", self.path)):
+                                       (stats_watch, "STATS_FILE", self.path),
+                                       (stats_watch, "settings_file", lambda: self.settings),
+                                       (settings, "settings_file", lambda: self.settings)):
             patcher = patch.object(module, name, stand_in)
             patcher.start()
             self.addCleanup(patcher.stop)
         patcher = patch.object(stats_view.user32, "SetWindowTextW", wraps=user32.SetWindowTextW)
         self.set_text = patcher.start()
         self.addCleanup(patcher.stop)
-        self.window = StatsWindow()
+        self.window = StatsWindow(lambda _what: None)
         self.addCleanup(self.shut)
 
     def shut(self):
@@ -154,6 +158,21 @@ class StatsWindowTest(unittest.TestCase):
         (_, before, corner), (_, after, new_corner) = (call.args for call in paint.call_args_list)
         self.assertNotEqual(before.tobytes(), after.tobytes())
         self.assertEqual((corner.x, corner.y), (new_corner.x, new_corner.y))
+
+    def click(self, handle, action, page):
+        area = next(click.area for click in draw_page(page, _fonts(), 1.0).clicks if click.action == action)
+        x, y = self.middle(handle, area)
+        user32.PostMessageW(handle, WM_LBUTTONDOWN, 0, y << 16 | x)
+
+    def test_a_setting_is_changed_with_two_clicks(self):
+        handle = self.open()
+        self.wait(lambda: self.set_text.called)
+        self.click(handle, ("page", "settings"), Page.STATS)
+        self.wait(lambda: "Dial moves by: Word" in self.text())
+        self.click(handle, ("set", "dial", "letter"), Page.SETTINGS)
+        self.wait(lambda: "Dial moves by: Letter" in self.text())
+        self.assertEqual(json.loads(self.settings.read_text()), {"dial": "letter"})
+        self.assertEqual(self.window.handle, handle)
 
     def test_updates_leave_no_bitmaps_behind(self):
         self.record()

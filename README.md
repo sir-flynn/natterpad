@@ -199,7 +199,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 **Tray icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for [your stats](#your-stats), or right-click it for the status, your stats, settings, names list, the log, Restart and Quit.
 
-**Settings:** choose **Settings** from the tray icon, or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
+**Settings:** choose **Settings** from the tray icon for the [most used ones](#settings), or use the [`natterpad` command](#settings) in a new terminal. Natterpad starts when you sign in, which you can turn off in Windows Settings > Apps > Startup. If words appear too slowly without a GPU, try `natterpad settings set model base.en`.
 
 **Limits:**
 
@@ -239,7 +239,7 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, names list, the log, **Start at Login**, Restart and Quit.
 
-**Settings:** choose **Settings** from the menu for a Terminal window where the [`natterpad` command](#settings) works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
+**Settings:** choose **Settings** from the menu for the [most used ones](#settings). **All settings** there opens a Terminal window where the `natterpad` command works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
 **After an [update](#updates):** without an Apple developer signature, macOS treats each version as a new app. Expect to allow the permissions again, and perhaps to choose **Open Anyway**. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu. Natterpad asks for each permission once per version, and after that only from its menu.
 
@@ -262,7 +262,9 @@ sudo rm -f /usr/local/bin/natterpad
 
 ## Settings
 
-The `natterpad` command works the same on Linux, Windows and Mac:
+Choose **Settings** from the toad's menu, or the **Settings** tab in the window with your stats. One click changes a setting, and it is used straight away. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
+
+The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **All settings** in the window opens a terminal for it:
 
 ```bash
 natterpad settings                        # show every setting

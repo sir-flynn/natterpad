@@ -12,6 +12,7 @@ from AppKit import (
 )
 from PyObjCTools import AppHelper
 
+from ..desktop.clicks import Page
 from ..desktop.icon import draw_icon
 from ..desktop.look import Look
 from ..names import create_names_file
@@ -39,7 +40,7 @@ class MenuBar:
         self._on_update = on_update
         self._update: Version | None = None
         self._update_text = ""
-        self._stats = StatsWindow()
+        self._window = StatsWindow(_open_file)
         self._shown = (Look.BUSY, "Starting")
         self._lock = threading.Lock()
         self._app = NSApplication.sharedApplication()
@@ -102,8 +103,8 @@ class MenuBar:
         if version:
             self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
         menu.addItem_(NSMenuItem.separatorItem())
-        self._add(menu, "Stats", lambda: AppHelper.callAfter(self._stats.open))
-        self._add(menu, "Settings", command.open_settings)
+        self._add(menu, "Stats", lambda: AppHelper.callAfter(self._window.open, Page.STATS))
+        self._add(menu, "Settings", lambda: AppHelper.callAfter(self._window.open, Page.SETTINGS))
         self._add(menu, "Edit Names", lambda: _edit(create_names_file()))
         self._add(menu, "Open Log", lambda: _edit(LOG_FILE))
         menu.addItem_(NSMenuItem.separatorItem())
@@ -143,6 +144,12 @@ class _Delegate(NSObject):
 def _allow(permission: Permission) -> None:
     permission.request(again=True)
     permission.open_settings()
+
+
+def _open_file(what: str) -> None:
+    """Off the main thread, which would wait meanwhile."""
+    action = command.open_settings if what == "settings" else lambda: _edit(create_names_file())
+    threading.Thread(target=action, name="open-file", daemon=True).start()
 
 
 def _edit(path: Path) -> None:
