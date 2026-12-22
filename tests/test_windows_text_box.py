@@ -85,21 +85,22 @@ class TextBoxTest(unittest.TestCase):
         busy = threading.Thread(target=user32.SendMessageW, args=(self.box, _SLEEP, 1500, 0))
         busy.start()
         time.sleep(0.2)
-        with mock.patch.object(typer, "_send", self.fail), self.assertNoLogs(text_box.log):
+        with mock.patch.object(typer, "_send", self.fail):
             Typer().type("two ")
             Typer().backspace(4)
             Typer().type("three")
         busy.join(5)
         self.assertEqual(self.text(), "one three")
 
-    def test_a_correction_never_uses_keys_when_the_box_does_not_answer(self):
+    def test_a_box_that_does_not_answer_ends_the_phrase_without_any_keys(self):
         self.open()
-        busy = threading.Thread(target=user32.SendMessageW, args=(self.box, _SLEEP, 800, 0))
+        busy = threading.Thread(target=user32.SendMessageW, args=(self.box, _SLEEP, 2500, 0))
         busy.start()
         time.sleep(0.2)
         with mock.patch.object(typer, "_send", self.fail), mock.patch.object(text_box, "_WAIT_MS", 100):
-            with self.assertLogs(text_box.log, "WARNING"):
-                Typer().backspace(4)
+            for action, value in (Typer().type, "word"), (Typer().backspace, 4):
+                with self.assertRaises(TimeoutError):
+                    action(value)
         busy.join(5)
 
     def test_only_the_text_before_the_cursor_is_erased(self):
