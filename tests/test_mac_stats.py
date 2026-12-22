@@ -19,6 +19,7 @@ from natterpad.desktop import stats_screen, stats_watch
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
+from natterpad.live_count import LiveCount, with_live
 from natterpad.macos import stats_view, stats_window
 from natterpad.macos.stats_window import FONTS, StatsWindow
 from tests.mac_desktop import pump
@@ -31,9 +32,13 @@ class StatsWindowTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        self.live = Path(folder.name, "talking.json")
         self.path, self.settings = Path(folder.name, "stats.json"), Path(folder.name, "settings.json")
         for module, name, stand_in in ((stats_screen, "load", lambda: stats.load(self.path)),
                                        (stats_watch, "STATS_FILE", self.path),
+                                       (stats_watch, "LIVE_FILE", self.live),
+                                       (stats_screen, "with_live",
+                                        lambda data, now: with_live(data, now, self.live)),
                                        (stats_watch, "settings_file", lambda: self.settings),
                                        (settings, "settings_file", lambda: self.settings)):
             patcher = patch.object(module, name, stand_in)
@@ -139,6 +144,15 @@ class StatsWindowTest(unittest.TestCase):
         self.wait(lambda: "2,234 words" in view.picture.accessibilityLabel())
         self.assertFalse(view.details.isHidden())
         self.assertNotEqual(view._shown.picture.tobytes(), tip.picture.tobytes())
+
+    def test_the_words_go_up_while_somebody_talks(self):
+        self.record(1000)
+        shown = StatsWindow(lambda _what: None)
+        shown.open()
+        self.addCleanup(shown.window.close)
+        picture = shown.window.contentView().picture
+        LiveCount(self.live).update("phrase", "word " * 234, 60.0)
+        self.wait(lambda: "1,234 words" in picture.accessibilityLabel())
 
     def test_new_figures_that_cannot_be_shown_leave_the_last_ones(self):
         self.record(1234)

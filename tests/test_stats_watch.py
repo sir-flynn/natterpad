@@ -9,6 +9,7 @@ from unittest.mock import patch
 from natterpad import stats
 from natterpad.desktop import stats_watch
 from natterpad.desktop.clicks import Page
+from natterpad.live_count import LiveCount
 
 _SECONDS = 10
 
@@ -17,8 +18,9 @@ class StatsWatchTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name, "stats.json")
-        for name, stand_in in (("STATS_FILE", self.path), ("draw_page", lambda *_: self.draw())):
+        self.path, self.live = Path(folder.name, "stats.json"), Path(folder.name, "talking.json")
+        for name, stand_in in (("STATS_FILE", self.path), ("LIVE_FILE", self.live),
+                               ("draw_page", lambda *_: self.draw())):
             patcher = patch.object(stats_watch, name, stand_in)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -49,6 +51,12 @@ class StatsWatchTest(unittest.TestCase):
             self.assertEqual(self.next(), f"drawing {number}")
             self.assertIsNone(self.watch.newer())
         self.assertEqual(self.drawings, 3)
+
+    def test_each_new_word_is_drawn_while_somebody_talks(self):
+        live = LiveCount(self.live)
+        for number, text in ((2, "hello"), (3, "hello there"), (4, "hello there Sam")):
+            live.update("phrase", text, 1.0)
+            self.assertEqual(self.next(), f"drawing {number}")
 
     def test_nothing_is_drawn_without_a_change(self):
         for _ in range(5):

@@ -45,7 +45,7 @@ class GpuSleepTest(unittest.TestCase):
         self.limit = 0.05
         self.on_fatal = mock.Mock()
         for name, value in (("_IDLE_LOOK", 0.01), ("_WAKE_SECONDS", 0.1), ("_WAKE_RETRY", 0.01),
-                            ("gpu_sleep_seconds", lambda: self.limit)):
+                            ("gpu_sleep_seconds", lambda: self.limit), ("LiveCount", mock.Mock())):
             patcher = mock.patch.object(worker, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)

@@ -699,7 +699,8 @@ class PopupSessionTest(unittest.TestCase):
         jobs.put(self.rec)
         self.rec.stop = lambda: None
         done = threading.Event()
-        with mock.patch.object(worker, "stream_utterance", fail), self.assertLogs("natterpad.worker", "ERROR"):
+        with mock.patch.object(worker, "stream_utterance", fail), mock.patch.object(worker, "LiveCount"), \
+                self.assertLogs("natterpad.worker", "ERROR"):
             threading.Thread(target=worker.dictation_worker, daemon=True,
                              args=(jobs, mock.Mock(), SimpleNamespace(current=self.session), self.fail, done.set,
                                    self.fail)).start()
@@ -710,7 +711,7 @@ class PopupSessionTest(unittest.TestCase):
     def test_enter_pressed_after_words_were_lost_does_not_send_the_rest(self):
         self.session.add_words(self.rec, "delete the old files")
         self.screen.focused = "second"  # so that it has to wait
-        worker._keep_words(self.rec, self.session)
+        worker._keep_words(self.rec, self.session, mock.Mock())
         self.rec.confirm = True
         self.screen.focused = "first"
         self.session.wait_until_typed(5)

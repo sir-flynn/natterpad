@@ -16,6 +16,7 @@ from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
 from natterpad.desktop.pages import draw_page
 from natterpad.linux.stats_picture import find_fonts
+from natterpad.live_count import LiveCount
 from natterpad.palette import LEAF, STRIPE, THROAT
 from tests.hidden_screen import SYSTEM_PYTHON, Screen, skip_without
 
@@ -105,6 +106,12 @@ class StatsWindowTest(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(self.drawings(), 2)
         self.assertEqual(self.screen.window(), place)
+
+    def test_the_words_go_up_while_somebody_talks(self):
+        stats.reset(self.path)
+        self.open(_COUNTED)
+        LiveCount(self.path.with_name("talking.json")).update("phrase", "word " * 1234, 300.0)
+        self.wait(lambda: self.drawn(STRIPE) > 8000)
 
     def test_a_failed_update_keeps_the_picture(self):
         self.open(_COUNTED)

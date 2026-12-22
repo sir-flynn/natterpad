@@ -44,7 +44,8 @@ class StatsImageTest(unittest.TestCase):
     def test_impossible_figures_count_as_damaged(self):
         for number in (float("inf"), 10 ** 400):
             data = {"days": {"2026-12-19": {**_DAY, "characters": number}}, "hours": [0] * 24, "wpm": 40}
-            with self.subTest(number=str(number)[:4]), patch.object(stats_screen, "load", lambda data=data: data):
+            with self.subTest(number=str(number)[:4]), patch.object(stats_screen, "load", lambda data=data: data), \
+                    patch.object(stats_screen, "with_live", lambda data, _now: data):
                 self.assertIn("damaged", stats_screen.draw_saved(None, 1.0).text)
 
     def test_every_bar_has_details_inside_the_window(self):

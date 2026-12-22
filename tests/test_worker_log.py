@@ -21,7 +21,7 @@ class WorkerLogTest(unittest.TestCase):
         transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review(heard, 1, 0))
         with self.assertLogs("natterpad.worker", "INFO") as logs:
             worker.log.info("begin")
-            worker.stream_utterance(rec, mock.Mock(stale=lambda _rec: False), transcriber)
+            worker.stream_utterance(rec, mock.Mock(stale=lambda _rec: False), transcriber, mock.Mock())
         return logs.output[1:]
 
     def test_says_when_nothing_was_heard(self):

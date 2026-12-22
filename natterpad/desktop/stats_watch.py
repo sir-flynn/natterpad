@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from ..config import STATS_FILE
+from ..config import LIVE_FILE, STATS_FILE
 from ..settings import settings_file
 from .canvas import Fonts
 from .clicks import Page, find_click
@@ -18,13 +18,13 @@ CHECK_SECONDS = 0.25
 _AGAIN = 1.0  # seconds in which the second half of a double click arrives
 
 
-def watched_files() -> list[Path]:
-    return [STATS_FILE, settings_file()]
+def watched_files(page: Page) -> list[Path]:
+    return [STATS_FILE, LIVE_FILE] if page is Page.STATS else [settings_file()]
 
 
-def saved_state() -> list:
-    """Differs whenever the window would. The files are replaced each time that they are saved, so neither is read."""
-    return [date.today().isoformat(), *map(_state, watched_files())]
+def saved_state(page: Page) -> list:
+    """Differs whenever the window would. The files are replaced each time that they are saved, so none is read."""
+    return [date.today().isoformat(), *map(_state, watched_files(page))]
 
 
 def _state(path: Path) -> list[int]:
@@ -48,7 +48,7 @@ class StatsWatch:
         self._drawn: Screen | None = None
 
     def draw(self) -> Screen:
-        self._seen = saved_state()  # first, so that a phrase saved during the drawing is noticed afterwards
+        self._seen = saved_state(self._page)  # first, so that a phrase saved during the drawing is noticed afterwards
         screen = draw_page(self._page, self._fonts, self._scale, self._problem)
         self._shown = self._shown or screen
         return screen
@@ -75,7 +75,7 @@ class StatsWatch:
             return None
         drawn, self._drawn = self._drawn, None
         self._shown = drawn or self._shown
-        if not drawn and saved_state() != self._seen:
+        if not drawn and saved_state(self._page) != self._seen:
             self._drawing = threading.Thread(target=self._draw_again, name="stats-drawing", daemon=True)
             self._drawing.start()
         return drawn

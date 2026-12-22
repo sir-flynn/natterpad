@@ -4,9 +4,11 @@ from typing import NamedTuple
 
 from ..palette import POND, QUIET, REED, STRIPE
 from .canvas import Canvas
+from .cog import draw_cog
 
 WIDTH, HEIGHT = 940, 652  # of every page, in points
-_RIGHT, _TOP, _BOTTOM, _TAB, _RIM = WIDTH - 22, 12, 48, 96, 4
+_RIGHT, _TOP, _BOTTOM, _TAB, _RIM = WIDTH - 22, 12, 48, 108, 4
+_COG = 16
 
 Area = tuple[float, float, float, float]  # left, top, right and bottom
 
@@ -33,8 +35,12 @@ def draw_tabs(canvas: Canvas, current: Page) -> list[Click]:
             canvas.box(*area, STRIPE, 14)
         else:
             clicks.append(Click(area, ("page", page)))
-        canvas.text(x + _TAB / 2, (_TOP + _BOTTOM) / 2, page.capitalize(), 14, POND if page is current else QUIET,
-                    bold=True, align="m")
+        colour, middle = POND if page is current else QUIET, (_TOP + _BOTTOM) / 2
+        if page is Page.SETTINGS:
+            canvas.picture(x + 12, middle - _COG / 2, draw_cog(canvas.px(_COG), colour))
+            canvas.text(x + 34, middle, "Settings", 14, colour, bold=True)
+        else:
+            canvas.text(x + _TAB / 2, middle, page.capitalize(), 14, colour, bold=True, align="m")
     return clicks
 
 

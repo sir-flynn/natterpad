@@ -262,7 +262,7 @@ sudo rm -f /usr/local/bin/natterpad
 
 ## Settings
 
-Choose **Settings** from the toad's menu, or the **Settings** tab in the window with your stats. One click changes a setting, and it is used straight away. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
+Choose **Settings** from the toad's menu, or the cog in the window with your stats. One click changes a setting, and it is used straight away. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
 
 The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **All settings**, in the window and in the toad's menu, opens a terminal for it:
 
@@ -399,7 +399,7 @@ If the power goes during an update:
 
 ## Your stats
 
-`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, which updates as you dictate. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
+`natterpad stats` shows what dictation gives you back. **Stats** in the toad's menu shows it in a window, where the numbers go up as you talk. Point at a bar there for more about it. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead:
 
 - **Time saved,** today, over seven days and in total. Set your own typing speed first, or it assumes 40 words a minute.
 - **Speed:** how fast you speak next to how fast you type.

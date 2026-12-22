@@ -45,11 +45,12 @@ def _match(weight: str) -> tuple[str, int]:
 
 def main() -> None:
     scale, width, height = map(float, sys.argv[1:4])
+    page = Page(sys.argv[4])
     problems = [perform(tuple(json.loads(action)), _open) for action in sys.argv[5:]]
     scale_down = min(1, width / WIDTH, height / HEIGHT)
-    state = saved_state()
-    screen = draw_page(Page(sys.argv[4]), find_fonts(), scale * scale_down, next(filter(None, problems), ""))
-    print(json.dumps({"files": [str(path) for path in watched_files()], "state": state,
+    state = saved_state(page)
+    screen = draw_page(page, find_fonts(), scale * scale_down, next(filter(None, problems), ""))
+    print(json.dumps({"files": [str(path) for path in watched_files(page)], "state": state,
                       "size": [round(WIDTH * scale_down), round(HEIGHT * scale_down)],
                       "text": screen.text, "picture": _png(screen.picture),
                       "tips": [[tip.area, tip.corner, _png(tip.picture)] for tip in screen.tips],

@@ -40,3 +40,4 @@ elif sys.platform == "darwin":
     STATS_FILE = Path.home() / "Library/Application Support/Natterpad/stats.json"
 else:
     STATS_FILE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "natterpad/stats.json"
+LIVE_FILE = STATS_FILE.with_name("talking.json")  # the same for phrases that are still being said

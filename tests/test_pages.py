@@ -8,7 +8,7 @@ from unittest import mock
 from PIL import ImageFont
 
 from natterpad import settings
-from natterpad.desktop import canvas, settings_image, stats_watch
+from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
 from natterpad.version import VERSION
@@ -20,6 +20,7 @@ class PagesTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name, "settings.json")
         for patcher in (mock.patch.object(settings, "settings_file", lambda: self.path),
+                        mock.patch.object(stats_screen, "with_live", lambda data, _now: data),
                         mock.patch.object(stats_watch, "settings_file", lambda: self.path),
                         mock.patch.object(canvas.Canvas, "_font",
                                           lambda _self, size, _bold: ImageFont.load_default(size))):

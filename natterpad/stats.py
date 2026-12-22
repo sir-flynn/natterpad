@@ -56,29 +56,33 @@ def reset(path: Path = STATS_FILE) -> None:
 def record_phrase(screen: str, seconds: float, spoken: int, fillers: int, retyped: int,
                   path: Path = STATS_FILE, now: datetime | None = None) -> None:
     """Add one finished phrase to today's counts. A problem here must never stop dictation."""
-    words = len(screen.split())
-    if not words or not is_on("stats"):
+    if not screen.split() or not is_on("stats"):
         return
     now = now or datetime.now()
-    phrase = {
-        "phrases": 1, "spoken": max(spoken, words), "typed": words, "characters": len(screen.strip()),
-        "seconds": seconds, "fillers": fillers, "corrected": int(retyped > 0), "retyped": retyped,
-    }
+    phrase = phrase_counts(screen, seconds, spoken, fillers, retyped)
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with _lock(path):
-            _add(phrase, _load_or_set_aside(path, now), path, now)
+            data = _load_or_set_aside(path, now)
+            add(phrase, data, now)
+            _save(data, path)
     except Exception as err:
         log.warning("could not save the usage counts: %s", type(err).__name__)
 
 
-def _add(phrase: dict, data: dict, path: Path, now: datetime) -> None:
+def phrase_counts(screen: str, seconds: float, spoken: int = 0, fillers: int = 0, retyped: int = 0) -> dict:
+    words = len(screen.split())
+    return {"phrases": 1, "spoken": max(spoken, words), "typed": words, "characters": len(screen.strip()),
+            "seconds": seconds, "fillers": fillers, "corrected": int(retyped > 0), "retyped": retyped}
+
+
+def add(phrase: dict, data: dict, now: datetime) -> None:
+    """To the counts of that day and hour."""
     day = data["days"].setdefault(now.date().isoformat(), {})
     for name in COUNTS:
         day[name] = round(day.get(name, 0) + phrase[name], 1)
     day[LONGEST] = max(day.get(LONGEST, 0), phrase["typed"])
     data["hours"][now.hour] += phrase["typed"]
-    _save(data, path)
 
 
 def _lock(path: Path) -> FileLock:
@@ -122,10 +126,10 @@ def _save(data: dict, path: Path) -> None:
         json.dump(data, file)
         file.flush()
         os.fsync(file.fileno())  # a power cut must not leave an empty file
-    _replace(temporary, path)
+    replace_file(temporary, path)
 
 
-def _replace(temporary: Path, path: Path) -> None:
+def replace_file(temporary: Path, path: Path) -> None:
     """Windows refuses this while another program, or our own stats window, looks at the file. That is soon over."""
     for _ in range(_REPLACE_TRIES - 1):
         try:

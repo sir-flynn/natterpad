@@ -65,7 +65,7 @@ class StatsPictureTest(unittest.TestCase):
         self.assertIn("Dial moves by: Letter", self.screen["text"])
         self.assertIn("Count my words: Off", self.screen["text"], "each of them")
         self.assertIn(["set", "dial", "word"], [action for _, action in self.screen["clicks"]])
-        self.assertTrue(self.screen["state"][2], "the settings file is among those that are watched")
+        self.assertTrue(self.screen["state"][1], "the settings file is watched")
 
     def test_a_click_that_fails_still_shows_the_page(self):
         self.draw(1, 1920, 1080, days={}, asked=("settings", '["set", "dial", "sideways"]'))

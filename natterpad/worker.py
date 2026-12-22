@@ -10,6 +10,7 @@ from .config import (
     MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, SAMPLE_RATE, TAIL_SECONDS,
 )
 from .dictation import Dictation, NotResponding
+from .live_count import LiveCount
 from .recording import Recording
 from .settings import gpu_sleep_seconds, is_on
 from .sessions import Sessions
@@ -46,7 +47,7 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
     return committed_until_next
 
 
-def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber) -> None:
+def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, live: LiveCount) -> None:
     """Type words as they stabilise, then correct them."""
     committed_until = 0.0
     seen = -1
@@ -58,6 +59,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             return
         seen = count
         committed_until = _type_new(rec, session, transcriber, committed_until, final)
+        live.update(rec, rec.text, count / SAMPLE_RATE)
 
     while not rec.aborted:
         if not rec.released:
@@ -75,6 +77,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         if len(rec.samples()) < MIN_RECORDING_SECONDS * SAMPLE_RATE:
             _explain_too_short(rec)
             session.revert(rec)
+            live.drop(rec)
             return
         pump(True)
         samples = rec.samples()
@@ -87,9 +90,20 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         else:
             log.info("%.1fs of sound; its words were ready %.1fs after the key was let go", seconds,
                      time.monotonic() - rec.released_at)
-        session.settle(rec, review.text, lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers,
-                                                               rec.retyped))
+        _settle(rec, session, live, review.text,
+                lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped))
         return
+
+
+def _settle(rec: Recording, session: Dictation, live: LiveCount, reviewed: str, on_typed: Callable[[], None]) -> None:
+    """Until it is typed, the phrase stays in the live count."""
+    def typed() -> None:
+        live.drop(rec)  # first, so that it is never counted twice
+        on_typed()
+
+    session.settle(rec, reviewed, typed)
+    if not rec.text.strip():  # then nothing is typed
+        live.drop(rec)
 
 
 def _explain_too_short(rec: Recording) -> None:
@@ -101,12 +115,13 @@ def _explain_too_short(rec: Recording) -> None:
                     len(rec.samples()) / SAMPLE_RATE)
 
 
-def _keep_words(rec: Recording, session: Dictation) -> None:
+def _keep_words(rec: Recording, session: Dictation, live: LiveCount) -> None:
     """Finish with the words heard so far, which may not have been typed yet."""
     session.lose_words(rec)
     try:
-        session.settle(rec, "", lambda: None)
+        _settle(rec, session, live, "", lambda: None)
     except Exception:
+        live.drop(rec)
         log.exception("the words could not be typed")
 
 
@@ -169,17 +184,20 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
     If room is found after all, on_room is called with None.
     """
     failures = 0
+    live = LiveCount()
+    live.clear()
     while True:
         rec = _next_phrase(jobs, transcriber)
         session = sessions.current  # it can't change before this phrase is finished
         no_room = False
         try:
             _wake(rec, transcriber, on_room)
-            stream_utterance(rec, session, transcriber)
+            stream_utterance(rec, session, transcriber, live)
             failures = 0
         except NotResponding:
             log.warning("a phrase was given up, as the program it was typed into did not respond")
             session.lose_words(rec)  # typing the rest could repeat what the program still shows later
+            live.drop(rec)
         except Exception as err:
             no_room = _out_of_memory(err)
             if no_room:
@@ -187,7 +205,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
             else:
                 failures += 1
                 log.exception("dictation failed (%d in a row)", failures)
-            _keep_words(rec, session)
+            _keep_words(rec, session, live)
             if failures >= MAX_FAILURES:
                 session.wait_until_typed(_LAST_WORDS_SECONDS)
                 on_fatal()
