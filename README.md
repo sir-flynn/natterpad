@@ -301,7 +301,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `tray` | `on` | Linux only. Show the toad in the [top bar](#install-on-linux) |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
-**Names** with symbols such as `&` are safer added with **Edit names** in the menu of the Windows icon than from PowerShell.
+**Names** with symbols such as `&` are safer added with **Edit my names** in the settings window than from PowerShell.
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
 

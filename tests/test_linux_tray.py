@@ -54,11 +54,11 @@ class StateTest(unittest.TestCase):
 
     def test_the_menu_offers_what_is_possible(self):
         self.assertEqual(labels(_READY), ["Ready on the GPU", "Check for updates", "", "Stats", "Settings",
-                                          "Edit names", "Open log", "Restart", "Quit"])
+                                          "Open log", "Restart", "Quit"])
         state = _READY._replace(battery=Battery(60, True), update=Version(1, 2, 3), is_service=False)
         self.assertEqual(labels(state), ["Ready on the GPU", "Keypad battery: 60%, charging", "Update to 1.2.3",
                                          "What's new in 1.2.3", "", "Stats", "Settings",
-                                         "Edit names", "Quit"])
+                                         "Quit"])
         self.assertIsNone(state._replace(checking=True).menu()[2].item)
 
     def test_the_rows_keep_their_places(self):
@@ -117,14 +117,14 @@ class HelperTrayTest(unittest.TestCase):
         self.assertEqual(act.call_args.args[:3], (Item.STATS, "abc", _READY))
 
     def test_a_choice_is_not_repeated_while_it_runs(self):
-        done, stats, names = threading.Event(), '{"item": "stats", "token": ""}', '{"item": "names", "token": ""}'
+        done, stats, log = threading.Event(), '{"item": "stats", "token": ""}', '{"item": "log", "token": ""}'
         self.addCleanup(done.set)
         with mock.patch("natterpad.linux.tray.act", side_effect=lambda *_: done.wait(5)) as act:
             tray = self.tray()
-            for line in (stats, stats, names):
+            for line in (stats, stats, log):
                 tray._chosen(line)
             self.wait_until(lambda: act.call_count == 2)
-            self.assertEqual({call.args[0] for call in act.call_args_list}, {Item.STATS, Item.NAMES})
+            self.assertEqual({call.args[0] for call in act.call_args_list}, {Item.STATS, Item.LOG})
             done.set()
             self.wait_until(lambda: not tray._running)
             tray._chosen(stats)
@@ -208,8 +208,7 @@ class ActionTest(unittest.TestCase):
 
     def run_item(self, item, state=_READY):
         """The command that is run for it, after the options of systemd-run."""
-        with mock.patch.object(programs.shutil, "which", side_effect=lambda name: name == "gnome-terminal"), \
-                mock.patch.object(tray_actions, "create_names_file", return_value=Path("/names.txt")):
+        with mock.patch.object(programs.shutil, "which", side_effect=lambda name: name == "gnome-terminal"):
             self.act(item, state)
         command = self.run_mock.call_args.args[0]
         self.assertEqual(command[:2], ["systemd-run", "--user"], "outside our own service")
@@ -218,7 +217,6 @@ class ActionTest(unittest.TestCase):
 
     def test_programs_are_opened(self):
         update = _READY._replace(update=Version(1, 2, 3))
-        self.assertEqual(self.run_item(Item.NAMES), ["xdg-open", "/names.txt"])
         self.assertRegex(self.run_item(Item.NEWS, update)[1], r"^https://github\.com/.*/v1\.2\.3$")
         self.assertEqual(self.run_item(Item.LOG)[:3], ["gnome-terminal", "--", "journalctl"])
         command = self.run_item(Item.UPDATE, update)

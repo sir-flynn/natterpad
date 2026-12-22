@@ -105,7 +105,6 @@ class MenuBar:
         menu.addItem_(NSMenuItem.separatorItem())
         self._add(menu, "Stats", lambda: AppHelper.callAfter(self._window.open, Page.STATS))
         self._add(menu, "Settings", lambda: AppHelper.callAfter(self._window.open, Page.SETTINGS))
-        self._add(menu, "Edit Names", lambda: _open_file("names"))
         self._add(menu, "Open Log", lambda: _edit(LOG_FILE))
         menu.addItem_(NSMenuItem.separatorItem())
         if login_item.available():

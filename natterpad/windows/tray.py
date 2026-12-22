@@ -46,7 +46,6 @@ class Tray:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: self._window.open(Page.STATS), default=True),
             pystray.MenuItem("Settings", lambda: self._window.open(Page.SETTINGS)),
-            pystray.MenuItem("Edit names", lambda: _open_file("names")),
             pystray.MenuItem("Open log", lambda: os.startfile(LOG_FILE)),
             pystray.MenuItem("Restart", lambda: on_restart()),
             pystray.MenuItem("Quit", lambda: on_quit()),

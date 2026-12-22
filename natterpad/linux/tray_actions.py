@@ -4,7 +4,6 @@ import os
 import signal
 from collections.abc import Callable
 
-from ..names import create_names_file
 from ..updates.errors import UpdateError
 from ..updates.manifest import notes_url
 from ..updates.releases import find_newer
@@ -26,8 +25,6 @@ def act(item: Item, token: str, state: State, change: Callable[..., None], say: 
                 programs.open_file(notes_url(state.update), token)
             case Item.STATS | Item.SETTINGS:
                 programs.open_window(item, token)
-            case Item.NAMES:
-                programs.open_file(str(create_names_file()), token)
             case Item.LOG:
                 programs.open_log(token)
             case Item.RESTART:
