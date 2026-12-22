@@ -36,9 +36,11 @@ def _launch(token: str, *command: str) -> None:
     """As a unit of its own. Inside our service, it would end when that restarts, and could not use sudo.
 
     KillMode=process leaves a browser or editor open when the program that started it has ended.
+    systemd would replace variables such as ${HOME} itself, unless each $ is doubled.
     """
     result = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--property=KillMode=process",
-                             *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), "--", *command],
+                             *([f"--setenv=XDG_ACTIVATION_TOKEN={token}"] if token else []), "--",
+                             *(part.replace("$", "$$") for part in command)],
                             capture_output=True, text=True)
     if result.returncode:
         raise OSError(f"{command[0]} could not be opened: {result.stderr.strip()}")

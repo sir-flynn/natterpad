@@ -183,6 +183,10 @@ class ActionTest(unittest.TestCase):
             self.assertEqual((command[0], command[-1]), ("gnome-terminal", name))
             self.assertTrue(command[-2].endswith("/run.sh"))
 
+    def test_systemd_leaves_variables_to_the_shell(self):
+        script = self.run_item(Item.SETTINGS)[4]
+        self.assertEqual(script, '"$$@"; exec "$${SHELL:-sh}"')
+
     def test_the_service_is_restarted_and_stopped(self):
         with mock.patch.object(service, "_systemctl") as systemctl:
             self.act(Item.RESTART)
