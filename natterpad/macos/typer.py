@@ -12,9 +12,10 @@ class Typer(RememberingTyper):
         self._source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
         Quartz.CGEventSourceSetLocalEventsSuppressionInterval(self._source, 0)  # never hold back the user's keys
 
-    def _send_text(self, text: str) -> None:
+    def _send_text(self, text: str) -> int:
         for char in text:  # one at a time, because some apps read only the first character of an event
             self._tap(0, char=char)
+        return len(text)
 
     def _send_backspaces(self, count: int) -> None:
         for _ in range(count):

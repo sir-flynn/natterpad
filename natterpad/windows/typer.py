@@ -21,20 +21,21 @@ class Typer(RememberingTyper):
     def __init__(self) -> None:
         super().__init__(WindowsFocus())
 
-    def _send_text(self, text: str) -> None:
+    def _send_text(self, text: str) -> int:
         window = user32.GetForegroundWindow()
-        while text:
-            keys = plain_keys(text)  # each time, as the user may have pressed Ctrl meanwhile
-            if text[0] not in keys:
+        rest = text
+        while rest:
+            keys = plain_keys(rest)  # each time, as the user may have pressed Ctrl meanwhile
+            if rest[0] not in keys:
                 wait_until_read()
-                keys = plain_keys(text[1:])
+                keys = plain_keys(rest[1:])
             if user32.GetForegroundWindow() != window:
-                log.warning("the window changed in the middle of a word, so the rest of it was not typed")
-                return
-            count = 1 + sum(1 for _ in takewhile(keys.__contains__, text[1:]))
-            first = _tap(*keys[text[0]]) if text[0] in keys else _tap(scan=ord(text[0]), flags=KEYEVENTF_UNICODE)
-            _send([*first, *(event for char in text[1:count] for event in _tap(*keys[char]))])
-            text = text[count:]
+                break  # the rest is for when the user comes back
+            count = 1 + sum(1 for _ in takewhile(keys.__contains__, rest[1:]))
+            first = _tap(*keys[rest[0]]) if rest[0] in keys else _tap(scan=ord(rest[0]), flags=KEYEVENTF_UNICODE)
+            _send([*first, *(event for char in rest[1:count] for event in _tap(*keys[char]))])
+            rest = rest[count:]
+        return len(text) - len(rest)
 
     def _send_backspaces(self, count: int) -> None:
         _send([*_release_modifiers(), *_tap(_VK_BACK, _SCAN_BACK) * count])

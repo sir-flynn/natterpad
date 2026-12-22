@@ -55,7 +55,7 @@ class Typer:
         """The characters that will actually be sent, in order."""
         return "".join(char for char in text.translate(NORMALISE) if _keystroke(char))
 
-    def type(self, text: str) -> None:
+    def type(self, text: str) -> int:
         with self._lock:
             self._delay = _KEY_DELAYS[get("typing-speed")]
             for char in text.translate(NORMALISE):
@@ -64,6 +64,7 @@ class Typer:
                     self._tap(*stroke)
                 else:
                     log.debug("no GB keystroke for %r; skipped", char)
+        return len(text)
 
     def backspace(self, count: int) -> None:
         with self._lock:

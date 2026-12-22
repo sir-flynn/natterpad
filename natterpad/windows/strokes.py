@@ -20,7 +20,8 @@ _BUSY_MS = 100  # the longest wait for a program that is busy
 
 def plain_keys(text: str) -> dict[str, tuple[int, int]]:
     """The virtual key and scan code of each character that one key types by itself, just now."""
-    layout = user32.GetKeyboardLayout(user32.GetWindowThreadProcessId(_focused(), None)) or 0
+    thread = user32.GetWindowThreadProcessId(_focused(), None)
+    layout = thread and user32.GetKeyboardLayout(thread)
     if (not layout or layout & 0x3FF in _COMPOSED or _keys_are_changed()
             or class_name(user32.GetForegroundWindow()) in _OTHER_LAYOUTS):
         return {}

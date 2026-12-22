@@ -41,6 +41,7 @@ class FakeScreen:
                 if self.switch_after == 0:
                     self.focused = "second"
                     threading.Timer(self.away_for, setattr, (self, "focused", "first")).start()
+        return len(text)
 
     def backspace(self, count):
         raise AssertionError("nothing should be deleted")

@@ -24,15 +24,18 @@ class FakeDesktop:
         self.leave_for = None  # seconds the user is away, from the next deletion
         self.on_key = None  # called before each change to the window
         self.switch_after = None  # characters typed before the user changes window
+        self.stop_after = None  # characters of a word that are typed by then
 
     def typeable(self, text):
         return text
 
     def type(self, text):
+        text = text[:self.stop_after]
         for char in text:
             self.windows[self.focused] += char
         if self.switch_after is not None and len(self.windows["first"]) >= self.switch_after:
-            self.focused, self.switch_after = "second", None
+            self.focused, self.switch_after, self.stop_after = "second", None, None
+        return len(text)
 
     def backspace(self, count):
         self.deleted += count
@@ -277,6 +280,14 @@ class EditTest(unittest.TestCase):
         self.come_back_soon()
         self.settle("The whole backlog, typed after a pause.")
         self.check("The whole backlog, typed after a pause. ")
+
+    def test_a_word_cut_short_by_a_window_change_is_finished_later(self):
+        self.desktop.switch_after = self.desktop.stop_after = 3
+        self.say("Backlog")
+        self.assertEqual(self.desktop.windows, {"first": "Bac", "second": ""})
+        self.come_back_soon()
+        self.settle("Backlog.")
+        self.check("Backlog. ")
 
     def test_held_words_survive_a_keypad_key(self):
         self.say("First half")

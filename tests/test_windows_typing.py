@@ -121,8 +121,8 @@ class HoardingWindowTest(unittest.TestCase):
 
         def switch():
             others.append(self.open(0.001))
-        with mock.patch.object(typer, "wait_until_read", switch), self.assertLogs(typer.log, "WARNING"):
-            Typer().type("abCd")
+        with mock.patch.object(typer, "wait_until_read", switch):
+            self.assertEqual(Typer().type("abCd"), 2)
         self.assertEqual((first.text(), others[0].text()), ("ab", ""))
 
     def test_ordinary_letters_have_their_own_keys(self):
