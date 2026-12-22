@@ -81,8 +81,12 @@ class LightSetter:
             log.debug("the lights can't be set: %s", err)
             now = None
         if now is None:
+            if not self._refused and (self._unanswered is None or self._unanswered[0] != lights):
+                log.info("the keypad did not answer, so its lights are not set yet")
             self._unanswered = lights, time.monotonic() + _RETRY
             return False
+        if self._unanswered:
+            log.info("the keypad answered after all")
         self._unanswered = None
         if not _matches(now, lights):
             log.warning("the keypad did not accept the lights setting")

@@ -82,6 +82,18 @@ class LightsTest(unittest.TestCase):
             self.assertTrue(self.setter.apply())
         self.assertEqual(self.keypad.mode, 0)
 
+    def test_the_log_says_once_that_the_keypad_does_not_answer_and_when_it_does(self):
+        self.keypad.awake = False
+        self.choose("on")
+        with mock.patch.object(lights, "_RETRY", 0), self.assertLogs("natterpad.lights", "INFO") as logs:
+            for _ in range(3):
+                self.assertFalse(self.setter.apply())
+            self.keypad.awake = True
+            self.assertTrue(self.setter.apply())
+        self.assertEqual(len(logs.output), 2)
+        self.assertIn("did not answer", logs.output[0])
+        self.assertIn("after all", logs.output[1])
+
     def test_no_access_is_mentioned_once(self):
         setter = LightSetter(mock.Mock(side_effect=PermissionError("no")), lambda: False)
         with self.assertLogs("natterpad.lights", "WARNING") as logs:

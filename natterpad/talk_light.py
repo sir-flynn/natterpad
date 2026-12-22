@@ -62,7 +62,9 @@ class TalkLight:
 
     def _brighten(self) -> None:
         self._changes = 0
-        self._try(lambda: ask(self._exchange) == Lights(ALL_ON, _BRIGHT) or change_level(self._exchange, _BRIGHT))
+        if not self._try(lambda: ask(self._exchange) == Lights(ALL_ON, _BRIGHT)
+                         or change_level(self._exchange, _BRIGHT)):
+            log.info("the keypad did not answer, so its lights did not get brighter")
 
     def _wait_until_unused(self) -> None:
         while True:

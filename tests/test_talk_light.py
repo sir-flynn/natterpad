@@ -68,6 +68,12 @@ class TalkLightTest(unittest.TestCase):
         self.assertEqual(self.levels(), [talk_light._BRIGHT, _NORMAL])
         self.assertEqual(self.keypad.asked, 6)
 
+    def test_the_log_says_why_the_lights_did_not_get_brighter(self):
+        self.keypad.awake = False
+        with self.assertLogs("natterpad.talk_light", "INFO") as logs:
+            self.light._brighten()
+        self.assertIn("did not answer", logs.output[0])
+
     def test_a_level_chosen_meanwhile_is_the_one_it_returns_to(self):
         real = self.keypad.exchange
 
