@@ -95,6 +95,8 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         _settle(rec, session, live, review.text,
                 lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped,
                                       _measure(rec, thinking)))
+        if not rec.text.strip():
+            _measure(rec, thinking)  # talking that came to nothing was still no pause
         return
     live.drop(rec)
 

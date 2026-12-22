@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from natterpad import worker
+from natterpad import thinking, worker
 from natterpad.stats import load, record_phrase
 from natterpad.thinking import MEASURES, SPAN, Thinking
 
@@ -17,6 +17,9 @@ _VARIED = " ".join(f"word{number}" for number in range(SPAN))
 
 class ThinkingTest(unittest.TestCase):
     def setUp(self):
+        timer = mock.patch.object(thinking.threading, "Timer")
+        self.timer = timer.start()
+        self.addCleanup(timer.stop)
         self.thinking = Thinking()
 
     def test_the_gap_runs_from_letting_go_to_pressing_again(self):
@@ -37,6 +40,21 @@ class ThinkingTest(unittest.TestCase):
     def test_no_word_is_kept(self):
         self.thinking.measure("secret", 0, 10)
         self.assertNotIn("secret", repr(vars(self.thinking)))
+
+    def test_it_forgets_after_a_minute_of_quiet(self):
+        self.thinking.measure("one two", 0, 10)
+        self.thinking.measure("three", 12, 20)
+        self.timer.return_value.cancel.assert_called_once_with()
+        seconds, forget = self.timer.call_args.args
+        self.assertEqual((seconds, len(self.thinking._recent)), (60, 3))
+        forget()
+        self.assertEqual(len(self.thinking._recent), 0)
+        self.assertEqual(self.thinking.measure("four", 21, 30)["gaps"], 0)
+
+    def test_a_cancelled_phrase_is_no_pause(self):
+        self.thinking.measure("one", 0, 10)
+        self.thinking.measure("", 12, 30)
+        self.assertEqual(self.thinking.measure("two", 33, 40)["gap_seconds"], 3)
 
     def test_it_is_saved_only_when_it_is_wanted(self):
         rec = SimpleNamespace(screen=_VARIED, pressed_at=0.0, released_at=9.0)
