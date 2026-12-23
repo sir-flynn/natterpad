@@ -11,6 +11,7 @@ from .cleanup import (
     FALSE_STOP, SENTENCE_MARKS, Word, capitalize, count_fillers, drop_disfluencies, is_filler, is_repeat, is_stuck,
     split_mark,
 )
+from .clock_times import write_times
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
@@ -88,7 +89,7 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             cap_next = True
         else:
             cap_next = False
-    return spell_names(" ".join(pieces))
+    return write_times(spell_names(" ".join(pieces)))
 
 
 def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,

@@ -1,6 +1,7 @@
 """Text fixes shared by the live words and the review: fillers and repeated words."""
 import re
 
+from .clock_times import write_times
 from .name_matcher import spell_names
 
 Word = tuple[float, float, str]  # start, end, text
@@ -83,7 +84,7 @@ def append_words(screen: str, text: str) -> str:
     if not shown:
         added = capitalize(added)
     separator = " " if screen and not screen.endswith(" ") else ""
-    return spell_names(screen + separator + added)
+    return write_times(spell_names(screen + separator + added), more=True)
 
 
 def drop_last_word(text: str) -> tuple[str, str]:

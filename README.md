@@ -68,6 +68,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
+- **Writes times as times.** Say "tomorrow at eighteen forty-nine" and you get 18:49. That needs a day before "at", an event such as a meeting or a train, or "p.m." after the time. Any other number is meant to stay as it was heard, as it could be a year or a price. To turn this off, run `natterpad settings set times off`.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent suggest it.
 
 **Everyday use**
@@ -330,6 +331,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
 | `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
+| `times` | `on` | Write [times](#features) such as "tomorrow at 1849" as 18:49 |
 | `stats` | `on` | Count words and time |
 | `mind` | `off` | Also measure your [hesitation and word variety](#your-mind), which needs `stats` to be on |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
