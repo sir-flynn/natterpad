@@ -12,10 +12,12 @@ from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
 from ..sessions import Sessions
+from ..settings import KEY_SETTINGS, NO_KEY, keyboard_key
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..talk_keys import TalkKey, TalkKeys
 from ..tone import Voice
 from ..transcriber import Transcriber
-from ..usual_voice import VOICE_FILE
+from ..usual_voice import OTHER_VOICE_FILE, VOICE_FILE
 from ..version import VERSION
 from ..worker import dictation_worker
 from .actions import Action
@@ -28,7 +30,8 @@ from .typer import RememberingTyper
 log = logging.getLogger(__name__)
 
 _ENTER_WAIT = 1.0
-KEY_SETTINGS = ("talk-key", "cancel-key")
+_NAME_LENGTH = 80  # of a microphone, as Windows refuses a long text beside its icon
+_KEYBOARD = (Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE)
 
 
 class StartError(Exception):
@@ -57,6 +60,7 @@ class Engine(ABC):
         self._focus = focus
         self._pointer = pointer
         self._held_at = 0.0
+        self._talk_keys = TalkKeys()
 
     @abstractmethod
     def _load_model(self, report: Report) -> Loaded: ...
@@ -71,7 +75,7 @@ class Engine(ABC):
 
     @abstractmethod
     def _release_missed(self) -> bool:
-        """True when the talk key was let go where it could not be seen."""
+        """True when the key that started the phrase was let go where it could not be seen."""
 
     def _before_press(self) -> None:
         """Note anything that _release_missed needs."""
@@ -104,7 +108,7 @@ class Engine(ABC):
         stale_seconds = STALE_SECONDS[model.model.device]
         self._session = self._make_sessions(self._make_live(jobs, stale_seconds), jobs, stale_seconds)
         self._on_sessions(self._session)
-        self._transcriber = Transcriber(model, Voice(VOICE_FILE))
+        self._transcriber = Transcriber(model, Voice(VOICE_FILE), Voice(OTHER_VOICE_FILE))
         self._watch = PhraseWatch(lambda: self._session.busy, self._clicked, self._check_recording,
                                   self._release, self._focus, self._pointer, self._WATCH_SECONDS)
         threading.Thread(target=dictation_worker, name="dictation", daemon=True,
@@ -129,6 +133,8 @@ class Engine(ABC):
     def _try_keys(self) -> bool:
         """False during a phrase, so that it is tried again."""
         if self._session.busy:
+            if keyboard_key() == NO_KEY:  # it may have been turned off to stop this very recording
+                self._actions.put(Action.KEYBOARD_RELEASE)
             return False
         try:
             self._change_keys()
@@ -167,23 +173,28 @@ class Engine(ABC):
             self._status.show(Look.PROBLEM, advice, notify=True)
             return
         self._session.show_again()
-        self._status.show(Look.LISTENING, "Listening")
+        self._show_listening()
         if not self._session.listening:  # looked at last, as the key may be let go meanwhile
             self._status.finish_listening(self._ready_text)
 
     def _act(self, action: Action) -> None:
+        key = TalkKey.KEYBOARD if action in _KEYBOARD else TalkKey.KEYPAD
         match action:
-            case Action.PRESS:
-                self._before_press()
-                self._session.press()
+            case Action.PRESS | Action.KEYBOARD_PRESS:
+                if not self._session.listening:
+                    self._before_press()
+                if not self._talk_keys.press(key, self._session):
+                    return
                 if self._session.listening:  # an earlier phrase may have changed the icon meanwhile
-                    self._status.show(Look.LISTENING, "Listening")
+                    self._show_listening()
                 self._held_at = time.monotonic()
                 self._watch.wake()
-            case Action.STILL_HELD:
-                self._held_at = time.monotonic()
-            case Action.RELEASE:
-                self._release()
+            case Action.STILL_HELD | Action.KEYBOARD_STILL_HELD:
+                if key is self._talk_keys.used:
+                    self._held_at = time.monotonic()
+            case Action.RELEASE | Action.KEYBOARD_RELEASE:
+                if self._talk_keys.release(key, self._session):
+                    self._status.finish_listening(self._ready_text)
             case Action.CANCEL:
                 self._session.cancel()
             case Action.CONFIRM:
@@ -204,12 +215,22 @@ class Engine(ABC):
         log.warning("Enter was not passed on, because the window changed or another key was held")
 
     def _record(self) -> Recording | None:
-        recording = self._microphone.start_recording()
+        keypad = self._talk_keys.used is TalkKey.KEYPAD
+        if not keypad and keyboard_key() == NO_KEY:  # the system may still send it, if the keys couldn't be changed
+            log.info("not recording, as keyboard-key is off")
+            return None
+        recording = self._microphone.start_recording() if keypad else self._microphone.start_other_recording()
         if recording:
-            self._status.show(Look.LISTENING, "Listening")
+            self._show_listening()
         else:
-            self._status.show(Look.PROBLEM, "AU05 microphone not available", notify=True)
+            name = "AU05 microphone" if keypad else "Microphone"
+            self._status.show(Look.PROBLEM, f"{name} not available", notify=True)
         return recording
+
+    def _show_listening(self) -> None:
+        """Says which microphone it is, unless it is the keypad's."""
+        name = self._microphone.other_name[:_NAME_LENGTH]
+        self._status.show(Look.LISTENING, f"Listening: {name}" if name else "Listening")
 
     def _release(self) -> None:
         self._session.release()

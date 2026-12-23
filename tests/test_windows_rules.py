@@ -4,7 +4,7 @@ import unittest
 from natterpad.desktop.actions import Action
 from natterpad.windows.key_filter import VK_ESCAPE, VK_RETURN, VK_TAB, KeyFilter
 
-VK_F13, VK_F14, VK_F15 = 0x7C, 0x7D, 0x7E
+VK_F4, VK_F13, VK_F14, VK_F15 = 0x73, 0x7C, 0x7D, 0x7E
 
 
 class KeyFilterTest(unittest.TestCase):
@@ -26,6 +26,36 @@ class KeyFilterTest(unittest.TestCase):
         self.assertFalse(keys.handle(VK_F13, True, 0))
         self.assertFalse(keys.handle(VK_F14, True, 0))
         self.assertEqual(self.seen, [Action.PRESS, Action.OTHER, Action.OTHER])
+
+    def test_each_talk_key_says_which_it_is(self):
+        keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F4")
+        for vk in (VK_F4, VK_F13):
+            for time_ms, down in ((0, True), (500, True), (600, False)):
+                self.assertTrue(keys.handle(vk, down, time_ms))
+        self.assertEqual(self.seen, [Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE,
+                                     Action.PRESS, Action.STILL_HELD, Action.RELEASE])
+
+    def test_without_a_keyboard_key_none_is_taken(self):
+        for vk in range(256):
+            self.keys.handle(vk, True, 0)
+        self.assertNotIn(Action.KEYBOARD_PRESS, self.seen)
+
+    def test_a_shortcut_with_the_keyboard_key_belongs_to_the_window(self):
+        keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F4")
+        self.assertFalse(keys.handle(VK_F4, True, 0, alt=True))
+        self.assertFalse(keys.handle(VK_F4, True, 500), "Alt was let go first")
+        self.assertFalse(keys.handle(VK_F4, False, 600))
+        self.assertEqual(self.seen, [Action.OTHER, Action.OTHER])
+        self.assertTrue(keys.handle(VK_F4, True, 700))
+        self.assertTrue(keys.handle(VK_F4, True, 1200, shift_or_ctrl=True), "it is still the same press")
+        self.assertTrue(keys.handle(VK_F4, False, 1300, shift_or_ctrl=True))
+        self.assertEqual(self.seen[2:], [Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE])
+
+    def test_the_keyboard_key_can_be_turned_off(self):
+        keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F4")
+        keys.use("F13", "F14")
+        self.assertFalse(keys.handle(VK_F4, True, 0))
+        self.assertEqual(self.seen, [Action.OTHER])
 
     def test_enter_is_kept_while_a_phrase_is_on_its_way(self):
         self.typing = True

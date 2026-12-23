@@ -35,42 +35,81 @@ class _HeldKey:
         return not repeat
 
 
+class _TalkKey:
+    """Push-to-talk. A press that isn't ours belongs to the window, and so do its repeats and its release."""
+
+    def __init__(self, emit: Callable[[Action], None], press: Action, still_held: Action, release: Action) -> None:
+        self._emit = emit
+        self._press, self._still_held, self._release = press, still_held, release
+        self._key = _HeldKey()
+        self._ours = True
+
+    def surely_up(self, time_ms: int) -> bool:
+        return self._key.surely_up(time_ms)
+
+    def handle(self, down: bool, time_ms: int, ours: bool = True) -> bool:
+        """Returns True when the event must not reach the focused window."""
+        talking = self._key.held and self._ours
+        if not down:
+            passed_on = self._key.held and not self._ours
+            self._key.held = False
+            if talking:
+                self._emit(self._release)
+            return not passed_on
+        if self._key.down(time_ms):
+            if talking:
+                self._emit(self._release)
+            self._ours = ours
+            if ours:
+                self._emit(self._press)
+        elif talking:
+            self._emit(self._still_held)
+        return self._ours
+
+
 class KeyFilter:
-    """One key is push-to-talk and one deletes a word. Enter is kept while holds_enter() says so, because
-    a phrase may still be on its way. Other keys are only noted."""
+    """One key is push-to-talk with the keypad's microphone, one is the same with the computer's own, and one
+    deletes a word. Enter is kept while holds_enter() says so, because a phrase may still be on its way. Other
+    keys are only noted."""
 
     def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str,
-                 holds_enter: Callable[[], bool]) -> None:
+                 holds_enter: Callable[[], bool], keyboard_key: str = NO_KEY) -> None:
         self._emit = emit
         self._holds_enter = holds_enter
         self._enter = _HeldKey()
         self._keeping_enter = False
-        self.use(talk_key, cancel_key)
-        self._talk_code, self._cancel_code = self._wanted
-        self._talk = _HeldKey()
-        self._cancel = _HeldKey()
+        self.use(talk_key, cancel_key, keyboard_key)
+        self._take_wanted()
 
-    def use(self, talk_key: str, cancel_key: str) -> None:
-        """Change the keys, as soon as neither of the old ones is held."""
-        self._wanted = _CODES[talk_key], _CODES[cancel_key]
+    def use(self, talk_key: str, cancel_key: str, keyboard_key: str = NO_KEY) -> None:
+        """Change the keys, as soon as none of the old ones is held."""
+        self._wanted = _CODES[talk_key], _CODES[cancel_key], _CODES[keyboard_key]
+
+    def _take_wanted(self) -> None:
+        self._codes = self._talk_code, self._cancel_code, self._keyboard_code = self._wanted
+        self._talk = _TalkKey(self._emit, Action.PRESS, Action.STILL_HELD, Action.RELEASE)
+        self._keyboard = _TalkKey(self._emit, Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD,
+                                  Action.KEYBOARD_RELEASE)
+        self._cancel = _HeldKey()
 
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False,
                shift_or_ctrl: bool = False) -> bool:
         """Returns True when the event must not reach the focused window."""
-        if self._wanted != (self._talk_code, self._cancel_code) \
-                and self._talk.surely_up(time_ms) and self._cancel.surely_up(time_ms):
-            self._talk_code, self._cancel_code = self._wanted
-            self._talk, self._cancel = _HeldKey(), _HeldKey()
+        if self._wanted != self._codes \
+                and all(key.surely_up(time_ms) for key in (self._talk, self._cancel, self._keyboard)):
+            self._take_wanted()
+        with_modifier = alt or win or shift_or_ctrl
         if vk == self._talk_code:
-            self._handle_talk(down, time_ms)
-            return True
+            return self._talk.handle(down, time_ms)
+        if vk == self._keyboard_code and self._keyboard.handle(down, time_ms, ours=not with_modifier):
+            return True  # with a modifier it is a shortcut, such as Alt+F4
         if vk == self._cancel_code:
             if not down:
                 self._cancel.held = False
             elif self._cancel.down(time_ms):
                 self._emit(Action.CANCEL)
             return True
-        if vk == VK_RETURN and self._keeps_enter(down, time_ms, alt or win or shift_or_ctrl):
+        if vk == VK_RETURN and self._keeps_enter(down, time_ms, with_modifier):
             return True
         switches_window = win or (alt and vk in (VK_TAB, VK_ESCAPE))
         if down and not switches_window and vk not in _MODIFIERS | _MEDIA:
@@ -87,16 +126,3 @@ class KeyFilter:
             if self._keeping_enter:
                 self._emit(Action.CONFIRM)
         return self._keeping_enter
-
-    def _handle_talk(self, down: bool, time_ms: int) -> None:
-        was_held = self._talk.held
-        if down:
-            if self._talk.down(time_ms):
-                if was_held:
-                    self._emit(Action.RELEASE)
-                self._emit(Action.PRESS)
-            else:
-                self._emit(Action.STILL_HELD)
-        elif was_held:
-            self._talk.held = False
-            self._emit(Action.RELEASE)

@@ -13,6 +13,7 @@ from .config import STATS_FILE
 log = logging.getLogger(__name__)
 
 VOICE_FILE = STATS_FILE.with_name("voice.json")
+OTHER_VOICE_FILE = STATS_FILE.with_name("other-voice.json")  # as heard by the computer's own microphone
 _MOVED = 0.5  # semitones or dB; a smaller change isn't worth saving
 _HIGHEST, _QUIETEST = 36, -100  # anything beyond these is no voice
 

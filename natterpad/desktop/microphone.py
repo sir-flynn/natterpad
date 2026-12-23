@@ -1,4 +1,4 @@
-"""Captures from the AU05 microphone with PortAudio."""
+"""Captures from the AU05 microphone with PortAudio, or from the computer's own if asked to."""
 import logging
 import threading
 import time
@@ -8,14 +8,15 @@ from typing import NamedTuple
 
 import sounddevice as sd
 
-from ..config import SAMPLE_RATE
+from ..config import SAMPLE_RATE, TAIL_SECONDS
 from ..recording import Recording
-from .devices import MICROPHONE, find_input
+from .devices import MICROPHONE, find_default, find_input
 
 log = logging.getLogger(__name__)
 
 _BUFFER_SECONDS = 0.1
 _SILENT_SECONDS = 1.0
+_CLOSING_SECONDS = 2 * TAIL_SECONDS  # for the end of the last phrase to be heard
 
 
 class AudioSystem(NamedTuple):
@@ -27,7 +28,7 @@ class AudioSystem(NamedTuple):
 class PortAudioSource:
     def __init__(self, device: int, stream_settings: object, feed: Callable[[bytes], None]) -> None:
         self._feed = feed
-        self._closed = False
+        self.closed = threading.Event()
         self._lock = threading.Lock()
         self.last_audio = time.monotonic()
         self._stream = sd.RawInputStream(
@@ -48,9 +49,9 @@ class PortAudioSource:
     def close(self) -> None:
         """Safe to repeat. The stream must not be touched after PortAudio restarts."""
         with self._lock:
-            if not self._closed:
-                self._closed = True
+            if not self.closed.is_set():
                 self._stream.close()
+                self.closed.set()
                 del self._feed  # it leads to all that was heard, and Microphone keeps its last source
 
 
@@ -59,10 +60,31 @@ class Microphone:
         self._system = system
         self._pattern = pattern
         self._source: PortAudioSource | None = None
+        self.other_name = ""  # of the last one used, if it wasn't the AU05. Only to show: it can hold a person's name.
 
     def prepare(self) -> None:
         """Call first on the thread that records, because PortAudio sets up Windows audio per thread."""
         self._refresh()
+
+    def start_other_recording(self) -> Recording | None:
+        """From the microphone chosen in the system's settings now, so the list of them must be fresh."""
+        began = time.monotonic()
+        if self._source and not self._source.closed.wait(0 if self.other_name else _CLOSING_SECONDS):
+            log.info("the last phrase is still ending, so the microphones are not listed again")
+        else:
+            self._refresh()
+        device = self._find_default()
+        if device is None:
+            log.warning("no other microphone available; not recording")
+            return None
+        try:
+            self.other_name = sd.query_devices(device)["name"]
+            recording = Recording(partial(self._open, device), keypad=False)
+            log.info("recording from another microphone, open after %.0f ms", 1000 * (time.monotonic() - began))
+            return recording
+        except sd.PortAudioError as err:
+            log.warning("cannot open the other microphone: %s", err)
+            return None
 
     def start_recording(self) -> Recording | None:
         for attempt in ("known devices", "fresh devices"):
@@ -73,6 +95,7 @@ class Microphone:
                 continue
             try:
                 log.info("recording from %s", sd.query_devices(device)["name"])
+                self.other_name = ""
                 return Recording(partial(self._open, device))
             except sd.PortAudioError as err:
                 log.warning("cannot open the microphone (%s): %s", attempt, err)
@@ -91,6 +114,12 @@ class Microphone:
         for index, api in enumerate(sd.query_hostapis()):
             if api["name"] == self._system.name:
                 return find_input(sd.query_devices(), index, self._pattern)
+        return None
+
+    def _find_default(self) -> int | None:
+        for api in sd.query_hostapis():
+            if api["name"] == self._system.name:
+                return find_default(sd.query_devices(), api)
         return None
 
     def _refresh(self) -> None:

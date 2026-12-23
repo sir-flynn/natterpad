@@ -15,7 +15,8 @@ from ..lights import LightSetter
 from ..milestones import Milestones
 from ..popup_session import PopupDictation
 from ..sessions import Sessions
-from ..settings import keys
+from ..settings import keyboard_key, keys
+from ..talk_keys import TalkKey
 from ..talk_light import TalkLight
 from .dial import Dial
 from .focus import MousePointer, WindowsFocus
@@ -57,17 +58,17 @@ class WindowsEngine(Engine):
         self._milestones.start()
         LightSetter(exchange, lambda: self._session.busy).start()
         self._talk_light.start()
-        self._keys = KeyFilter(emit, *keys(), self._session.holds_enter)
+        self._keys = KeyFilter(emit, *keys(), self._session.holds_enter, keyboard_key())
         KeyboardHook(self._keys).start()
         Dial(lambda send: self._session.between_keys(send, _DIAL_WAIT)).start()
 
     def _act(self, action: Action) -> None:
         super()._act(action)
-        if action is Action.PRESS:
+        if action is Action.PRESS and self._talk_keys.used is TalkKey.KEYPAD:
             self._talk_light.pressed()
 
     def _change_keys(self) -> None:
-        self._keys.use(*keys())
+        self._keys.use(*keys(), keyboard_key())
 
     def _before_press(self) -> None:
         self._press_window = self._focus.window()

@@ -85,7 +85,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             return
         pump(True)
         samples = rec.samples()
-        review = transcriber.review(samples) if is_on("correction") else Review("", 0, 0)
+        review = transcriber.review(samples, rec.keypad) if is_on("correction") else Review("", 0, 0)
         rec.opening = review.opening
         seconds = len(samples) / SAMPLE_RATE
         if not (review.text or rec.text):

@@ -20,6 +20,8 @@ _OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WI
                else ("Pause", "ScrollLock", "Insert", "Escape", "PrintScreen"))
 KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
 NO_KEY = "none"
+_KEYPAD_KEYS = ("F13", "F14")  # its buttons send these, whatever job they are given here
+KEY_SETTINGS = ("talk-key", "cancel-key", "keyboard-key")
 OFF = "off"
 UNCHANGED = "unchanged"
 _MOST_MINUTES = 1440
@@ -54,6 +56,13 @@ def _key(*extra: str) -> Callable[[str], str]:
         except ValueError:
             raise ValueError(f"choose F1 to F{_LAST_F_KEY}, {', '.join([*_OTHER_KEYS, *extra])}") from None
     return parse
+
+
+def _keyboard_key(value: str) -> str:
+    value = _key(NO_KEY)(value)
+    if value in _KEYPAD_KEYS:
+        raise ValueError(f"the keypad sends {value}, and it must not open another microphone. Choose another key")
+    return value
 
 
 def _text(value: str) -> str:
@@ -114,6 +123,10 @@ SETTINGS = {
     "gpu-sleep": Setting("5", _minutes, "minutes without dictation until GPU memory is freed, or off"),
 }
 
+# Until the user chooses a key here, no microphone but the keypad's can be opened.
+_KEYBOARD_KEY = Setting(NO_KEY, _keyboard_key, "hold this key to dictate into the computer's own microphone")
+if WINDOWS or MACOS:
+    SETTINGS["keyboard-key"] = _KEYBOARD_KEY
 if not MACOS:  # the Mac app can't talk to the keypad yet, or tell its dial from other arrow keys
     SETTINGS["lights"] = Setting("on", _one_of("on", "keys", OFF, UNCHANGED),
                                  "on, off, keys to light each key only when it is used, or unchanged")
@@ -154,6 +167,15 @@ def keys() -> tuple[str, str]:
         _warn("talk-key and cancel-key are both %s; ignoring cancel-key", talk)
         return talk, NO_KEY
     return talk, cancel
+
+
+def keyboard_key() -> str:
+    """The key for the computer's own microphone. Never one of the others, as the keypad must not open that."""
+    key = get("keyboard-key")
+    if key != NO_KEY and key in (get("talk-key"), get("cancel-key")):
+        _warn("keyboard-key is %s, which already has another job; ignoring keyboard-key", key)
+        return NO_KEY
+    return key
 
 
 def overridden(name: str) -> bool:
@@ -215,10 +237,11 @@ def _read() -> dict:
 
 
 def _check_keys(changed: str, data: dict) -> None:
-    names = ("talk-key", "cancel-key")
-    talk, cancel = (_usable(name, data.get(name)) or SETTINGS[name].default for name in names)
-    if changed in names and talk == cancel:
-        raise ValueError(f"{talk} is already used by {names[changed == names[0]]}. Change that one first")
+    used = {name: _usable(name, data.get(name)) or SETTINGS[name].default for name in KEY_SETTINGS if name in SETTINGS}
+    key = used.pop(changed, NO_KEY)
+    for name, other in used.items():
+        if key == other != NO_KEY:
+            raise ValueError(f"{key} is already used by {name}. Change that one first")
 
 
 def _environment(name: str) -> str | None:

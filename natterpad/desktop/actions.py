@@ -6,6 +6,9 @@ class Action(Enum):
     PRESS = auto()
     STILL_HELD = auto()  # an auto-repeat of the talk key
     RELEASE = auto()
+    KEYBOARD_PRESS = auto()  # the same three for the key that uses the computer's own microphone
+    KEYBOARD_STILL_HELD = auto()
+    KEYBOARD_RELEASE = auto()
     CANCEL = auto()
     CONFIRM = auto()  # Enter, kept from the window
     OTHER = auto()

@@ -14,7 +14,9 @@ from ..desktop.model import Loaded, Report
 from ..dictation import Dictation
 from ..recording import Recording
 from ..sessions import Sessions
-from ..settings import keys
+from ..settings import NO_KEY, keyboard_key, keys
+from ..talk_keys import TalkKey
+from .away import is_away
 from .carbon import is_secure_event_input_enabled
 from .focus import MacFocus, MousePointer
 from .hotkeys import HotKeys
@@ -41,11 +43,14 @@ class MacEngine(Engine):
                          on_sessions)
         self._keys_were_hidden = False
         self._seen_held = False
+        self._key_problem = ""
 
     def _start(self) -> None:
         for permission in PERMISSIONS:
             self._wait_for(permission)
         super()._start()
+        if self._key_problem:
+            self._status.show(Look.PROBLEM, self._key_problem, notify=True)
 
     def _wait_for(self, permission: Permission) -> None:
         if permission.granted():
@@ -66,25 +71,32 @@ class MacEngine(Engine):
         return MacDictation(jobs, self._typer, self._focus, self._record, stale_seconds)
 
     def _start_keys(self, emit: Callable[[Action], None]) -> None:
-        talk, cancel = keys()
+        chosen = *keys(), keyboard_key()
         self._other_keys = OtherKeys(lambda: emit(Action.OTHER))
-        self._note_codes(talk, cancel)
+        self._note_codes(*chosen)
         if not self._other_keys.ensure_running():
             raise StartError("macOS is not letting Natterpad use its permissions yet. Choose Restart.")
         self._emit = emit
-        self._hot_keys = HotKeys(emit, talk, cancel)
-        on_main_thread(self._hot_keys.register)
+        self._hot_keys = HotKeys(emit, *chosen)
+        try:
+            on_main_thread(self._hot_keys.register)
+        except StartError as err:
+            if chosen[-1] == NO_KEY:
+                raise
+            self._key_problem = str(err)  # the keypad may still work without it
+            self._hot_keys = HotKeys(emit, *chosen[:-1])
+            on_main_thread(self._hot_keys.register)
 
     def _change_keys(self) -> None:
-        talk, cancel = keys()
-        new = HotKeys(self._emit, talk, cancel)
+        chosen = *keys(), keyboard_key()
+        new = HotKeys(self._emit, *chosen)
         on_main_thread(lambda: new.replace(self._hot_keys))
         self._hot_keys = new
-        self._note_codes(talk, cancel)
+        self._note_codes(*chosen)
 
-    def _note_codes(self, talk: str, cancel: str) -> None:
-        self._talk_code = CODES[talk]
-        self._other_keys.own_codes = {CODES[talk], CODES[cancel]}
+    def _note_codes(self, talk: str, cancel: str, keyboard: str) -> None:
+        self._talk_codes = {TalkKey.KEYPAD: CODES[talk], TalkKey.KEYBOARD: CODES[keyboard]}
+        self._other_keys.own_codes = {CODES[talk], CODES[cancel], CODES[keyboard]}
 
     def _record(self) -> Recording | None:
         if wanted := missing():  # turned off while Natterpad was running
@@ -119,7 +131,10 @@ class MacEngine(Engine):
 
     def _release_missed(self) -> bool:
         """Believes that the key is up only after having seen it down."""
-        held = Quartz.CGEventSourceKeyState(Quartz.kCGEventSourceStateHIDSystemState, self._talk_code)
+        key = self._talk_keys.used
+        if key is TalkKey.KEYBOARD and is_away():
+            return True
+        held = Quartz.CGEventSourceKeyState(Quartz.kCGEventSourceStateHIDSystemState, self._talk_codes[key])
         missed = self._seen_held and not held
         self._seen_held = held
         return missed

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from natterpad.desktop import model
-from natterpad.desktop.devices import MICROPHONE, find_input
+from natterpad.desktop.devices import MICROPHONE, find_default, find_input
 from natterpad.desktop.phrase_watch import ClickFilter, PhraseWatch
 from natterpad.desktop.text import typeable
 
@@ -45,6 +45,13 @@ class MicrophoneTest(unittest.TestCase):
                                ("Speakers (AU05) [Loopback]", 2, 2), ("Microphone (2- AU05)", 2, 2))
         self.assertEqual(find_input(devices, 2, MICROPHONE), 4)
         self.assertIsNone(find_input(devices[:4], 2, MICROPHONE))
+
+
+    def test_the_default_input_unless_it_hears_the_speakers(self):
+        devices = self.devices(("Microphone (AU05)", 2, 2), ("Microphone (Webcam)", 2, 1), ("Speakers", 2, 0),
+                               ("Speakers [Loopback]", 2, 2), ("Stereo Mix (Realtek)", 2, 2))
+        chosen = [find_default(devices, {"default_input_device": index}) for index in (1, 2, 3, 4, -1)]
+        self.assertEqual(chosen, [1, None, None, None, None])
 
 
 class ModelTest(unittest.TestCase):

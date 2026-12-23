@@ -1,4 +1,4 @@
-"""Captures from the AU05 microphone via PipeWire."""
+"""Captures from the AU05 microphone via PipeWire, or from the computer's own if asked to."""
 import logging
 import re
 import signal
@@ -10,11 +10,12 @@ from functools import cache, partial
 
 from ..config import SAMPLE_RATE
 from ..recording import Recording
+from .default_microphone import find_default_node
 
 log = logging.getLogger(__name__)
 
 # The dongle serial changes between units and firmware flashes. Match this AU05
-# analogue input only, so a different microphone is never recorded.
+# analogue input only, so a different microphone is never recorded by the keypad's key.
 _MIC_NODE_PATTERN = r'node\.name = "(alsa_input\.usb-AU05_AU05_[^"]+\.analog-stereo)"'
 
 
@@ -34,6 +35,7 @@ def _raw_option() -> list[str]:
 
 class PipeWireSource:
     def __init__(self, node: str, feed: Callable[[bytes], None]) -> None:
+        self._node = node
         self._feed = feed
         self._closing = False
         self._errors = tempfile.TemporaryFile()  # a pipe could fill up and stop the sound
@@ -52,7 +54,7 @@ class PipeWireSource:
                 self._feed(chunk)
             if not self._closing:
                 errors.seek(0)
-                reason = errors.readline().decode(errors="replace").strip()
+                reason = errors.readline().decode(errors="replace").strip().replace(self._node, "the microphone")
                 log.warning("pw-record stopped by itself: %s", reason or "it gave no reason")
 
     def close(self) -> None:
@@ -65,6 +67,16 @@ class PipeWireSource:
                 self._proc.kill()
                 self._proc.wait()
         self._reader.join(timeout=1)
+
+
+def start_other_recording() -> Recording | None:
+    """From the microphone in the desktop's settings. Its name can hold a person's, so it is never logged."""
+    node = find_default_node()
+    if not node:
+        log.warning("no other microphone present; not recording")
+        return None
+    log.info("recording from another microphone")
+    return Recording(partial(PipeWireSource, node), keypad=False)
 
 
 def start_recording() -> Recording | None:

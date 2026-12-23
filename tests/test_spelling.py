@@ -89,6 +89,15 @@ class SpellingTest(unittest.TestCase):
             self.assertEqual(review.timing.said, 3)
             self.assertEqual((review.text, review.opening), (wanted, wanted.split()[0].lower()))
 
+    def test_each_microphone_has_its_own_usual_voice(self):
+        words = [SimpleNamespace(start=0.0, end=0.5, word=" Done.")]
+        model = mock.Mock(transcribe=lambda *_, **__: ([SimpleNamespace(words=words)], None),
+                          hf_tokenizer=SimpleNamespace(token_to_id=lambda _: None))
+        keypad, other = (mock.Mock(mark=mock.Mock(return_value=mark)) for mark in ".!")
+        transcriber = Transcriber(model, keypad, other)
+        sound = np.zeros(SAMPLE_RATE, dtype=np.float32)
+        self.assertEqual([transcriber.review(sound, used).text for used in (True, False)], ["Done.", "Done!"])
+
 
 if __name__ == "__main__":
     unittest.main()

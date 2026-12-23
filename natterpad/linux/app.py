@@ -1,10 +1,11 @@
-"""Linux daemon: grabs the keypad and runs dictation until systemd stops it."""
+"""Linux daemon: runs dictation, with the keypad whenever it is connected, until systemd stops it."""
 import logging
 import os
 import queue
 import resource
 import threading
 import time
+from collections.abc import Callable
 from functools import partial
 
 from evdev import UInput
@@ -21,11 +22,12 @@ from ..popup_session import PopupDictation
 from ..recording import Recording
 from ..sessions import Sessions
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..talk_keys import TalkKey, TalkKeys
 from ..talk_light import TalkLight
 from ..tone import Voice
 from ..transcriber import Transcriber
 from ..updates.monitor import UpdateMonitor
-from ..usual_voice import VOICE_FILE
+from ..usual_voice import OTHER_VOICE_FILE, VOICE_FILE
 from ..version import VERSION, Version
 from ..worker import dictation_worker
 from . import service
@@ -38,7 +40,7 @@ from .model import load_model
 from .old_name import claim_old_instance
 from .popup import HelperPopup
 from .quiet_server import serve
-from .recorder import start_recording
+from .recorder import start_other_recording, start_recording
 from .tray import HelperTray
 from .tray_state import State
 from .typer import Typer
@@ -53,19 +55,21 @@ def wait_for_keyboard():
     return dev
 
 
-def record(tray: HelperTray) -> Recording | None:
-    recording = start_recording()
+def record(tray: HelperTray, talk_keys: TalkKeys) -> Recording | None:
+    keypad = talk_keys.used is TalkKey.KEYPAD
+    recording = start_recording() if keypad else start_other_recording()
     if recording:
         tray.change(listening=True, problem="")
     else:
-        tray.change(problem="AU05 microphone not available")
+        tray.change(problem=f"{'AU05 microphone' if keypad else 'Microphone'} not available")
     return recording
 
 
-def make_sessions(jobs: queue.Queue, popup: HelperPopup, tray: HelperTray, stale_seconds: float) -> Sessions:
+def make_sessions(jobs: queue.Queue, popup: HelperPopup, tray: HelperTray, talk_keys: TalkKeys,
+                  stale_seconds: float) -> Sessions:
     focus = DesktopFocus()
     focus.window()  # the first answer is slow
-    parts = jobs, Typer(), focus, partial(record, tray), stale_seconds
+    parts = jobs, Typer(), focus, partial(record, tray, talk_keys), stale_seconds
     return Sessions(Dictation(*parts), PopupDictation(*parts, popup), popup.start)
 
 
@@ -102,6 +106,37 @@ def show_room(sessions: Sessions, popup: HelperPopup, tray: HelperTray, advice: 
         popup.hide()
 
 
+def release(key: TalkKey, talk_keys: TalkKeys, sessions: Sessions, tray: HelperTray) -> None:
+    if talk_keys.release(key, sessions):
+        tray.change(listening=False)
+
+
+def follow_keypad(on_press: Callable[[], None], on_release: Callable[[], None], session: Sessions,
+                  tray: HelperTray) -> None:
+    """Use the keypad whenever it is connected. Never returns."""
+    passthrough = None
+    while True:
+        dev = wait_for_keyboard()
+        keypad = None
+        try:
+            passthrough = passthrough or UInput.from_device(dev, name="natterpad-passthrough")
+            keypad = Keypad(dev, passthrough, on_press, on_release, session.cancel,
+                            session.disturb, session.confirm)
+            log.info("attached to %s", dev.path)
+            tray.change(keypad=True)
+            keypad.run()
+        except OSError as err:
+            log.warning("keypad lost: %s", err)
+        finally:
+            if keypad:
+                keypad.close()
+            else:
+                dev.close()
+            on_release()
+            tray.change(keypad=False)
+        time.sleep(RESCAN_SECONDS)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash dump could hold dictated words
@@ -114,8 +149,9 @@ def main() -> None:
     watch(("tray",), values(("tray",)), tray.follow_setting)
     model = load_model()
     tray.change(loading="", ready=ready_text(model))
-    transcriber = Transcriber(model, Voice(VOICE_FILE))
-    session = make_sessions(jobs, popup, tray, STALE_SECONDS[model.model.device])
+    transcriber = Transcriber(model, Voice(VOICE_FILE), Voice(OTHER_VOICE_FILE))
+    talk_keys = TalkKeys()
+    session = make_sessions(jobs, popup, tray, talk_keys, STALE_SECONDS[model.model.device])
     tray.speak_after(session.wait_until_idle)
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup,
                              lambda level: tray.change(battery=level))
@@ -142,33 +178,8 @@ def main() -> None:
     UpdateMonitor(session.wait_until_idle, found).start()
 
     def press() -> None:
-        session.press()
-        talk_light.pressed()
+        if talk_keys.press(TalkKey.KEYPAD, session):
+            talk_light.pressed()
 
-    def release() -> None:
-        session.release()
-        tray.change(listening=False)
-
-    dev = wait_for_keyboard()
-    passthrough = UInput.from_device(dev, name="natterpad-passthrough")
     log.info("dictation ready, Natterpad %s", VERSION)
-    while True:
-        dev = dev or wait_for_keyboard()
-        keypad = None
-        try:
-            keypad = Keypad(dev, passthrough, press, release, session.cancel,
-                            session.disturb, session.confirm)
-            log.info("attached to %s", dev.path)
-            tray.change(keypad=True)
-            keypad.run()
-        except OSError as err:
-            log.warning("keypad lost: %s", err)
-        finally:
-            if keypad:
-                keypad.close()
-            else:
-                dev.close()
-            release()
-            tray.change(keypad=False)
-        dev = None
-        time.sleep(RESCAN_SECONDS)
+    follow_keypad(press, partial(release, TalkKey.KEYPAD, talk_keys, session, tray), session, tray)

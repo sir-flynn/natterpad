@@ -6,7 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
-from .config import MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
+from .config import MAX_RECORDING_SECONDS, OTHER_MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
 from .cuts import Cut
 from .popup import Card
 
@@ -47,7 +47,8 @@ class _Sound:
 class Recording:
     """One push-to-talk utterance. Raw PCM is readable while the key is still held."""
 
-    def __init__(self, open_source: Callable[[Callable[[bytes], None]], AudioSource]) -> None:
+    def __init__(self, open_source: Callable[[Callable[[bytes], None]], AudioSource], keypad: bool = True) -> None:
+        self.keypad = keypad  # heard by its microphone, and not by the computer's own
         self.pressed_at = time.monotonic()
         self.released_at = 0.0
         self.text = ""  # what the phrase should show
@@ -79,7 +80,7 @@ class Recording:
         self._stop_lock = threading.Lock()
         self._release_lock = threading.Lock()
         self._source = open_source(self._sound.add)
-        self._limit = self._after(MAX_RECORDING_SECONDS, self.release)
+        self._limit = self._after(MAX_RECORDING_SECONDS if keypad else OTHER_MAX_RECORDING_SECONDS, self.release)
 
     @staticmethod
     def _after(seconds: float, action: Callable[[], None]) -> threading.Timer:

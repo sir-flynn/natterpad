@@ -11,6 +11,7 @@ from unittest import mock
 
 from natterpad.battery import Battery
 from natterpad.desktop.look import Look
+from natterpad.talk_keys import TalkKeys
 from natterpad.updates.errors import UpdateError
 from natterpad.version import Version
 
@@ -186,7 +187,7 @@ class HelperTrayTest(unittest.TestCase):
                                 (None, dict(problem="AU05 microphone not available"))):
             tray = mock.Mock()
             with mock.patch("natterpad.linux.app.start_recording", return_value=recording):
-                self.assertIs(record(tray), recording)
+                self.assertIs(record(tray, TalkKeys()), recording)
             tray.change.assert_called_once_with(**news)
 
 

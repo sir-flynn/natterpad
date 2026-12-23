@@ -6,6 +6,7 @@ from pathlib import Path
 SAMPLE_RATE = 16000
 MIN_RECORDING_SECONDS = 0.35
 MAX_RECORDING_SECONDS = 600.0  # a stuck key must not record for ever
+OTHER_MAX_RECORDING_SECONDS = 180.0  # the same for the computer's own microphone, which may hear a whole room
 
 # The default model is pinned to one commit, so an upstream change is never picked up unseen.
 PINNED_MODEL = "dropbox-dash/faster-whisper-large-v3-turbo"

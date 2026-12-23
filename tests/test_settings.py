@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -64,6 +65,34 @@ class SettingsTest(unittest.TestCase):
         settings.settings_file().write_text('{"talk-key": "F14"}')
         with self.assertLogs("natterpad.settings", "WARNING"):
             self.assertEqual(settings.keys(), ("F14", "none"))
+
+    def test_the_keyboard_key_never_shares_a_key(self):
+        with mock.patch.dict(settings.SETTINGS, {"keyboard-key": settings._KEYBOARD_KEY}):
+            self.assertEqual(settings.keyboard_key(), "none", "nobody has chosen one")
+            for key in ("F13", "F14", "A", "Space"):
+                self.refuse("settings", "set", "keyboard-key", key)
+            self.run_command("settings", "set", "talk-key", "F15")
+            self.refuse("settings", "set", "keyboard-key", "F13")  # the button of the keypad still sends it
+            self.run_command("settings", "reset", "talk-key")
+            self.run_command("settings", "set", "keyboard-key", "f9")
+            self.assertEqual(settings.keyboard_key(), "F9")
+            self.refuse("settings", "set", "talk-key", "F9")
+            self.refuse("settings", "set", "cancel-key", "F9")
+            self.assertEqual(settings.keys(), ("F13", "F14"))
+            for name in ("talk-key", "cancel-key"):
+                settings.settings_file().write_text(json.dumps({name: "F9", "keyboard-key": "F9"}))
+                with self.subTest(name), self.assertLogs("natterpad.settings", "WARNING"):
+                    settings._warn.cache_clear()
+                    self.assertEqual(settings.keyboard_key(), "none")
+                    self.assertIn("F9", settings.keys())
+
+    def test_no_other_microphone_after_an_update_or_with_damaged_settings(self):
+        with mock.patch.dict(settings.SETTINGS, {"keyboard-key": settings._KEYBOARD_KEY}):
+            settings.config_dir().mkdir(parents=True, exist_ok=True)
+            for text in ('{"talk-key": "F15"}', "{oops", '{"keyboard-key": 5}', '{"keyboard-key": null}'):
+                with self.subTest(text), contextlib.redirect_stderr(io.StringIO()):
+                    settings.settings_file().write_text(text)
+                    self.assertEqual(settings.keyboard_key(), "none")
 
     def test_reset_cannot_give_both_keys_one_job(self):
         self.run_command("settings", "set", "talk-key", "F15")

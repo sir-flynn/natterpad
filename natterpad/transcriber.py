@@ -193,8 +193,10 @@ class Review(NamedTuple):
 
 
 class Transcriber:
-    def __init__(self, model: WhisperModel, voice: Voice | None = None) -> None:
+    def __init__(self, model: WhisperModel, voice: Voice | None = None, other_voice: Voice | None = None) -> None:
+        """The same voice is louder in the keypad's microphone than in another one, so each has its own."""
         self._voice = voice or Voice()
+        self._other_voice = other_voice or Voice()
         self.use(model)
 
     def use(self, model: WhisperModel) -> None:
@@ -240,7 +242,7 @@ class Transcriber:
         before = next((word.strip() for _, end, word in reversed(words) if end <= committed_until + _TYPED), ".")
         return respell(text, before), watermark
 
-    def review(self, audio: np.ndarray) -> Review:
+    def review(self, audio: np.ndarray, keypad: bool = True) -> Review:
         """The whole utterance again, with punctuation that matches the pauses. Empty if Whisper got stuck."""
         if len(audio) / SAMPLE_RATE < 0.3:
             return Review("", 0, 0)
@@ -250,9 +252,11 @@ class Transcriber:
             log.warning("the review repeated itself; keeping the live text")
             return Review("", 0, 0)
 
+        voice = self._voice if keypad else self._other_voice
+
         def end_mark(sentence: str, mark: str, start: float, end: float) -> str:
             speech = audio[int(max(0.0, start - _BEFORE_WORD) * SAMPLE_RATE):int(end * SAMPLE_RATE)]
-            return self._voice.mark(sentence, mark, speech, SAMPLE_RATE)
+            return voice.mark(sentence, mark, speech, SAMPLE_RATE)
 
         text = phrase_from_words(words, audio, end_mark=end_mark)
         first = opening(text, load_names(), self._model.hf_tokenizer.token_to_id)

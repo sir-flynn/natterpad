@@ -102,7 +102,8 @@ class WorkerThinkingTest(unittest.TestCase):
         for text in phrases:
             samples = np.zeros(2 * SAMPLE_RATE, dtype=np.float32)
             jobs.put(SimpleNamespace(aborted=text is None, released=True, pressed_at=0, released_at=1, text=text or "",
-                                     screen=text or "", retyped=0, samples=lambda s=samples: s, stop=lambda: None))
+                                     keypad=True, screen=text or "", retyped=0, samples=lambda s=samples: s,
+                                     stop=lambda: None))
 
         def settle(rec, _text, on_typed):
             if rec.text:
@@ -117,7 +118,7 @@ class WorkerThinkingTest(unittest.TestCase):
             return jobs.get()
         session = mock.Mock(stale=lambda _rec: False, settle=settle)
         review = Review("", 0, 0, timing=Timing(3, 2.0, 0.5))
-        transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: review)
+        transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples, _keypad: review)
         with mock.patch.multiple(worker, is_on={*on, "correction"}.__contains__, _next_phrase=next_phrase,
                                  _wake=mock.Mock(), LiveCount=mock.Mock(),
                                  record_phrase=lambda *counts: saved.append(counts[-1])), \

@@ -1,27 +1,31 @@
-"""Takes the talk and cancel keys from every app, as global hot keys.
+"""Takes the talk keys and the cancel key from every app, as global hot keys.
 
 An event tap that swallows keys would see everything the user types, and macOS can freeze
 the keyboard and mouse when such a tap loses its permission. With hot keys, macOS passes
-on only these two keys, even while a password field hides the keyboard from taps.
+on only these keys, even while a password field hides the keyboard from taps.
 """
 import ctypes
 from collections.abc import Callable
 
 from ..desktop.actions import Action
 from ..desktop.engine import StartError
+from ..settings import NO_KEY
 from . import carbon
 from .key_codes import CODES
 
 _SIGNATURE = int.from_bytes(b"VbKy")
-_TALK, _CANCEL = 1, 2
+_TALK, _CANCEL, _KEYBOARD = 1, 2, 3
 _ACTIONS = {(_TALK, carbon.HOT_KEY_PRESSED): Action.PRESS, (_TALK, carbon.HOT_KEY_RELEASED): Action.RELEASE,
-            (_CANCEL, carbon.HOT_KEY_PRESSED): Action.CANCEL}
+            (_CANCEL, carbon.HOT_KEY_PRESSED): Action.CANCEL,
+            (_KEYBOARD, carbon.HOT_KEY_PRESSED): Action.KEYBOARD_PRESS,
+            (_KEYBOARD, carbon.HOT_KEY_RELEASED): Action.KEYBOARD_RELEASE}
 
 
 class HotKeys:
-    def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str) -> None:
+    def __init__(self, emit: Callable[[Action], None], talk_key: str, cancel_key: str,
+                 keyboard_key: str = NO_KEY) -> None:
         self._emit = emit
-        self._keys = {_TALK: talk_key, _CANCEL: cancel_key}
+        self._keys = {_TALK: talk_key, _CANCEL: cancel_key, _KEYBOARD: keyboard_key}
         self._handler = carbon.EventHandler(self._on_event)  # kept so it is not garbage collected
         self._installed = ctypes.c_void_p()
         self._registered: list[ctypes.c_void_p] = []

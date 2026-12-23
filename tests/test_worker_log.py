@@ -17,8 +17,8 @@ class WorkerLogTest(unittest.TestCase):
         samples = np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
         released = time.monotonic() - 1
         rec = SimpleNamespace(aborted=False, released=True, pressed_at=released - held, released_at=released,
-                              text="", screen="", samples=lambda: samples, stop=lambda: None)
-        transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples: Review(heard, 1, 0))
+                              text="", screen="", keypad=True, samples=lambda: samples, stop=lambda: None)
+        transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0), review=lambda _samples, _keypad: Review(heard, 1, 0))
         with self.assertLogs("natterpad.worker", "INFO") as logs:
             worker.log.info("begin")
             worker.stream_utterance(rec, mock.Mock(stale=lambda _rec: False), transcriber, mock.Mock(),
