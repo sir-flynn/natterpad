@@ -238,6 +238,8 @@ begin
   App := ExpandConstant('{app}\Natterpad.exe');
   if CheckForMutexes('Local\NatterpadRunning') and FileExists(App) then
     Exec(App, '--stop', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  { An AI app keeps "natterpad mcp" running, which would hold on to the files. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM NatterpadCommand.exe', '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

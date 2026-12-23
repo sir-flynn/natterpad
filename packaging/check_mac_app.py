@@ -144,6 +144,9 @@ def check_command() -> None:
     run("sudo", "mkdir", "-p", LINK.parent)
     run("sudo", "ln", "-sfn", COMMAND, LINK)
     check("No stats yet" in run(LINK, "stats"), "the natterpad command runs through its link")
+    pinged = subprocess.run([COMMAND, "mcp"], input='{"jsonrpc": "2.0", "id": 1, "method": "ping"}\n', capture_output=True,
+                            text=True, timeout=30)
+    check(pinged.stdout == '{"jsonrpc": "2.0", "id": 1, "result": {}}\n', "the MCP server answers")
     check("F20" in run(LINK, "settings", "set", "talk-key", "F21"), "a key that Macs lack is refused")
 
 

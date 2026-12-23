@@ -68,7 +68,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
-- **Spells your names properly.** List names such as WhatsApp once and they are always written that way.
+- **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent add it.
 
 **Everyday use**
 
@@ -312,8 +312,11 @@ The rest is changed with the `natterpad` command, which works the same on Linux,
 natterpad settings                        # show every setting
 natterpad settings set talk-key F15       # change one
 natterpad settings reset talk-key         # back to the default
+natterpad names                           # show your names
 natterpad names add "WhatsApp"            # always spell a name this way
-natterpad names remove "WhatsApp"
+natterpad names add "scOS" --heard "scoss" --heard "es cos"  # also when it is misheard
+natterpad names remove "scOS" --heard "scoss"                # forget one mishearing
+natterpad names remove "WhatsApp"         # forget a name
 ```
 
 Changes are used straight away, without a restart. A new speech model takes a little longer to load, and the old one is used until it is ready.
@@ -350,6 +353,31 @@ On Linux and Windows, `automatic` means an NVIDIA GPU if there is one with a wor
 Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. A valid `NATTERPAD_KEYBOARD_KEY` counts as choosing that key, so you are not asked the question. Natterpad still tells you which microphone it is before it records with it, and again when that changes. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
+
+### Teach it your project names
+
+If Natterpad writes "es cos" when you say scOS, tell it once. Use the command above, or choose **Edit my names** in the settings window and write a line such as `scOS = scoss, es cos`. Only those whole words change, in any mix of capitals, from your next phrase.
+
+**Let your AI agent do it.** Natterpad has a small [MCP](https://modelcontextprotocol.io) server that AI apps on your computer can start. Then you can say: "Natterpad wrote es cos, but I meant scOS. Teach it that." To set it up in Claude Code, run one of these:
+
+```bash
+# Linux
+claude mcp add --scope user natterpad ~/.local/bin/natterpad mcp
+# Mac
+claude mcp add --scope user natterpad /Applications/Natterpad.app/Contents/MacOS/natterpad-command mcp
+# Windows, in PowerShell
+claude mcp add --scope user natterpad "$env:LOCALAPPDATA\Programs\Natterpad\NatterpadCommand.exe" mcp
+```
+
+Other apps usually take JSON such as this. Use the full path to the command, as many apps don't know `~` or your `PATH`:
+
+```json
+{"mcpServers": {"natterpad": {"command": "/home/you/.local/bin/natterpad", "args": ["mcp"]}}}
+```
+
+On Windows, write each `\` in the path twice. So far, connecting has been tried with Claude Code on Linux only. If you update Natterpad on Windows, the server stops, so reconnect it in your AI app.
+
+The agent can list, add and remove names, and nothing else. It is told to ask you first, but whether you see a question depends on your AI app, so keep its approval of these tools on. A web page that the agent reads could try to misuse them, so Natterpad refuses names with line breaks or signs that mean something in a terminal, everyday words such as "yes", and words that don't resemble the name. Its list of everyday words isn't complete, and a refused name can still be added with the command. Every change comes with the command that undoes it.
 
 ### The pop-up
 
@@ -587,6 +615,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - On a Mac, Natterpad takes only F13, F14 and the key on your keyboard if you chose one. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
+- If you [connect an AI agent](#teach-it-your-project-names), it can read and change your list of names, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only asks it for the battery level and, unless `lights` is `unchanged`, reads and sets its lights.
 

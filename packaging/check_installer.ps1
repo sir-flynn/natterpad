@@ -33,6 +33,18 @@ function Wait-Ready([int]$Times = 1) {
     return $false
 }
 
+# As an AI app does it, which leaves it running.
+function Start-Mcp {
+    $start = [Diagnostics.ProcessStartInfo]::new("$app\NatterpadCommand.exe", 'mcp')
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $start.RedirectStandardOutput = $true
+    $process = [Diagnostics.Process]::Start($start)
+    $process.StandardInput.WriteLine('{"jsonrpc": "2.0", "id": 1, "method": "ping"}')
+    $process.StandardInput.Flush()
+    Assert ($process.StandardOutput.ReadLine() -eq '{"jsonrpc": "2.0", "id": 1, "result": {}}') 'the MCP server answers'
+    $process
+}
+
 $pathBefore = Get-UserPath
 $setup = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
 Assert ((Invoke-App $Installer $setup) -eq 0) 'the installer succeeds without prompts'
@@ -70,13 +82,16 @@ Assert ((Get-UserPath) -eq $pathBefore) 'leaving the command out takes it off th
 Remove-Item $log
 Start-Process "$app\Natterpad.exe"
 Assert (Wait-Ready) 'the app becomes ready once more'
+$server = Start-Mcp
 Assert ((Invoke-App $Installer ($setup + '/TASKS=startup,commandline')) -eq 0) 'it can be upgraded while running'
+Assert ($server.HasExited) 'the upgrade stopped the MCP server'
 Assert ((Get-UserPath) -eq "$app\bin;$pathBefore") 'an upgrade does not repeat the PATH entry'
 Assert (-not (Get-Process Natterpad -ErrorAction SilentlyContinue)) 'the upgrade stopped the old copy'
 
 Remove-Item $log
 Start-Process "$app\Natterpad.exe"
 Assert (Wait-Ready) 'the app becomes ready again'
+$server = Start-Mcp
 Assert ((Invoke-App "$app\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -eq 0) 'the uninstaller succeeds'
 foreach ($second in 1..30) { if (Test-Path $app) { Start-Sleep 1 } }
 Assert (-not (Get-Process Natterpad -ErrorAction SilentlyContinue)) 'nothing is left running'

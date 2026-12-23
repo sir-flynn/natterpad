@@ -15,7 +15,7 @@ if [[ ${1:-} == update ]] && git rev-parse --quiet --verify refs/natterpad/previ
   rm -rf "$previous"
   trap - EXIT
 fi
-.venv/bin/python -m natterpad.linux.old_name  # moves settings, names and stats from VibeKey, once
+.venv/bin/python -m natterpad.linux.old_name >&2  # moves settings, names and stats from VibeKey, once
 if [[ $# -gt 0 || $command != run.sh ]]; then
   exec .venv/bin/python -m natterpad.cli "$@"
 fi

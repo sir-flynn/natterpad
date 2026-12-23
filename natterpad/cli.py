@@ -6,6 +6,7 @@ import sys
 from . import names, report, settings
 from .battery import ask
 from .connected import is_connected
+from .mcp_server import serve
 from .settings_watch import MODEL_SETTINGS
 from .terminal import Pen, use_colour
 from .updates.errors import UpdateError
@@ -65,6 +66,8 @@ def _parser() -> argparse.ArgumentParser:
         run=lambda _options: _show_battery())
     commands.add_parser("update", help="install the newest version" if sys.platform == "linux"
                         else "see if there is a newer version").set_defaults(run=lambda _options: update())
+    commands.add_parser("mcp", help="let an AI agent teach Natterpad names. Started by the agent's app").set_defaults(
+        run=lambda _options: serve())
     commands.add_parser("restart", help="restart Natterpad").set_defaults(
         run=lambda _options: restart())
     return parser
