@@ -84,22 +84,22 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 
 ## How much time can dictation save?
 
-In one person's first two days with Natterpad, it saved 65 minutes.
+In one person's first two days with Natterpad, it saved about 81 minutes.
 
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/time-back-dark.svg">
-  <img src="docs/images/time-back-light.svg" width="830" alt="Bar chart, drawn to scale: 65 minutes back in two days. Typing 8,069 words at 68 words a minute takes 2 h 1 min 14 s. Saying them took 56 min 32 s. In the 65 minutes between, a toad rests with a hot drink, marked: yours again. One person's first two days.">
+  <img src="docs/images/time-back-light.svg" width="830" alt="Bar chart, drawn to scale: 81 minutes back in two days. Typing 8,069 words at about 60 words a minute takes about 2 h 17 min. Saying them took 56 min 32 s. In the 81 minutes between, a toad rests with a hot drink, marked: yours again. One person's first two days.">
 </picture>
 </p>
 
-That was 19 and 20 December 2026, before the second day was over. They dictated 8,069 words in 386 phrases, and held the mic key for 56 min 32 s, pauses included. Typing the same text at their own 68 words a minute would have taken 2 h 1 min 14 s. The average phrase was 21 words, and the longest 203.
+That was 19 and 20 December 2026, before the second day was over. They dictated 8,069 words in 386 phrases, and held the mic key for 56 min 32 s, pauses included. Typing the same text at their own speed, about 60 words a minute, would have taken about 2 h 17 min. The average phrase was 21 words, and the longest 203.
 
 At the same pace, 1,000 words work out like this:
 
 | Your typing speed | Typing | Talking | Saved |
 | --- | --- | --- | --- |
-| 68 words a minute, as on those days | 15 min | 7 min | 8 min |
+| 60 words a minute, about that person's speed | 17 min | 7 min | 10 min |
 | 40 words a minute, the app's starting guess | 26 min | 7 min | 19 min |
 
 This is arithmetic from two days, not a promise. It assumes you talk at the same pace and use words of similar length. Typing speed counts five characters as a word, as typing tests do. Waiting for the last words to appear, and fixing mistakes, are not counted. The faster you type, the less you save.
@@ -431,11 +431,11 @@ If the power goes during an update:
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/thought-dark.svg">
-  <img src="docs/images/thought-light.svg" width="830" alt="Say it before it slips away. Two rows of blocks, one block for each word: ten seconds of talking is about 24 words, and ten seconds of typing is about 11. One person's averages on their first two days: 143 words a minute spoken and 68 typed.">
+  <img src="docs/images/thought-light.svg" width="830" alt="Say it before it slips away. Two rows of blocks, one block for each word: ten seconds of talking is about 24 words, and ten seconds of typing is about 10. One person spoke at 143 words a minute on their first two days, and types at about 60.">
 </picture>
 </p>
 
-On the days [described above](#how-much-time-can-dictation-save), one person spoke at 143 words a minute and typed at 68. In ten seconds that is about 24 words against about 11, so more of a thought is down before it slips away.
+On the days [described above](#how-much-time-can-dictation-save), one person spoke at 143 words a minute, and they type at about 60. In ten seconds that is about 24 words against about 10, so more of a thought is down before it slips away.
 
 ```bash
 natterpad stats           # time saved, charts, streaks and more
@@ -502,7 +502,7 @@ Yes, if you have the AU05 keypad and dictate in English. Natterpad is free, open
 
 ### Is dictation faster than typing?
 
-It was for the one person measured here, who spoke at 143 words a minute and typed at 68. [See the figures](#how-much-time-can-dictation-save), and run `natterpad stats` for your own.
+It was for the one person measured here, who spoke at 143 words a minute and types at about 60. [See the figures](#how-much-time-can-dictation-save), and run `natterpad stats` for your own.
 
 ### Can I whisper to it?
 
