@@ -1,5 +1,5 @@
 [Unit]
-Description=Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)
+Description=Natterpad: offline dictation
 PartOf=graphical-session.target
 After=graphical-session.target pipewire.service wireplumber.service
 Wants=pipewire.service

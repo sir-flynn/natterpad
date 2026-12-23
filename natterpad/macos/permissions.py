@@ -81,8 +81,8 @@ PERMISSIONS = (
                needs_restart=False),
     Permission(_CONTROL_PAGE, "to type for you and see which window is in use",
                ("Accessibility", "PostEvent"), "Privacy_Accessibility", _may_type, _ask_to_type),
-    Permission("Input Monitoring", "to notice when you press a key during a correction", ("ListenEvent",),
-               "Privacy_ListenEvent", _may_listen, Quartz.CGRequestListenEventAccess),
+    Permission("Input Monitoring", "to notice when you let go of the talk key, or press a key during a correction",
+               ("ListenEvent",), "Privacy_ListenEvent", _may_listen, Quartz.CGRequestListenEventAccess),
 )
 
 

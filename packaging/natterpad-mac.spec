@@ -40,6 +40,7 @@ BUNDLE(
         "LSUIElement": True,  # a menu bar icon, with no Dock icon
         "LSMinimumSystemVersion": "14.0",  # what ONNX Runtime needs
         "NSMicrophoneUsageDescription":
-            "Natterpad listens to the AU05 microphone while you hold the talk key. Your voice stays on this Mac.",
+            "Natterpad listens to the microphone you chose, only while you hold the talk key. "
+            "Your voice stays on this Mac.",
     },
 )

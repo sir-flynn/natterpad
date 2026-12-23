@@ -73,7 +73,7 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 - **Counts the time you save.** [Your stats](#your-stats) keep numbers, never words.
 - **Shows your pace as you talk.** A live graph says how many words behind your keyboard would be.
 - **Shows how your thoughts flow.** If you turn it on, [Mind](#your-mind) gives each day a score next to your own usual, and says in plain words what changes.
-- **Leaves your other keys alone.** On Linux only the keypad is captured. On a Mac only F13 and F14 are, and on Windows also Enter while a phrase is on its way.
+- **Leaves your other keys alone.** On Linux only the keypad is captured, and the desktop passes on the one key you agreed to. On a Mac only F13, F14 and your keyboard key are taken, and on Windows also Enter while a phrase is on its way.
 
 | | Linux | Windows | Mac |
 | --- | --- | --- | --- |
@@ -217,7 +217,8 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 **Limits:**
 
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
-- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them. Keys sent by other programs count too, as Ulanzi Studio may send the keypad's keys itself while it is open.
+- The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them. For the keypad's keys, those sent by other programs count too, as Ulanzi Studio may send them itself while it is open.
+- [A key on your keyboard](#start-without-a-vibe-key) has to be pressed for real, so that no program can start your microphone. On-screen keyboards, key remappers and remote desktop may count as programs, and then don't work for it.
 - If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
@@ -243,10 +244,10 @@ For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested au
 
 | Permission | Why |
 | --- | --- |
-| Microphone | To hear you. Only the AU05 is ever recorded. |
+| Microphone | To hear you while you hold your talk key. The Vibe Key's button only ever records the Vibe Key, and another microphone is used only if you turn that on. |
 | Accessibility | To type for you, see which window is in use, and notice that another key was pressed. |
 
-If macOS also asks for **Input Monitoring**, that is for noticing other keys too. The menu always lists any permission that is missing.
+If macOS also asks for **Input Monitoring**, that is for noticing that you let go of the talk key, or pressed another one. The menu always lists any permission that is missing.
 
 macOS 27 is untested. It calls the second permission **Device Control and Data Access**, or **System & App Protection Override** from 27.3.
 
@@ -259,6 +260,8 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 **Limits:**
 
 - The talk and cancel keys are captured from every keyboard, because macOS doesn't say which one sent them. Print Screen, Scroll Lock and Pause on a PC keyboard count as F13, F14 and F15.
+- On an Apple keyboard, F1 to F12 need the Fn key held too, unless you turn on **Use F1, F2, etc. keys as standard function keys** in System Settings > Keyboard.
+- Another program could send your [keyboard key](#start-without-a-vibe-key) and so start a recording, which the toad shows as usual. Windows can tell such keys apart, and Natterpad ignores them there.
 - macOS can use F14 and F15 for screen brightness. Natterpad's keys come first while it runs, but Cancel may dim the screen when it doesn't.
 - It uses the `base.en` speech model on the processor, which is less accurate than the model used with an NVIDIA GPU. On our test machine, a 3-core virtual M1, each update took about 0.7 to 1.6 seconds. On a faster Mac, you could try `natterpad settings set model small.en`.
 - It doesn't type your words into password fields, and stops listening if you move to one. If it says the keyboard is protected when you are not in one, another app has left that protection on. Terminals are the exception: a password prompt there, such as `sudo`, looks like any other line, so don't dictate into it.
@@ -293,6 +296,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | --- | --- | --- |
 | `talk-key` | `F13` | Hold to dictate |
 | `cancel-key` | `F14` | Deletes the previous word. `none` turns it off |
+| `keyboard-key` | `none` | Hold this key on your keyboard to dictate into [another microphone](#start-without-a-vibe-key). `none` means that only the Vibe Key is ever recorded |
 | `correction` | `on` | Check each phrase again when the key is released |
 | `display` | `popup` | `popup` shows your words in a [pop-up](#the-pop-up) first. `live` types them into the window [as you talk](#live-typing), and is the only choice on the Mac |
 | `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
@@ -313,11 +317,11 @@ Changes are used straight away, without a restart. A new speech model takes a li
 
 **Names** with symbols such as `&` are safer added with **Edit my names** in the settings window than from PowerShell.
 
-**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio.
+**Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio. `keyboard-key` can't be F13, F14, Escape or PrintScreen, or a key that already has another job. Settings that only matter with the keypad say **no keypad connected** while it is away.
 
 On Linux and Windows, `automatic` means an NVIDIA GPU if there is one with a working driver, and otherwise the CPU. On Linux, `cuda` never falls back to the CPU. The CPU uses `small.en`, a smaller model. If words still appear too slowly, try `natterpad settings set model base.en`.
 
-Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
+Environment variables such as `NATTERPAD_MODEL` or `NATTERPAD_TALK_KEY` override these settings. A valid `NATTERPAD_KEYBOARD_KEY` counts as choosing that key, so you are not asked the question. Natterpad still tells you which microphone it is before it records with it, and again when that changes. `CUDA_VISIBLE_DEVICES` picks one of several GPUs. On Linux, set them with `systemctl --user edit natterpad` and then run `natterpad restart`; `natterpad settings` can't see variables set there.
 
 If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
@@ -327,6 +331,7 @@ Linux and Windows only. It is not on the Mac yet.
 
 Your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used.
 
+- With another microphone, the pop-up says **Listening:** and its name until your first words appear.
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
 - On GNOME, a phrase that carries on a sentence starts with a small letter, such as after you deleted a word. It keeps its capital if you have typed or used the mouse since, or if it starts with a name. Some names are also ordinary words, such as Brave, so [add those to your names](#settings).
 - On GNOME, you can also turn the dial back into what you just dictated and speak more words into the middle of a sentence. They get no capital and no full stop of their own. To add to the end of an earlier sentence, turn back to the start of its last word and then one click forward, which stops just before its full stop. This needs `dial` to be `word`.
@@ -514,7 +519,15 @@ Yes. Natterpad then uses the [CPU](#settings) by itself, with a smaller speech m
 
 ### Can I use another microphone or keypad?
 
-Not at the moment. It looks for the AU05 specifically.
+Another microphone, yes: [choose a key on your keyboard](#start-without-a-vibe-key) and hold it to talk. Of the keypads, only the Ulanzi Vibe Key AU05 has its lights, battery and dial supported.
+
+### Which microphone does Natterpad listen to?
+
+The Vibe Key's button always means the Vibe Key. The key on your keyboard always means the microphone in your computer's sound settings. Its name is in the toad's text and in the pop-up while you talk.
+
+### Can I drop a phrase without a Cancel key?
+
+On Windows and a Mac, `cancel-key` works from any keyboard, so set it to a key you have, such as `natterpad settings set cancel-key F10`. On Linux it only works on the keypad. In the pop-up you can switch to another window as soon as you let go: the phrase waits there, and is dropped after a minute.
 
 ### Which languages can I dictate in?
 
@@ -522,7 +535,13 @@ English only, with British spelling. For American spelling, choose **English (Am
 
 ## Privacy and security
 
-- Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key, or after 10 minutes if a key sticks.
+**Natterpad records only while you hold your talk key. The Vibe Key's button only ever records the Vibe Key. Another microphone is used only if you turn that on.**
+
+- Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key. If a key sticks, it closes after 10 minutes with the Vibe Key, and after 3 minutes with another microphone.
+- Unplugging the Vibe Key never switches to another microphone, and an update never turns one on.
+- A microphone in the room also hears other people who are talking there, so tell them, or use one that is close to you. To go back to the Vibe Key only, choose **Off** beside **Hold to talk on my keyboard** in the settings. That also ends a recording that is still running.
+- If you turn another microphone on, Natterpad uses the one chosen in your computer's sound settings. When that changes, it says **Now using** and the name, and records nothing until you hold the key again. The name is saved in `microphone.json` next to your [settings](#settings), which on Linux and the Mac only you can read, because it can hold a person's name. It is never written to the log, and turning the key off deletes it.
+- On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.
@@ -533,8 +552,8 @@ English only, with British spelling. For American spelling, choose **English (Am
 - The pop-up corrects a phrase before any of it is typed. With live typing, if you use the keypad, keyboard or mouse just before the final correction, for example by pressing Backspace early, the correction is skipped and your text stays as it was typed. The space after it can be missing too, because adding one could land in the wrong place. On Linux, for the keyboard and mouse this needs GNOME, which tells Natterpad when they were last used but not what was pressed.
 - With live typing on Linux, Natterpad can't tell if you press Enter on another keyboard, move the cursor or change browser tabs while you are still talking or while the correction is being typed, so the correction could then edit the wrong text.
 - On Linux, window switching is noticed only in apps that report focus through the desktop's accessibility service.
-- On Windows, every key press passes through Natterpad so it can catch F13 and F14. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped. While `dial` is `word`, Windows also tells it which keyboard each key came from, so that it knows the keypad's dial from your arrow keys. If a program sent an arrow key, Natterpad checks the names of the running programs for Ulanzi Studio, and never keeps or logs them. Programs that you run can also press F13 and so start a recording, which the toad shows as usual.
-- On a Mac, Natterpad takes only F13 and F14. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
+- On Windows, every key press passes through Natterpad so it can catch F13, F14 and the key on your keyboard if you chose one. It also holds back Enter while a phrase is on its way. Other keys are never stored or logged. It notes only that one was pressed, so the correction can be skipped. While `dial` is `word`, Windows also tells it which keyboard each key came from, so that it knows the keypad's dial from your arrow keys. If a program sent an arrow key, Natterpad checks the names of the running programs for Ulanzi Studio, and never keeps or logs them. Programs that you run can also press F13 and so start a recording of the Vibe Key, which the toad shows as usual. They can't press the key for another microphone.
+- On a Mac, Natterpad takes only F13, F14 and the key on your keyboard if you chose one. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
@@ -548,10 +567,22 @@ Please report security problems [privately](SECURITY.md).
 systemctl --user disable --now natterpad
 rm -r ~/.config/systemd/user/natterpad.service*
 rm ~/.local/bin/natterpad
-rm -r ~/.local/share/natterpad ~/.local/share/applications/io.github.sir_flynn.natterpad.stats.desktop
-rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names and settings
+rm -r ~/.local/share/natterpad ~/.local/share/applications/io.github.sir_flynn.natterpad.desktop
+rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names, settings and choice of microphone
 sudo rm /etc/udev/rules.d/70-natterpad.rules
 gnome-extensions uninstall natterpad@sir-flynn.github.io  # on GNOME
+```
+
+If you used [a key on your keyboard](#start-without-a-vibe-key) on GNOME, it also remembers that you agreed to it. This shows which apps have such keys:
+
+```bash
+dconf read /org/gnome/settings-daemon/global-shortcuts/applications
+```
+
+To forget Natterpad's, write that list back without `io.github.sir_flynn.natterpad` using `dconf write`, and then run:
+
+```bash
+dconf reset -f /org/gnome/settings-daemon/global-shortcuts/io.github.sir_flynn.natterpad/
 ```
 
 Then delete this folder and restart the computer, which removes the remaining keypad permission. The speech model is in `~/.cache/huggingface/hub`.

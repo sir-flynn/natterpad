@@ -4,7 +4,7 @@ Repository = "https://github.com/sir-flynn/natterpad"
 [project]
 name = "natterpad"
 version = "0.2.5"
-description = "Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)"
+description = "Natterpad: offline dictation with your own microphone or the Ulanzi Vibe Key (AU05)"
 readme = "README.md"
 license = "MIT"
 keywords = ["dictation", "speech-to-text", "whisper", "push-to-talk", "linux", "windows", "macos", "ulanzi", "vibe key", "au05"]
