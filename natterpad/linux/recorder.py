@@ -18,6 +18,10 @@ log = logging.getLogger(__name__)
 # analogue input only, so a different microphone is never recorded by the keypad's key.
 _MIC_NODE_PATTERN = r'node\.name = "(alsa_input\.usb-AU05_AU05_[^"]+\.analog-stereo)"'
 
+# Without the last two, WirePlumber moves a recording of the default input along when another input becomes the default,
+# or, with only the first, ends it at once. A mixer could also move it to another microphone.
+_STAY = "{ node.dont-fallback = true node.dont-reconnect = true node.dont-move = true }"
+
 
 def find_mic_node() -> str | None:
     """The AU05 analogue input, whatever serial this dongle currently has."""
@@ -40,7 +44,7 @@ class PipeWireSource:
         self._closing = False
         self._errors = tempfile.TemporaryFile()  # a pipe could fill up and stop the sound
         self._proc = subprocess.Popen(
-            ["pw-record", "--target", node, "-P", "{ node.dont-fallback = true }",
+            ["pw-record", "--target", node, "-P", _STAY,
              "--rate", str(SAMPLE_RATE), "--channels", "1", "--format", "s16",
              "--latency", "40ms", *_raw_option(), "-"],
             stdout=subprocess.PIPE, stderr=self._errors,

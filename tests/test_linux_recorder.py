@@ -77,6 +77,15 @@ class RecorderTest(unittest.TestCase):
             with self.subTest(name), self.assertNoLogs(recorder.log):
                 self.assertEqual(self.first_sound(script), b"s" * 3200)
 
+    def test_a_recording_never_moves_to_another_microphone(self):
+        self.install("#!/bin/sh\n[ \"$*\" = --help ] || { printf '%s' \"$*\"; exec sleep 30; }\n")
+        with mock.patch.object(recorder.subprocess, "Popen", wraps=recorder.subprocess.Popen) as started:
+            recorder.PipeWireSource("mic", lambda _chunk: None).close()
+        options = started.call_args.args[0]
+        self.assertEqual(options[options.index("--target") + 1], "mic")
+        for rule in ("dont-fallback", "dont-reconnect", "dont-move"):
+            self.assertIn(f"node.{rule} = true", options[options.index("-P") + 1])
+
     def test_many_complaints_do_not_stop_the_sound(self):
         self.assertEqual(self.first_sound(_CHATTY), b"s" * 3200)
 
