@@ -1,6 +1,5 @@
 """Sends the pop-up's window what to show. The window itself is in popup_window.py."""
 import base64
-import io
 from functools import lru_cache
 
 from PIL import Image
@@ -35,10 +34,8 @@ class HelperPopup(Helper):
 
 @lru_cache(maxsize=1)  # it is sent with every word
 def battery_picture(battery: Battery) -> str:
-    """A PNG file in base64. It is square, as GTK expects of an icon."""
+    """Its pixels in base64, as GTK can be slow to open a file. It is square, as GTK expects of an icon."""
     drawn = draw_battery(battery, _SHARP)
     square = Image.new("RGBA", (drawn.width, drawn.width))
     square.paste(drawn, (0, (drawn.width - drawn.height) // 2))
-    data = io.BytesIO()
-    square.save(data, "PNG")
-    return base64.b64encode(data.getvalue()).decode()
+    return base64.b64encode(square.tobytes()).decode()

@@ -19,9 +19,10 @@ from collections.abc import Callable
 import gi
 
 gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("GdkX11", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX11 adds get_xid)
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk  # noqa: E402, F401  (GdkX11 adds get_xid)
 
 # The colours are those of natterpad/palette.py, which the system Python can't import.
 _CSS = b"""
@@ -191,6 +192,13 @@ class Throat(Gtk.Box):
         self._level = level
 
 
+def _square(pixels: bytes) -> GdkPixbuf.Pixbuf:
+    """As an icon it is sharp at any scaling, unlike as a picture."""
+    side = math.isqrt(len(pixels) // 4)
+    return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(pixels), GdkPixbuf.Colorspace.RGB, True, 8, side, side,
+                                           4 * side)
+
+
 class BatteryIcon(Gtk.Box):
     """The battery as natterpad/desktop/battery_image.py draws it, with the time until it is full under it."""
 
@@ -210,8 +218,7 @@ class BatteryIcon(Gtk.Box):
             return
         self._shown = level
         picture, time_left = level
-        icon = Gio.BytesIcon.new(GLib.Bytes.new(base64.b64decode(picture)))
-        self._picture.set_from_gicon(icon, Gtk.IconSize.BUTTON)  # unlike a pixbuf, this is sharp at any scaling
+        self._picture.set_from_gicon(_square(base64.b64decode(picture)), Gtk.IconSize.BUTTON)
         self._time.set_text(time_left)
         self._time.set_visible(bool(time_left))
 

@@ -70,11 +70,15 @@ class PopupWindowTest(unittest.TestCase):
         before = self.screen.window()
         self.battery = [battery_picture(Battery(60, True)), "1h 20m"]
         self.show("one")
-        time.sleep(0.5)
+        deadline = time.monotonic() + 10
+        while ImageColor.getrgb(CHARGING) not in self.colours():
+            self.assertLess(time.monotonic(), deadline, "the battery never appeared")
+            time.sleep(0.05)
         self.assertEqual(self.screen.window(), before)
+
+    def colours(self):
         shown = ImageGrab.grab(xdisplay=self.screen.name)
-        colours = {colour for _, colour in shown.getcolors(shown.width * shown.height)}
-        self.assertIn(ImageColor.getrgb(CHARGING), colours)
+        return {colour for _, colour in shown.getcolors(shown.width * shown.height)}
 
     def test_it_rises_into_place_and_hears_the_voice(self):
         self.show("one")
