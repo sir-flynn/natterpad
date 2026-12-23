@@ -40,6 +40,32 @@ class ConsentTest(unittest.TestCase):
         consent.offer(_YETI)
         self.assertEqual(stat.S_IMODE(os.stat(consent.microphone_file()).st_mode), 0o600)
 
+    @unittest.skipIf(sys.platform == "win32", "Windows lets only administrators make links")
+    def test_a_planted_link_is_not_followed(self):
+        self.home.mkdir()
+        other = self.home / "other"
+        other.write_text("mine")
+        temporary = consent.microphone_file().with_suffix(".tmp")
+        temporary.symlink_to(other)
+        self.assertTrue(consent.offer(_YETI))
+        self.assertEqual(other.read_text(), "mine")
+        self.assertFalse(consent.microphone_file().is_symlink())
+        self.assertEqual(consent.offered(), _YETI)
+        temporary.symlink_to(other)
+        with mock.patch.object(Path, "unlink"), self.assertLogs("natterpad.consent", "WARNING"):  # planted just after
+            consent.note_keypad()
+        self.assertEqual(other.read_text(), "mine")
+
+    def test_a_yes_that_cannot_be_saved_changes_nothing(self):
+        consent.offer(_YETI)
+        before = consent.microphone_file().read_text()
+        for error in (PermissionError, ValueError):
+            with mock.patch.object(settings, "change", side_effect=error), self.assertRaises(error):
+                consent.accept()
+            self.assertIsNone(consent.agreed())
+            self.assertEqual(json.loads(consent.microphone_file().read_text()), json.loads(before))
+        self.assertEqual(settings.keyboard_key(), "none")
+
     def test_what_cannot_be_saved_is_not_agreed_to(self):
         with mock.patch.object(consent.os, "replace", side_effect=PermissionError("Yeti")):
             for _ in range(2):

@@ -78,8 +78,13 @@ def accept() -> None:
     """Yes to the question. Raises ValueError or OSError if that can't be saved, and then nothing has changed."""
     microphone, key = offered(), suggested_key()
     if microphone and key:
+        before = agreed()
         _change(agreed=microphone, offered=None)
-        settings.change(_SETTING, key)
+        try:
+            settings.change(_SETTING, key)
+        except (OSError, ValueError):
+            _try_change(agreed=before, offered=microphone)  # the key is still off, and the question still open
+            raise
 
 
 def decline() -> None:
@@ -156,7 +161,7 @@ def _change(**news: object) -> None:
         if new == old:
             return
         temporary = path.with_suffix(".tmp")
-        temporary.touch(mode=0o600)
-        temporary.chmod(0o600)  # one that a crash left may have had other rights
-        temporary.write_text(json.dumps(new), encoding="utf-8")
+        temporary.unlink(missing_ok=True)  # one that a crash left, or a link that leads elsewhere
+        with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+            file.write(json.dumps(new))
         os.replace(temporary, path)

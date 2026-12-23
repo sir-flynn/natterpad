@@ -87,7 +87,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 | Confirm waits for your words | Yes | Yes | Not yet |
 | Pop-up, battery icon, warnings and milestones | Yes | Yes | Not yet |
 | Used with a real Vibe Key | Yes | Yes | Not yet |
-| A key on your keyboard, with your own microphone | Tried on GNOME 50 only | Not tried on a real computer yet | Not tried on a real Mac yet |
+| A key on your keyboard, with your own microphone | Not yet used for dictation | Not tried on a real computer yet | Not tried on a real Mac yet |
 
 ## How much time can dictation save?
 
@@ -132,7 +132,7 @@ The Whisper in "Whisper speech-to-text" is only the name of the speech model. It
 
 One of these, on every system:
 
-- **Your own microphone** and a free key on your keyboard. On Linux the desktop has to support this, as GNOME 48 or later should. It has only been tried on GNOME 50.
+- **Your own microphone** and a free key on your keyboard. On Linux the desktop has to support this, as GNOME 48 or later should. Only the key itself has been tried, on GNOME 50.
 - **The Ulanzi Vibe Key AU05** (USB ID `fff1:00dd`) with its USB dongle. Other keypads are not supported.
 
 [Windows](#install-on-windows) needs nothing else, and a [Mac](#install-on-a-mac) needs Apple silicon. The rest of this list is for Linux:
@@ -158,7 +158,7 @@ If you closed the question or chose No, open **Settings** from the toad's menu a
 
 Natterpad listens to the microphone chosen in your computer's sound settings, and [tells you when that changes](#privacy-and-security). A recording ends after 3 minutes.
 
-**Tried so far:** on Linux with GNOME 50 (Ubuntu 26.04) only. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
+**Tried so far:** on Linux, holding F9 was noticed correctly on GNOME 50 (Ubuntu 26.04), but nobody has dictated this way yet. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
 
 **If Linux says that the desktop can't pass a key on:** it lacks the GlobalShortcuts portal, so only a Vibe Key works there. Natterpad never reads your keyboard itself instead.
 
@@ -571,7 +571,8 @@ English only, with British spelling. For American spelling, choose **English (Am
 - Unplugging the Vibe Key never switches to another microphone, and an update never turns one on.
 - A microphone in the room also hears other people who are talking there, so tell them, or use one that is close to you. To go back to the Vibe Key only, choose **Off** beside **Hold to talk on my keyboard** in the settings. That also ends a recording that is still running.
 - If you turn another microphone on, Natterpad uses the one chosen in your computer's sound settings. When that changes, it says **Now using** and the name, and records nothing until you hold the key again. The name is saved in `microphone.json` next to your [settings](#settings), which on Linux and the Mac only you can read, because it can hold a person's name. It is never written to the log, and turning the key off deletes it.
-- On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep.
+- Windows and the Mac tell Natterpad only the names of microphones. If one is swapped for another with the same name, it doesn't notice.
+- On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep, as long as your system reports that through logind, which is part of systemd.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.

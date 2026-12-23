@@ -76,7 +76,7 @@ def social(c):
     line = "Words appear as you speak"
     b.append(text(fx, wy + 108, line, 44, TYPED, c["ink"]))
     b.append(rect(fx + width(line, 44, TYPED) + 6, wy + 69, 6, 52, 1, c["caret"]))
-    for y, line in ((518, f"Offline typing for {PLATFORMS}."), (570, "Push-to-talk with the Ulanzi Vibe Key AU05.")):
+    for y, line in ((518, f"Offline typing for {PLATFORMS}."), (570, "Your own microphone or the Ulanzi Vibe Key.")):
         right = tx + 5 + width(line, 40, PLAIN)
         assert right <= wx + ww, f"{line!r} ends at {right:.0f}, past the window edge at {wx + ww}"
         b.append(text(tx + 5, y, line, 40, PLAIN, c["ink"]))
