@@ -47,12 +47,14 @@ def _parser() -> argparse.ArgumentParser:
     resetter.set_defaults(run=_reset)
 
     options = commands.add_parser("names", help="show or change the names with a fixed spelling")
-    options.set_defaults(run=lambda _options: print("\n".join(names.load_names())))
+    options.set_defaults(run=lambda _options: print(*names.load(), sep="\n"))
     actions = options.add_subparsers(metavar="ACTION")
     for action, change, text in (("add", _add_name, "always spell a name this way"),
                                  ("remove", _remove_name, "stop correcting a name")):
         command = actions.add_parser(action, help=text)
         command.add_argument("name", nargs="+")
+        command.add_argument("--heard", metavar="WORDS", action="append", default=[],
+                             help="what is written instead when the name is misheard. Can be repeated")
         command.set_defaults(run=change)
 
     options = commands.add_parser("stats", help="show your dictation stats")
@@ -118,13 +120,12 @@ def _loading(name: str | None) -> str:
 
 
 def _add_name(options: argparse.Namespace) -> None:
-    name = names.add(" ".join(options.name))
-    print(f"Added {name}.")
+    print(f"Added {names.add(" ".join(options.name), options.heard).after}.")
 
 
 def _remove_name(options: argparse.Namespace) -> None:
-    name = names.remove(" ".join(options.name))
-    print(f"Removed {name}.")
+    before = names.remove(" ".join(options.name), options.heard)
+    print(f"Removed {f'{', '.join(options.heard)} from {before.name}' if options.heard else before}.")
 
 
 def main() -> None:
