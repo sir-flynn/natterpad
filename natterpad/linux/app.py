@@ -24,6 +24,7 @@ from ..recording import Recording
 from ..sessions import Sessions
 from ..settings import KEY_SETTINGS, NO_KEY, keyboard_key
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..suggestion_monitor import SuggestionMonitor
 from ..talk_keys import TalkKey, TalkKeys
 from ..talk_light import TalkLight
 from ..tone import Voice
@@ -190,6 +191,8 @@ def main() -> None:
             tell(popup, version)
 
     UpdateMonitor(session.wait_until_idle, found).start()
+    SuggestionMonitor(session.wait_until_idle, lambda count: tray.change(suggestions=count),
+                      partial(say, popup)).start()
 
     def press() -> None:
         if talk_keys.press(TalkKey.KEYPAD, session):

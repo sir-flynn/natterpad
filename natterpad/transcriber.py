@@ -9,11 +9,12 @@ from faster_whisper import WhisperModel
 
 from .cleanup import (
     FALSE_STOP, SENTENCE_MARKS, Word, capitalize, count_fillers, drop_disfluencies, is_filler, is_repeat, is_stuck,
-    spell_names, split_mark,
+    split_mark,
 )
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
+from .name_matcher import spell_names
 from .names import load_names
 from .prosody import laugh_span
 from .spelling import respell

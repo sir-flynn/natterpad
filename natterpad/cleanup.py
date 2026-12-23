@@ -1,8 +1,7 @@
-"""Text fixes shared by the live words and the review: names, fillers, and repeated words."""
+"""Text fixes shared by the live words and the review: fillers and repeated words."""
 import re
-from functools import lru_cache
 
-from .names import Name, load
+from .name_matcher import spell_names
 
 Word = tuple[float, float, str]  # start, end, text
 
@@ -12,46 +11,6 @@ _STUCK_ON = 8  # words at most, that Whisper repeats when it is stuck
 _FILLER = re.compile(r"u+m+|u+h+m*|e+r+m+|er", re.IGNORECASE)
 # Doubles that are usually meant: "had had", and digits read out one at a time.
 _MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
-
-
-_SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
-# The speech model doesn't know this word, and writes "Nutterpad", "natapad", "Natto Pad" or "Netopad". In two words,
-# it needs both of the letters t, as "Nate" and "NATO" can come before "pad".
-_HEARD_AS = {"Natterpad": r"n[aeu](?:tt?(?:er|or|[aeo]h?)|tt(?:er|or|[ao]h?)[ -])pad"}
-
-
-def _spelling_pattern(name: str) -> str:
-    """Match a name in any case, also split up as in "What's app" or "S.C.O.S", or spelled out as "S -C, -O -S"."""
-    letters = r"[.'’ -]?".join(map(re.escape, name))
-    if len(name) >= _SPELLED_OUT and name.isalnum():
-        letters = f"(?:{letters}|{r"[.,'’ -]{1,3}".join(name)})"
-    if name in _HEARD_AS:
-        letters = f"(?:{letters}|{_HEARD_AS[name]})"
-    return rf"(?<![A-Za-z])(?<![A-Za-z]['’]){letters}(?![A-Za-z])"
-
-
-def _heard_pattern(form: str) -> str:
-    """Match what the user says a name is heard as, in any case and only as whole words."""
-    words = "[ -]+".join(map(re.escape, form.split()))
-    return rf"(?<!\w)(?<!\w['’]){words}(?!\w)"
-
-
-@lru_cache(maxsize=1)
-def _spellings(entries: tuple[Name, ...]) -> tuple[re.Pattern[str], list[str]]:
-    """One pattern for all, so that no name is changed again by what another is heard as. The longest is tried first."""
-    found = [(len(entry.name), _spelling_pattern(entry.name), entry.name) for entry in entries]
-    found += [(len(form), _heard_pattern(form), entry.name) for entry in entries for form in entry.heard]
-    found.sort(key=lambda item: -item[0])
-    return (re.compile("|".join(f"({pattern})" for _, pattern, _ in found), re.IGNORECASE),
-            [name for *_, name in found])
-
-
-def spell_names(text: str) -> str:
-    entries = load()
-    if not entries:
-        return text
-    pattern, names = _spellings(entries)
-    return pattern.sub(lambda match: names[match.lastindex - 1], text)
 
 
 def split_mark(text: str) -> tuple[str, str]:

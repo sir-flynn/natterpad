@@ -67,7 +67,7 @@ class ConsentTest(unittest.TestCase):
         self.assertEqual(settings.keyboard_key(), "none")
 
     def test_what_cannot_be_saved_is_not_agreed_to(self):
-        with mock.patch.object(consent.os, "replace", side_effect=PermissionError("Yeti")):
+        with mock.patch("natterpad.files.os.replace", side_effect=PermissionError("Yeti")):
             for _ in range(2):
                 with self.assertLogs("natterpad.consent", "WARNING") as logs, self.assertRaises(consent.NewMicrophone):
                     consent.check(_YETI)

@@ -23,7 +23,7 @@ def act(item: Item, token: str, state: State, change: Callable[..., None], say: 
                 _check(change, say)
             case Item.NEWS if state.update:
                 programs.open_file(notes_url(state.update), token)
-            case Item.STATS | Item.SETTINGS:
+            case Item.NAMES | Item.STATS | Item.SETTINGS:
                 programs.open_window(item, token)
             case Item.LOG:
                 programs.open_log(token)

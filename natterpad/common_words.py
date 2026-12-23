@@ -1,6 +1,9 @@
 """Everyday words, so that an agent can't make Natterpad write something else for them. Not complete: it holds the
-words that people say most, and those they say to computers and agents. Their usual endings are allowed for.
+words that people say most, and those they say to computers and agents. Their usual endings are allowed for. Words are
+judged the way that name_matcher.py compares them, so "thıs" is "this", and an apostrophe doesn't count.
 """
+from .folding import fold
+
 _WORDS = frozenset("""
 a able about above accept access account across act add after again against age ago agree ahead air all allow almost
 alone along already also always am among an and another answer any anybody anyone anything anyway app apple apply are
@@ -44,13 +47,38 @@ want war warm was wash watch water way we wear weather website wednesday week we
 wheel when where whether which while white who whole whom whose why wide wife wild will win wind window winter wish with
 within without woman women wonder wood word work world worry worse worst would write wrong wrote yard yeah year yellow
 yep yes yesterday yet you young your yours yourself zero
+
+aint cant im shant wont
 """.split())
-_ENDINGS = ("s", "es", "d", "ed", "r", "er", "ing", "ly", "'s", "'d", "'ll", "'re", "'ve", "n't")
+_IN_PHRASES = frozenset(("cloud", "object"))  # everyday words that are also parts of what some names are heard as
+_ENDINGS = ("s", "es", "d", "ed", "r", "er", "ing", "ly", "ll", "re", "ve", "nt")
 
 
 def is_common(word: str) -> bool:
-    word = word.casefold().replace("’", "'")
+    return not _stems(word).isdisjoint(_WORDS)
+
+
+def is_everyday(word: str) -> bool:
+    """Also the few that a name can be heard as together with others: "cloud code", but not "cloud"."""
+    return is_common(word) or not _stems(word).isdisjoint(_IN_PHRASES)
+
+
+def is_joined(text: str) -> bool:
+    """Whether it is one or more everyday words, as in "Donot". A name's letters can also be found with spaces between.
+
+    A single letter only counts at an end, as in "have a", so that Notion isn't taken for "not I on".
+    """
+    letters = fold(text)
+    ends = {0}  # where a word can begin
+    for end in range(1, len(letters) + 1):
+        if any(is_common(letters[start:end]) and (end - start > 1 or start == 0 or end == len(letters))
+               for start in ends):
+            ends.add(end)
+    return len(letters) in ends
+
+
+def _stems(word: str) -> set[str]:
+    word = fold(word)
     stems = {word, *(word.removesuffix(ending) for ending in _ENDINGS)}
     stems |= {stem + "e" for stem in stems if word == stem + "ing"}  # "making"
-    stems |= {stem[:-1] for stem in stems if len(stem) > 2 and stem[-1] == stem[-2]}  # "running"
-    return not stems.isdisjoint(_WORDS)
+    return stems | {stem[:-1] for stem in stems if len(stem) > 2 and stem[-1] == stem[-2]}  # "running"

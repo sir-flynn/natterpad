@@ -11,6 +11,7 @@ class Item(StrEnum):
     """What can be chosen from the menu."""
     UPDATE = "update"
     NEWS = "news"
+    NAMES = "names"
     STATS = "stats"
     SETTINGS = "settings"
     LOG = "log"
@@ -37,6 +38,7 @@ class State(NamedTuple):
     battery: Battery | None = None
     update: Version | None = None
     checking: bool = False  # for an update
+    suggestions: int = 0  # about names, that wait for an answer
 
     def status(self) -> tuple[Look, str]:
         if self.problem:
@@ -59,6 +61,7 @@ class State(NamedTuple):
             Row(f"Keypad battery: {self.battery}", visible=self.battery is not None),
             Row("Checking for updates…") if self.checking else Row(update, Item.UPDATE),
             Row(f"What's new in {self.update}", Item.NEWS, visible=self.update is not None),
+            Row(f"Check a name ({self.suggestions})…", Item.NAMES, visible=self.suggestions > 0),
             Row(),
             Row("Stats", Item.STATS),
             Row("Settings", Item.SETTINGS),

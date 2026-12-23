@@ -15,6 +15,7 @@ from ..recording import Recording
 from ..sessions import Sessions
 from ..settings import KEY_SETTINGS, NO_KEY, keyboard_key
 from ..settings_watch import MODEL_SETTINGS, values, watch
+from ..suggestion_monitor import SuggestionMonitor
 from ..talk_keys import TalkKey, TalkKeys
 from ..tone import Voice
 from ..transcriber import Transcriber
@@ -122,6 +123,7 @@ class Engine(ABC):
         watch(MODEL_SETTINGS, loading, self._change_model)
         log.info("dictation ready, Natterpad %s", VERSION)
         self._status.show(Look.READY, self._ready_text, notify=True)
+        SuggestionMonitor(self._session.wait_until_idle, self._status.show_suggestions, self._status.tell).start()
         try:
             self._ask_once()
         except Exception:  # dictation works without it

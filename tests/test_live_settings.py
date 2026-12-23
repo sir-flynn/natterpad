@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from natterpad import settings
-from natterpad.cleanup import spell_names
+from natterpad.name_matcher import spell_names
 from natterpad.names import add
 from natterpad.sessions import Sessions
 from natterpad.settings_watch import check

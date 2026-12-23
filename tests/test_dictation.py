@@ -6,8 +6,9 @@ import unittest
 from types import SimpleNamespace
 
 from natterpad import worker
-from natterpad.cleanup import append_words, drop_last_word, spell_names
+from natterpad.cleanup import append_words, drop_last_word
 from natterpad.dictation import Dictation
+from natterpad.name_matcher import spell_names
 from natterpad.sessions import Sessions
 from natterpad.transcriber import phrase_from_words, select_new_words, whole_words
 

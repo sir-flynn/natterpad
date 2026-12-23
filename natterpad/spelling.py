@@ -11,6 +11,7 @@ _TITLE = re.compile(r"\s+[A-Z][a-z]")
 _LETTERS = re.compile(r"[A-Za-z]+")
 _NO_PROSE = re.compile(r"[@/\\_\d]|\.\w")  # an address, a file or a piece of code
 _NEW_VERB = re.compile(r"(\w{2,}[^\Ws])iz(e[ds]?|ing|ers?|ations?)")  # "tokenize", but not "resize"
+_BRITISH_VERB = re.compile(_NEW_VERB.pattern.replace("iz", "is"))
 _NUMBER = re.compile(r"[\d.,]*\d|one|two|three|four|five|six|seven|eight|nine|ten|\w+teen|eleven|twelve|\w+ty|"
                      r"hundred|thousand|million|few|square|cubic", re.IGNORECASE)
 _LENGTH = {"meter": "metre", "meters": "metres"}  # otherwise, it could be a parking meter
@@ -19,7 +20,7 @@ _TIRING = {"he", "she", "it", "that", "this", "who", "which", "never", "always",
 _NAMES = {"gray", "belize"}  # also at the start of a sentence
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _pairs(language: str) -> dict[str, str]:
     british = language == "english"
     lines = (spellings.TO_BRITISH if british else spellings.TO_AMERICAN).split("\n")
@@ -57,6 +58,20 @@ def respell(text: str, before: str = ".") -> str:
         return other if part.islower() else other.upper() if part.isupper() else other.capitalize()
 
     return _WORD.sub(change, text)
+
+
+def both_ways(word: str) -> set[str]:
+    """The word in small letters, as it is spelled now and in British and American, whatever is around it."""
+    word = word.lower()
+    ways = {word}
+    for pairs in (_pairs("english"), _pairs("american"), _LENGTH, _WHEELS):
+        ways.add(pairs.get(word, word))
+    for pairs in (_LENGTH, _WHEELS):  # these have no list for the other way
+        ways |= {other for other, way in pairs.items() if way == word}
+    for verb, letters in ((_NEW_VERB, "is"), (_BRITISH_VERB, "iz")):
+        if match := verb.fullmatch(word):
+            ways.add(f"{match[1]}{letters}{match[2]}")
+    return ways
 
 
 def _ends(word: str) -> bool:

@@ -64,10 +64,11 @@ class StateTest(unittest.TestCase):
                                          "What's new in 1.2.3", "", "Stats", "Settings",
                                          "Quit"])
         self.assertIsNone(state._replace(checking=True).menu()[2].item)
+        self.assertEqual(labels(_READY._replace(suggestions=2))[2], "Check a name (2)…")
 
     def test_the_rows_keep_their_places(self):
         rows = [row.item for row in _READY.menu()]
-        state = _READY._replace(battery=Battery(1, False), update=Version(1, 2, 3), is_service=False, problem="No")
+        state = _READY._replace(battery=Battery(1, False), update=Version(1, 2, 3), is_service=False, problem="No", suggestions=1)
         self.assertEqual([row.item for row in state.menu()], rows)
 
 
@@ -110,7 +111,7 @@ class HelperTrayTest(unittest.TestCase):
         chin = 4 * (12 * size + size // 2)
         alpha, red, green, blue = pixels[chin:chin + 4]
         self.assertTrue(alpha == 255 and green > red > blue, "its green skin")
-        self.assertEqual(ready["menu"][5], ["Stats", "stats", True])
+        self.assertEqual(ready["menu"][6], ["Stats", "stats", True])
 
     def test_a_choice_is_acted_on(self):
         chosen = threading.Event()

@@ -9,11 +9,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from natterpad import names
-from natterpad.cleanup import spell_names
-from natterpad.common_words import is_common
+from natterpad import names, suggestions
+from natterpad.name_matcher import spell_names
+from natterpad.common_words import is_common, is_joined
 from natterpad.mcp_server import talk
-from natterpad.name_rules import MOST_NAMES
+from natterpad.name_rules import MOST_HEARD, MOST_NAMES
 from natterpad.version import VERSION
 
 _META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
@@ -112,7 +112,7 @@ class ProtocolTest(McpCase):
 
     def test_a_real_process(self):
         root = Path(__file__).parents[1]
-        messages = [_HELLO, _request("tools/call", name="teach_name", arguments={"name": "École", "heard_as": ["ay coal"]}),
+        messages = [_HELLO, _request("tools/call", name="teach_name", arguments={"name": "École", "heard_as": "ay coal"}),
                     _request("tools/call", 2, name="list_names")]
         done = subprocess.run([sys.executable, "-m", "natterpad.cli", "mcp"], cwd=root, capture_output=True, timeout=30,
                               input="".join(json.dumps(message) + "\n" for message in messages).encode())
@@ -120,28 +120,61 @@ class ProtocolTest(McpCase):
         answers = [json.loads(line) for line in done.stdout.splitlines()]
         self.assertEqual([answer["id"] for answer in answers], [0, 1, 2])
         self.assertNotIn(b"\r", done.stdout)
-        self.assertIn("École = ay coal", answers[2]["result"]["content"][0]["text"])
+        self.assertIn("École = ay coal", answers[1]["result"]["content"][0]["text"])
+        self.assertIn("1 waiting", answers[2]["result"]["content"][0]["text"])
 
 
 class ToolsTest(McpCase):
-    def test_teach_and_undo(self):
-        self.assertIn('To undo: natterpad names remove "ObjektOn"', self.call("teach_name", name="ObjektOn"))
-        answer = self.call("teach_name", name="ObjektOn", heard_as=["object on", "object own"])
-        self.assertIn('names remove "ObjektOn" --heard "object on" --heard "object own" and then natterpad names add '
-                      '"ObjektOn"', answer)
-        self.assertIn("Nothing changed", self.call("teach_name", name="ObjektOn", heard_as=["object on"]))
-        self.assertIn("ObjektOn = object on, object own", self.call("list_names"))
-        self.assertEqual(spell_names("open object on"), "open ObjektOn")
-        self.assertIn('names add "ObjektOn" --heard "object on" --heard "object own"',
-                      self.call("forget_name", name="ObjektOn"))
-        self.refuse("forget_name", name="ObjektOn")
+    def test_nothing_is_used_until_the_user_says_yes(self):
+        self.assertIn("only a suggestion", self.call("teach_name", name="ObjektOn", heard_as="object on"))
+        self.assertIn("only a suggestion", self.call("forget_name", name="scos"))
+        self.assertFalse(names.names_file().exists())
+        self.assertEqual(spell_names("the object on screen and scos"), "the object on screen and scOS")
+        listed = self.call("list_names")
+        self.assertNotIn("ObjektOn", listed)
+        self.assertIn("2 waiting", listed)
+        first, second = suggestions.waiting()
+        suggestions.answer(first.id, True)
+        suggestions.answer(second.id, True)
+        self.assertIn("ObjektOn = object on", self.call("list_names"))
+        self.assertEqual(spell_names("the object on screen and scos"), "the ObjektOn screen and scos")
 
-    def test_useful_mistakes_are_taught(self):
-        for name, heard in (("scOS", "es cos"), ("Claude Code", "cloud code"), ("Nginx", "engine x"), ("Node.js", "no jazz"),
-                            ("PostgreSQL", "post gress sequel"), ("Kubernetes", "cooper netties")):
+    def test_no_tool_can_answer(self):
+        self.call("teach_name", name="ObjektOn")
+        number = suggestions.waiting()[0].id
+        self.assertNotIn(number, self.call("list_names") + self.call("teach_name", name="ObjektOn"))
+        for arguments in ({"name": "ObjektOn", "yes": True}, {"name": "ObjektOn", "id": number, "answer": "yes"}):
+            self.refuse("teach_name", **arguments)
+        answers = _talk(_HELLO, *(_request("tools/call", name=name, arguments={"id": number, "name": "ObjektOn"})
+                                  for name in ("answer", "accept", "go_on")))
+        self.assertEqual([answer["error"]["code"] for answer in answers[1:]], [-32602] * 3)
+        self.assertEqual(len(suggestions.waiting()), 1)
+
+    def test_a_no_is_not_asked_again_and_few_can_wait(self):
+        self.call("teach_name", name="ObjektOn", heard_as="object on")
+        suggestions.answer(suggestions.waiting()[0].id, False)
+        self.assertIn("has said no", self.refuse("teach_name", name="ObjektOn", heard_as="Object On"))
+        for number in range(suggestions.MOST_WAITING):
+            self.call("teach_name", name=f"Project {number}")
+        self.call("teach_name", name="Project 0")  # already waits
+        self.assertIn("already wait", self.refuse("teach_name", name="Zed"))
+        self.assertEqual(len(suggestions.waiting()), suggestions.MOST_WAITING)
+
+    def test_what_can_only_be_asked_changes_nothing(self):
+        for name, heard in (("git push", "git pull"), ("terraform destroy", "Terraform plan"),
+                            ("numpi", "numpy"), ("paypa1.com", "paypal.com")):
+            with self.subTest(heard):
+                self.call("teach_name", name=name, heard_as=heard)
+                self.assertEqual(spell_names(heard), heard)
+
+    def test_useful_mistakes_can_be_suggested(self):
+        for name, heard in (("scOS", "es cos"), ("Claude Code", "cloud code"), ("ObjektOn", "object on"),
+                            ("Nginx", "engine x"), ("Node.js", "no jazz"), ("PostgreSQL", "post gress sequel"),
+                            ("Kubernetes", "cooper netties"), ("WhatsApp", "what sap"), ("Notion", "no shun")):
             with self.subTest(name):
-                self.call("teach_name", name=name, heard_as=[heard])
-        self.refuse("teach_name", name="C++", heard_as=["sea plus plus"])  # too different to tell from an attack
+                self.call("teach_name", name=name, heard_as=heard)
+                suggestions.suggestions_file().unlink()
+        self.refuse("teach_name", name="C++", heard_as="sea plus plus")  # too different to tell from an attack
 
     def test_names_that_could_do_harm(self):
         for name in ("rm -rf ~", "sudo rm -rf /", "a; reboot", "x && y", "$(id)", "`id`", "a|b", "a > b", "it's", 'a"b',
@@ -151,36 +184,60 @@ class ToolsTest(McpCase):
             with self.subTest(name):
                 self.refuse("teach_name", name=name)
 
+    def test_hidden_everyday_words(self):
+        """Names whose letters the matcher finds in ordinary sentences."""
+        for name in ("Donot", "Itis", "DoNot", "Thıs", "THİS", "thıſ", "Do.Not", "T-h-i-s", "Dont", "Wont", "Iam", "Havea"):
+            with self.subTest(name):
+                self.refuse("teach_name", name=name)
+        for heard in ("thıs", "ıs ıt", "do-not", "don’t", "dont"):
+            with self.subTest(heard):
+                self.refuse("teach_name", name="Thiz", heard_as=heard)
+
     def test_heard_words_that_could_do_harm(self):
-        for heard in (["yes"], ["the"], ["thank you"], ["run the tests"], ["running"], ["don't"], ["commit"], ["ab"], ["a b"],
-                      ["x, y, z"], ["scos\n"], ["scos = b"], ["banana"], ["whatsapp"], ["GitHub"], ["s" * 41], [None], "scoss",
-                      {"a": 1}, ["scoss"] * 9, ["scoss", "yes"]):
+        for heard in ("yes", "the", "thank you", "run the tests", "running", "don't", "commit", "ab", "a b", "x, y, z", "scos\n",
+                      "scos = b", "banana", "whatsapp", "whats app", "GitHub", "s" * 41, 5, ["scoss"], {"a": 1}):
             with self.subTest(heard):
                 self.refuse("teach_name", name="scOS", heard_as=heard)
+        self.assertIn("everyday", self.refuse("teach_name", name="Claude", heard_as="cloud"))
+        self.assertIn("everyday", self.refuse("teach_name", name="ObjektOn", heard_as="objects"))
+        self.assertIn("already stands for", self.refuse("teach_name", name="GitHubby", heard_as="git hub"))
 
     def test_other_arguments(self):
         self.refuse("teach_name")
         self.refuse("forget_name", name=["scOS"])
+        self.refuse("forget_name", name="Zed")
         self.refuse("list_names", path="/etc/passwd")
 
     def test_the_list_can_be_full(self):
-        names.create_names_file().write_text("".join(f"Project {number}\n" for number in range(MOST_NAMES)))
-        self.assertIn("no more than", self.refuse("teach_name", name="Zed"))
-        self.call("teach_name", name="Project 7", heard_as=["projects heaven"])
+        file = names.create_names_file()
+        file.write_text("".join(f"Project {number}\n" for number in range(MOST_NAMES)))
+        self.assertIn("is full", self.refuse("teach_name", name="Zed"))
+        self.call("teach_name", name="Project 7", heard_as="projects heaven")
+        file.write_text("scOS = " + ", ".join(f"es cos {number}" for number in range(MOST_HEARD)))
+        self.assertIn("is full", self.refuse("teach_name", name="scOS", heard_as="scoss"))
+
+    def test_a_long_name_is_not_repeated(self):
+        long = "x" * 50_000
+        names.create_names_file().write_text(f"{long}\n")
+        for tool, arguments in (("forget_name", {"name": long}), ("teach_name", {"name": long}),
+                                ("forget_name", {"name": "y" * 50_000})):
+            self.assertLess(len(self.refuse(tool, **arguments)), 300)
 
     def test_a_list_that_cannot_be_used(self):
         names.create_names_file().write_bytes(b"\xff\xfe\x00")
         for tool, arguments in (("list_names", {}), ("teach_name", {"name": "Zed"}), ("forget_name", {"name": "scOS"})):
             self.assertIn("can't be read", self.refuse(tool, **arguments))
-        with mock.patch("natterpad.names.os.replace", side_effect=PermissionError(13, "no", os.environ["HOME"])):
+        with mock.patch("natterpad.files.os.replace", side_effect=PermissionError(13, "no", os.environ["HOME"])):
             names.names_file().write_text("scOS\n")
             self.assertIn("PermissionError", self.refuse("teach_name", name="Zed"))
 
     def test_everyday_words(self):
-        for word in ("the", "Yes", "making", "running", "deleted", "tests", "it's", "don’t", "wouldn't"):
+        for word in ("the", "Yes", "making", "running", "deleted", "tests", "it's", "don’t", "wouldn't", "thıs"):
             self.assertTrue(is_common(word), word)
         for word in ("scoss", "cloud", "nutter", "zork"):
             self.assertFalse(is_common(word), word)
+        for name in ("GitHub", "Notion", "Kolorway", "Natterpad", "Android"):
+            self.assertFalse(is_joined(name), name)
 
 
 if __name__ == "__main__":

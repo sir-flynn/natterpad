@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import consent
+from .. import consent, suggestions
 from ..connected import is_connected
 from ..palette import GRASS, POND, QUIET, REED, STRIPE, THROAT
 from ..settings import MACOS, NO_KEY, SETTINGS, WINDOWS, get, overridden
@@ -107,10 +107,11 @@ def _as_text(keypad: bool) -> str:
     lines = [f"{row.label}: {dict(row.choices).get(get(row.setting), get(row.setting))}"
              for _, rows in _PANELS for row in _here(rows)]
     title = f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal."
-    keyboard = get(_KEYBOARD.setting)
+    keyboard, count = get(_KEYBOARD.setting), len(suggestions.waiting())
     return "\n".join([title, *([] if keypad else [_NO_KEYPAD.capitalize()]), *lines,
                       f"{_KEYBOARD.label}: {dict(_KEYBOARD.choices).get(keyboard, keyboard)}, {_keyboard_hint(False)}",
-                      f"{_TYPING}: {typing_speed()}"])
+                      f"{_TYPING}: {typing_speed()}",
+                      *([f"Check a name: {count} suggested by AI agents"] if count else [])])
 
 
 def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row], beside: str) -> list[Click]:
@@ -185,4 +186,9 @@ def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bo
     canvas.text((names[0] + names[2]) / 2, top + 196, "Edit my names", 13, THROAT, bold=True, align="m")
     advanced = (right - 130, top + 182, right, top + 210)  # opens a terminal, for all of the settings
     canvas.text(right, top + 196, "Advanced settings", 13, QUIET, align="r")
+    if count := len(suggestions.waiting()):
+        check = (names[2] + 10, top + 182, names[2] + 122, top + 210)
+        canvas.box(*check, STRIPE, 14)
+        canvas.text((check[0] + check[2]) / 2, top + 196, f"Check a name ({count})", 11, POND, bold=True, align="m")
+        clicks.append(Click(check, ("page", "names")))
     return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]

@@ -1,5 +1,6 @@
 """The stats window on a real Windows desktop."""
 import json
+import os
 import sys
 import tempfile
 import time
@@ -17,7 +18,7 @@ from ctypes import wintypes
 
 from PIL import ImageColor, ImageGrab
 
-from natterpad import palette, settings, stats
+from natterpad import names, palette, settings, stats, suggestions
 from natterpad.desktop import stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page
@@ -70,9 +71,9 @@ class StatsWindowTest(unittest.TestCase):
             self.assertLess(time.monotonic(), end, "it took too long")
             time.sleep(0.02)
 
-    def open(self):
+    def open(self, page=Page.STATS):
         before = self.window.handle
-        self.window.open()
+        self.window.open(page)
         self.wait(lambda: self.window.handle not in (None, before) and user32.IsWindowVisible(self.window.handle))
         user32.SetWindowPos(wintypes.HWND(self.window.handle), wintypes.HWND(_TOPMOST), 0, 0, 0, 0,
                             _KEEP_PLACE_AND_SIZE)  # nothing may cover it while its picture is taken
@@ -184,6 +185,28 @@ class StatsWindowTest(unittest.TestCase):
         self.wait(lambda: "Dial moves by: Letter" in self.text())
         self.assertEqual(json.loads(self.settings.read_text()), {"dial": "letter"})
         self.assertEqual(self.window.handle, handle)
+
+    def test_a_suggested_name_is_only_used_after_a_click(self):
+        folder = {"APPDATA": str(self.path.parent)}
+        with patch.dict(os.environ, folder):
+            for name, heard in (("scOS", "es cos"), ("git push", "git pull")):
+                suggestions.suggest(name, heard)
+            handle = self.open(Page.NAMES)
+            self.wait(lambda: "When you say “es cos” type “scOS”?" in self.text())
+            for key in (VK_RETURN, VK_BACK, 0x20, 0x59):
+                user32.PostMessageW(handle, WM_KEYDOWN, key, 0)
+            time.sleep(1)
+            self.assertFalse(names.names_file().exists(), "no key says yes")
+            yes = ("suggestion", suggestions.waiting()[0].id, "yes")
+            x, y = self.middle(handle, next(click.area for click in draw_page(Page.NAMES, _fonts(), 1.0).clicks
+                                            if click.action == yes))
+            for _ in range(3):
+                user32.PostMessageW(handle, WM_LBUTTONDOWN, 0, y << 16 | x)
+            self.wait(lambda: "is typed as scOS" in self.text())
+            user32.PostMessageW(handle, WM_LBUTTONDOWN, 0, y << 16 | x)
+            time.sleep(1)
+            self.assertEqual([entry.name for entry in names.read() if entry.heard], ["scOS"])
+            self.shut()
 
     def test_a_typing_speed_is_typed(self):
         self.record()

@@ -1,13 +1,17 @@
 import os
 import re
+import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from natterpad.cleanup import spell_names
+from natterpad.cleanup import append_words
+from natterpad.name_matcher import spell_names
 from natterpad.names import DEFAULT_NAMES, Name, add, load_names, names_file, read, remove
+from natterpad.spelling import respell
 
 
 class NamesTest(unittest.TestCase):
@@ -71,6 +75,48 @@ class NamesTest(unittest.TestCase):
             remove("scOS", ["scoss"])
         remove("scOS")
         self.assertEqual(names_file().read_text(), "# mine\nAcme\n")
+
+    def test_the_same_letters_are_the_same_name(self):
+        self.write(b"Node.js = no jazz\n")
+        self.assertEqual(add("NodeJS", ["nodejs"]).after, Name("NodeJS", ("no jazz",)))
+        with self.assertRaisesRegex(ValueError, "already stands for"):
+            add("Zed", ["node js"])
+        self.assertEqual(remove("node js").name, "NodeJS")
+
+    def test_british_and_american_spelling_of_what_is_heard(self):
+        self.write(b"Kolorway = colour way\nTokenly = tokenize lee\nMeterly = metre lee\n")
+        for text in ("color way", "Colour Way"):
+            for language in ("english", "american"):
+                with self.subTest(text, language=language), \
+                        mock.patch.dict(os.environ, NATTERPAD_LANGUAGE=language):
+                    self.assertEqual(respell(spell_names(text)), "Kolorway", "the review")
+                    self.assertEqual(append_words("", respell(text)), "Kolorway", "the live words")
+        self.assertEqual(spell_names("tokenise lee, meter lee"), "Tokenly, Meterly")
+
+    def test_a_long_list_is_fast(self):
+        rows = [f"Name{number} = " + ", ".join(f"n{number} form{form}" for form in range(8)) for number in range(200)]
+        self.write("\n".join(rows).encode())
+        text = "the quick words of a phrase that somebody has just said n7 form3 " * 5
+        spell_names(text)
+        start = time.perf_counter()
+        for _ in range(10):
+            result = spell_names(text)
+        self.assertLess(time.perf_counter() - start, 0.1, "10 ms each; it takes less than 1")
+        self.assertEqual(result, text.replace("n7 form3", "Name7"))
+
+    @unittest.skipIf(sys.platform == "win32", "Windows has neither of these")
+    def test_a_link_and_the_rights_of_the_file_are_kept(self):
+        names_file().parent.mkdir(parents=True)
+        real = names_file().parent / "dotfiles"
+        real.write_text("scOS\n")
+        real.chmod(0o600)
+        names_file().symlink_to(real)
+        add("Acme")
+        self.assertTrue(names_file().is_symlink())
+        self.assertEqual((real.read_text(), real.stat().st_mode & 0o777), ("scOS\nAcme\n", 0o600))
+        real.chmod(0o644)
+        remove("Acme")
+        self.assertEqual(real.stat().st_mode & 0o777, 0o644)
 
     def test_a_damaged_file_is_left_alone(self):
         self.write(b"\xff\xfe\x00")

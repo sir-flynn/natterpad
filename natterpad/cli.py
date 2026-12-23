@@ -3,7 +3,7 @@ import argparse
 import logging
 import sys
 
-from . import names, report, settings
+from . import names, report, settings, suggestions
 from .battery import ask
 from .connected import is_connected
 from .mcp_server import serve
@@ -48,7 +48,7 @@ def _parser() -> argparse.ArgumentParser:
     resetter.set_defaults(run=_reset)
 
     options = commands.add_parser("names", help="show or change the names with a fixed spelling")
-    options.set_defaults(run=lambda _options: print(*names.load(), sep="\n"))
+    options.set_defaults(run=lambda _options: _show_names())
     actions = options.add_subparsers(metavar="ACTION")
     for action, change, text in (("add", _add_name, "always spell a name this way"),
                                  ("remove", _remove_name, "stop correcting a name")):
@@ -120,6 +120,13 @@ def _reset(options: argparse.Namespace) -> None:
 def _loading(name: str | None) -> str:
     """Everything else is in use within a second."""
     return " Natterpad is loading it, and uses the old one until then." if name in MODEL_SETTINGS else ""
+
+
+def _show_names() -> None:
+    print(*names.load(), sep="\n")
+    if count := len(suggestions.waiting()):
+        print(f"\nNot in use: {count} suggested by an AI agent. To answer, choose Check a name in Natterpad's menu or "
+              "settings. If there is no window, add a name yourself with natterpad names add.")
 
 
 def _add_name(options: argparse.Namespace) -> None:

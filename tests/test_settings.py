@@ -115,7 +115,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(names.load_names(), ("scOS", "WhatsApp", "Natterpad", "Mac Mini", "Github"))
         self.refuse("names", "remove", "youtube")
         self.refuse("names", "add", "#")
-        with mock.patch("natterpad.names.os.replace", side_effect=OSError("disk full")):
+        with mock.patch("natterpad.files.os.replace", side_effect=OSError("disk full")):
             self.refuse("names", "add", "Claude")
         self.assertIn("Mac Mini", names.load_names())
 

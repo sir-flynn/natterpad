@@ -11,7 +11,7 @@ from unittest import mock
 
 from PIL import ImageColor, ImageGrab
 
-from natterpad import stats
+from natterpad import stats, suggestions
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.stats_image import WEEK_COLUMNS
 from natterpad.desktop.pages import draw_page
@@ -178,6 +178,28 @@ class StatsWindowTest(unittest.TestCase):
             self.assertEqual(self.drawings(), number, "nothing has changed since")
         self.record(5000)
         self.wait(lambda: self.drawings() == 4)
+
+    def test_a_suggested_name_is_only_used_after_a_click(self):
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home)}):
+            for name, heard in (("scOS", "es cos"), ("git push", "git pull")):
+                suggestions.suggest(name, heard)
+            asked = suggestions.waiting()[0].id
+        place = self.open(_COUNTED, "names")
+        for keys in ("Return", "space", "Tab", "Return", "space", "y"):
+            self.screen.press(keys)
+        time.sleep(1)
+        saved = self.home / "natterpad/names.txt"
+        self.assertFalse(saved.exists(), "no key says yes")
+        self.click(place, *self.middle_of(("suggestion", asked, "yes"), Page.NAMES))
+        for _ in range(3):
+            self.screen.click()
+        self.wait(saved.exists)
+        self.wait(lambda: self.drawings() >= 2)
+        self.screen.click()
+        time.sleep(2)
+        self.assertIn("scOS = es cos", saved.read_text())
+        self.assertNotIn("git", saved.read_text(), "the next question needs an answer of its own")
+        self.assertEqual(self.screen.window(), place)
 
     def test_quick_clicks_are_all_saved(self):
         place = self.open(_COUNTED, "settings")

@@ -25,7 +25,7 @@ _BARS = 100  # points, more than the title bar and the desktop's own bars need
 _CHECK_MS = 250
 _PAUSE = 0.5  # seconds between drawings, as each one keeps a processor busy while somebody talks
 _DIGITS, _FIELD = 3, (76, 32)  # of a number that is typed, and the size of the field for it in points
-_PAGES = ("stats", "mind", "settings", "question")
+_PAGES = ("stats", "mind", "settings", "question", "names")
 
 
 class Details(Gtk.Widget):

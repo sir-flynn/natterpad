@@ -4,13 +4,13 @@ Its name can hold a person's, so it is saved in a file of its own that only this
 """
 import json
 import logging
-import os
 from pathlib import Path
 from typing import NamedTuple
 
 from filelock import FileLock
 
 from . import settings
+from .files import replace_file
 from .stats import load as load_stats
 from .usual_voice import VOICE_FILE
 
@@ -160,8 +160,4 @@ def _change(**news: object) -> None:
         new = {name: value for name, value in {**old, **news}.items() if value is not None}
         if new == old:
             return
-        temporary = path.with_suffix(".tmp")
-        temporary.unlink(missing_ok=True)  # one that a crash left, or a link that leads elsewhere
-        with open(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
-            file.write(json.dumps(new))
-        os.replace(temporary, path)
+        replace_file(path, json.dumps(new))

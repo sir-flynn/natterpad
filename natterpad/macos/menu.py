@@ -40,6 +40,7 @@ class MenuBar:
         self._on_update = on_update
         self._update: Version | None = None
         self._update_text = ""
+        self._suggestions = 0
         self._window = StatsWindow(_open_file)
         self._shown = (Look.BUSY, "Starting")
         self._lock = threading.Lock()
@@ -85,6 +86,10 @@ class MenuBar:
     def ask(self) -> None:
         AppHelper.callAfter(self._window.open, Page.QUESTION)
 
+    def show_suggestions(self, count: int) -> None:
+        """Seen the next time that the menu opens."""
+        self._suggestions = count
+
     def quit(self) -> None:
         self._on_quit()
 
@@ -105,6 +110,9 @@ class MenuBar:
                   None if self._update_text else self._on_update)
         if version:
             self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
+        if self._suggestions:
+            self._add(menu, f"Check a Name ({self._suggestions})…",
+                      lambda: AppHelper.callAfter(self._window.open, Page.NAMES))
         menu.addItem_(NSMenuItem.separatorItem())
         self._add(menu, "Stats", lambda: AppHelper.callAfter(self._window.open, Page.STATS))
         self._add(menu, "Settings", lambda: AppHelper.callAfter(self._window.open, Page.SETTINGS))

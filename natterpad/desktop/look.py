@@ -35,5 +35,8 @@ class Status(Protocol):
     def ask(self) -> None:
         """Open the window with the question about another microphone."""
 
+    def show_suggestions(self, count: int) -> None:
+        """How many questions about names wait for the user."""
+
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""

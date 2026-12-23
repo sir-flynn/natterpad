@@ -5,13 +5,14 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import consent, settings, stats
+from .. import consent, settings, stats, suggestions
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .question_image import draw_question
 from .settings_image import draw_settings
 from .stats_screen import draw_mind_saved, draw_saved
 from .stats_tips import Tip
+from .suggestion_image import draw_suggestion
 from .typing_speed import change_typing_speed
 
 
@@ -36,6 +37,7 @@ def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "", typed: 
     else:
         picture, text, clicks = (draw_mind_saved(fonts, scale, problem) if page is Page.MIND
                                  else draw_question(fonts, scale, problem) if page is Page.QUESTION
+                                 else draw_suggestion(fonts, scale, problem) if page is Page.NAMES
                                  else draw_settings(fonts, scale, problem, typed))
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
@@ -59,10 +61,16 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
                 consent.accept()
             case "answer", _:
                 consent.decline()
+            case "suggestion", "next":
+                suggestions.go_on()
+            case "suggestion", number, answer:
+                suggestions.answer(number, answer == "yes")
             case "open", what:
                 open_file(what)
     except ValueError as err:
         log.warning("a click had no effect: %s", err)
+        if action[0] == "suggestion":
+            return f"That didn't work: {err}"[:_LONGEST]
         if action[0] in ("typing", "feel"):
             return "The stats file is damaged. To start again, run natterpad stats --reset in a terminal."
         return "The settings file is damaged. To start again, run natterpad settings reset in a terminal."

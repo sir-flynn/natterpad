@@ -68,7 +68,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
-- **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent add it.
+- **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent suggest it.
 
 **Everyday use**
 
@@ -377,7 +377,11 @@ Other apps usually take JSON such as this. Use the full path to the command, as 
 
 On Windows, write each `\` in the path twice. So far, connecting has been tried with Claude Code on Linux only. If you update Natterpad on Windows, the server stops, so reconnect it in your AI app.
 
-The agent can list, add and remove names, and nothing else. It is told to ask you first, but whether you see a question depends on your AI app, so keep its approval of these tools on. A web page that the agent reads could try to misuse them, so Natterpad refuses names with line breaks or signs that mean something in a terminal, everyday words such as "yes", and words that don't resemble the name. Its list of everyday words isn't complete, and a refused name can still be added with the command. Every change comes with the command that undoes it.
+**You decide.** The agent can read your list of names and suggest a change, and nothing else. Nothing is used until you say yes in Natterpad's own window, so a web page that misleads the agent can't change what you type. Natterpad tells you when there is a suggestion, but opens no window by itself. Click the toad and choose **Check a name**, or use the yellow button in the settings. (On Linux this window needs `gir1.2-gtk-4.0`.) Then you see exactly what would be typed and for which words. At most 5 suggestions wait, for a day each, and what you said no to isn't asked again that day.
+
+A change works everywhere, also in the middle of a sentence or a command. If you say yes to typing ObjektOn for "object on", then "the object on screen" becomes "the ObjektOn screen". So look closely, above all at commands and web addresses. Natterpad points out everyday words and letters that look alike, and refuses the riskiest suggestions, such as "yes" or "do not". You can still add those yourself with the command or in the file, without a question.
+
+This protects you from what an agent asks through Natterpad. An agent or program that may change your files or run commands could edit `names.txt` itself, so only allow that to those that you trust.
 
 ### The pop-up
 
@@ -615,7 +619,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - On a Mac, Natterpad takes only F13, F14 and the key on your keyboard if you chose one. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
-- If you [connect an AI agent](#teach-it-your-project-names), it can read and change your list of names, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
+- If you [connect an AI agent](#teach-it-your-project-names), it can read your list of names and suggest changes, which you accept or refuse in Natterpad's window, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only asks it for the battery level and, unless `lights` is `unchanged`, reads and sets its lights.
 

@@ -18,13 +18,15 @@ class Page(StrEnum):
     MIND = "mind"
     SETTINGS = "settings"
     QUESTION = "question"  # which has no tab, as it is asked only once
+    NAMES = "names"  # nor has this, with what AI agents suggest
 
 
 _TABS = (Page.STATS, Page.MIND, Page.SETTINGS)
 
 
 class Click(NamedTuple):
-    """The first part of the action is "page", "set", "typing", "ask", "feel", "answer" or "open".
+    """The first part of the action is "page", "set", "typing", "ask", "feel", "answer", "suggestion"
+    or "open".
     The window itself does "ask": it lets the user type what belongs there.
     """
     area: Area

@@ -4,6 +4,7 @@ from typing import NamedTuple
 from PIL import Image, ImageDraw, ImageFont
 
 _SMOOTH = 4  # corners are drawn larger, then shrunk
+_MARGIN = 0.97  # as the widths of letters don't shrink evenly
 
 
 class Fonts(NamedTuple):
@@ -28,6 +29,11 @@ class Canvas:
         """align says which part of the text is at x: l for left, m for middle and r for right."""
         self._draw.text((self.px(x), self.px(middle)), text, fill=colour, font=self._font(size, bold),
                         anchor=f"{align}m")
+
+    def fit(self, text: str, width: float, size: float, bold: bool = False) -> float:
+        """The size, or a smaller one with which the whole text is no wider than this."""
+        wide = self._font(size, bold).getlength(text) / self._scale
+        return size if wide <= width else size * width / wide * _MARGIN
 
     def box(self, left: float, top: float, right: float, bottom: float, colour: str, radius: float,
             square_side: str = "") -> None:

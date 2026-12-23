@@ -33,6 +33,7 @@ class Tray:
         self._drawn = Look.BUSY
         self._update: Version | None = None
         self._update_text = ""
+        self._suggestions = 0
         self._window = StatsWindow(_open_file)
         self._icon = pystray.Icon("Natterpad", self._images[Look.BUSY], "Natterpad: Starting", pystray.Menu(
             pystray.MenuItem(lambda _item: self._shown[1], None, enabled=False),
@@ -43,6 +44,8 @@ class Tray:
             pystray.MenuItem(lambda _item: f"What's new in {self._update}",
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
+            pystray.MenuItem(lambda _item: f"Check a name ({self._suggestions})…",
+                             lambda: self._window.open(Page.NAMES), visible=lambda _item: self._suggestions > 0),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: self._window.open(Page.STATS), default=True),
             pystray.MenuItem("Settings", lambda: self._window.open(Page.SETTINGS)),
@@ -98,6 +101,14 @@ class Tray:
     def show_update(self, version: Version | None, busy: str = "") -> None:
         with self._lock:
             self._update, self._update_text = version, busy
+            try:
+                self._icon.update_menu()
+            except Exception:
+                log.exception("could not update the tray icon's menu")
+
+    def show_suggestions(self, count: int) -> None:
+        with self._lock:
+            self._suggestions = count
             try:
                 self._icon.update_menu()
             except Exception:
