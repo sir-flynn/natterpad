@@ -5,6 +5,7 @@ import unittest
 from functools import partial
 from unittest import mock
 
+from natterpad.consent import NewMicrophone
 from natterpad.talk_keys import TalkKey, TalkKeys
 
 if sys.platform == "linux":
@@ -66,9 +67,35 @@ class KeypadTest(unittest.TestCase):
             talk_keys = TalkKeys()
             talk_keys.used = key
             openers = {opener: mock.Mock(return_value=None) for opener in ("start_recording", "start_other_recording")}
-            with mock.patch.multiple(app, **openers):
-                self.assertIsNone(app.record(mock.Mock(), talk_keys))
+            with mock.patch.multiple(app, keyboard_key=lambda: "F9", **openers):
+                self.assertIsNone(app.record(mock.Mock(), talk_keys, mock.Mock()))
             self.assertEqual([opener for opener, used in openers.items() if used.called], [name])
+
+    def record_other(self, tell=None, **patches):
+        """Returns what the tray was told."""
+        tray, talk_keys = mock.Mock(), TalkKeys()
+        talk_keys.used = TalkKey.KEYBOARD
+        with mock.patch.multiple(app, **patches):
+            app.record(tray, talk_keys, tell or mock.Mock())
+        return tray.change.call_args
+
+    def test_a_key_that_was_turned_off_opens_nothing_even_if_it_still_arrives(self):
+        opener = mock.Mock()
+        with self.assertLogs("natterpad", "INFO"):
+            self.record_other(keyboard_key=lambda: "none", start_other_recording=opener)
+        opener.assert_not_called()
+
+    def test_the_other_microphone_is_shown(self):
+        opener = mock.Mock(return_value=mock.Mock(other_microphone="Headset"))
+        self.assertEqual(self.record_other(keyboard_key=lambda: "F9", start_other_recording=opener),
+                         mock.call(listening=True, microphone="Headset", problem=""))
+
+    def test_a_new_microphone_is_told_of(self):
+        tell, new = mock.Mock(), NewMicrophone("Now using Headset. Hold again to talk.")
+        opener = mock.Mock(side_effect=new)
+        self.assertEqual(self.record_other(tell, keyboard_key=lambda: "F9", start_other_recording=opener),
+                         mock.call(problem=str(new)))
+        tell.assert_called_once_with(str(new))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,136 @@
+"""The key for the computer's own microphone, which the desktop watches for us. See shortcut_portal.py."""
+import json
+import logging
+import threading
+from collections.abc import Callable
+
+from .. import consent, settings
+from ..settings import NO_KEY, keyboard_key
+from .helper import Helper, script
+from .programs import APP_ID
+from .tray import HelperTray
+
+log = logging.getLogger(__name__)
+
+_SETTING = "keyboard-key"
+_RETRY_SECONDS = 10.0
+_MISSING = ("This desktop can't pass a talk key on to Natterpad, so only a Vibe Key works here. It needs the "
+            "GlobalShortcuts portal, which GNOME 48 and KDE Plasma have, and the system package python3-gi.")
+
+
+class KeyboardKey:
+    """Follows the setting. Losing the key for any reason ends the phrase that it started."""
+
+    def __init__(self, on_press: Callable[[], None], on_release: Callable[[], None], tray: HelperTray,
+                 say: Callable[[str], None]) -> None:
+        self._on_press, self._on_release = on_press, on_release
+        self._tray, self._say = tray, say
+        self._key = NO_KEY  # the one that is asked for
+        self._asking = False  # the user has just chosen it, so the desktop may show its window
+        self._lost = self._told = False
+        self._helper = Helper("keyboard key", (*script("shortcut_portal.py"), APP_ID), self._hear, self._ended)
+
+    def start(self) -> None:
+        """The desktop's window must not open at login, so this only uses a key that it has agreed to before.
+
+        A key from the environment can't be chosen in the settings, so the desktop may ask about that one, once.
+        """
+        self._use(keyboard_key(), ask=settings.overridden(_SETTING) and not consent.shortcut())
+
+    def follow_setting(self) -> bool:
+        """The user has just chosen, so the desktop may ask."""
+        if keyboard_key() != self._key:
+            self._use(keyboard_key(), ask=True)
+        return True
+
+    def _use(self, key: str, ask: bool) -> None:
+        self._on_release()
+        self._tray.change(keyboard_key="", **({"problem": ""} if self._told else {}))
+        self._told = False
+        self._key, self._asking = key, ask
+        if key == NO_KEY:
+            self._helper.send({})
+            consent.forget()
+            return
+        if not ask and not self._agreed():
+            self._closed("unasked")
+        elif self._helper.start():
+            self._helper.send({"key": key, "ask": ask})
+        else:
+            self._closed("missing")
+
+    def _hear(self, line: str) -> None:
+        """Never raises, as the release of the key would then not be heard either."""
+        try:
+            self._obey(line)
+        except Exception:
+            log.exception("news of the keyboard key could not be used")
+            self._on_release()
+
+    def _obey(self, line: str) -> None:
+        match json.loads(line):
+            case {"event": "press"}:
+                self._on_press()
+            case {"event": "release"}:
+                self._on_release()
+            case {"event": "key", "key": str(key), "name": str(name)} if key == self._key:
+                self._works(name)
+            case {"event": "closed", "key": str(key), "why": str(why)} if key == self._key:
+                self._closed(why)
+
+    def _works(self, name: str) -> None:
+        """The desktop may know the key by another name, or the user may have picked another one there."""
+        self._lost = False
+        consent.note_shortcut(self._key, name)
+        self._tray.change(keyboard_key=name)
+        log.info("the desktop passes on the keyboard key")
+        if self._asking:
+            self._asking = False
+            self._say(f"Hold {name} to talk.")
+
+    def _closed(self, why: str) -> None:
+        self._on_release()
+        self._tray.change(keyboard_key="")
+        if self._key == NO_KEY:
+            return
+        if why == "lost" or (why == "missing" and self._agreed()):
+            self._try_again()
+            return
+        log.warning("the keyboard key can't be used: %s", why)
+        if settings.overridden(_SETTING) and why != "missing":
+            consent.note_shortcut(self._key, "")  # so that it isn't asked for again at each start
+            self._tell(f"The desktop was not allowed to pass {self._key} on. To be asked again, choose the key in "
+                       f"Natterpad's settings instead of in {settings.Setting.variable(_SETTING)}.")
+        elif why == "refused":
+            settings.change(_SETTING, NO_KEY)
+            self._tell(f"The desktop was not allowed to pass {self._key} on, so that key is off again.")
+        elif why == "missing":
+            self._tell(_MISSING)
+        else:
+            consent.forget_shortcut()
+            self._tell(f"The desktop has to ask you about {self._key} again. In Natterpad's settings, choose Off "
+                       "and then your key.")
+
+    def _agreed(self) -> bool:
+        """Whether the desktop has agreed to this key before, so that it won't ask again."""
+        known = consent.shortcut()
+        return bool(known and known[0] == self._key and known[1])
+
+    def _tell(self, text: str) -> None:
+        self._told = True
+        self._tray.change(problem=text)
+        self._say(text)
+
+    def _ended(self) -> None:
+        """The helper has stopped, though nobody told it to."""
+        self._closed("lost")
+
+    def _try_again(self) -> None:
+        """Such as when the desktop's portal restarts. It has agreed already, so it won't ask."""
+        if not self._lost:  # said once, however often it is tried again
+            self._lost = True
+            log.warning("the desktop no longer passes on the keyboard key; trying again")
+        lost = self._key
+        timer = threading.Timer(_RETRY_SECONDS, lambda: self._lost and self._key == lost and self._use(lost, ask=False))
+        timer.daemon = True
+        timer.start()

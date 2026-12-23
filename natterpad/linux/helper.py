@@ -34,11 +34,13 @@ def _environment() -> dict[str, str]:
 class Helper:
     """Sends from its own thread, so that a helper in trouble can never hold up dictation."""
 
-    def __init__(self, name: str, command: tuple[str, ...], on_answer: Callable[[str], None] | None = None) -> None:
-        """on_answer is called with each line that the helper prints, on a thread of its own."""
+    def __init__(self, name: str, command: tuple[str, ...], on_answer: Callable[[str], None] | None = None,
+                 on_end: Callable[[], None] = lambda: None) -> None:
+        """on_answer is called with each line that the helper prints, on a thread of its own, and on_end after them."""
         self._name = name
         self._command = command
         self._on_answer = on_answer
+        self._on_end = on_end
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
         self._failed_at: float | None = None
@@ -57,7 +59,7 @@ class Helper:
                 self._proc = self._launch()
             except OSError as err:
                 if self._failed_at is None:  # said once, however often it is tried again
-                    log.warning("the %s cannot be shown: %s", self._name, err)
+                    log.warning("the %s cannot be used: %s", self._name, err)
                 self._proc, self._failed_at = None, time.monotonic()
                 return False
             self._failed_at = None
@@ -96,6 +98,7 @@ class Helper:
         with contextlib.suppress(ValueError):  # closed, as the helper has ended
             for line in proc.stdout:
                 self._on_answer(line)
+        self._on_end()
 
     def _send(self) -> None:
         while True:

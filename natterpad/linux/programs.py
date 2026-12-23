@@ -8,7 +8,7 @@ from ..settings import SETTINGS, Setting
 from .helper import SYSTEM_PYTHON, script
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_ID = "io.github.sir_flynn.natterpad.stats"  # of the stats window
+APP_ID = "io.github.sir_flynn.natterpad"  # how the desktop knows the window and the talk key
 _WINDOW = script("stats_window.py")
 _DRAW = (str(ROOT / ".venv/bin/python"), "-m", "natterpad.linux.stats_picture")  # run in ROOT
 STATS_WINDOW = (*_WINDOW, APP_ID, "stats", *_DRAW)
@@ -30,9 +30,13 @@ def open_command(name: str, token: str, stay: bool = False) -> None:
     _open_terminal(token, "sh", "-c", _THEN_STAY if stay else _THEN_WAIT, "sh", str(ROOT / "run.sh"), name)
 
 
+def has_window() -> bool:
+    return not subprocess.run([SYSTEM_PYTHON, "-Ic", _HAS_GTK], stderr=subprocess.DEVNULL).returncode
+
+
 def open_window(page: str, token: str) -> None:
     """The stats or the settings. In a terminal where GTK is missing."""
-    if subprocess.run([SYSTEM_PYTHON, "-Ic", _HAS_GTK], stderr=subprocess.DEVNULL).returncode:
+    if not has_window():
         open_command(page, token, stay=page == "settings")
         return
     _launch(token, *_WINDOW, APP_ID, page, *_DRAW, folder=ROOT)

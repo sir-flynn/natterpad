@@ -46,7 +46,10 @@ class StateTest(unittest.TestCase):
         for state, look, text in (
                 (State(), Look.BUSY, "Loading the speech model"),
                 (State(loading=""), Look.BUSY, "Waiting for the keypad"),
+                (State(loading="", ready="Ready on the GPU", keyboard_key="F9"), Look.READY,
+                 "Ready on the GPU. Hold F9 to talk"),
                 (_READY, Look.READY, "Ready on the GPU"),
+                (_READY._replace(listening=True, microphone="Yeti"), Look.LISTENING, "Listening: Yeti"),
                 (_READY._replace(listening=True, loading="Loading"), Look.LISTENING, "Listening"),
                 (_READY._replace(listening=True, problem="No room"), Look.PROBLEM, "No room")):
             with self.subTest(look=look, text=text):
@@ -183,11 +186,11 @@ class HelperTrayTest(unittest.TestCase):
             self.assertIsNone(tray._proc)
 
     def test_the_microphone_shows(self):
-        for recording, news in ((mock.Mock(), dict(listening=True, problem="")),
+        for recording, news in ((mock.Mock(other_microphone=""), dict(listening=True, microphone="", problem="")),
                                 (None, dict(problem="AU05 microphone not available"))):
             tray = mock.Mock()
             with mock.patch("natterpad.linux.app.start_recording", return_value=recording):
-                self.assertIs(record(tray, TalkKeys()), recording)
+                self.assertIs(record(tray, TalkKeys(), mock.Mock()), recording)
             tray.change.assert_called_once_with(**news)
 
 

@@ -30,7 +30,9 @@ class State(NamedTuple):
     loading: str = "Loading the speech model"  # empty once that is done
     ready: str = "Ready"
     keypad: bool = False  # it is there
+    keyboard_key: str = ""  # the desktop's name for the one that uses another microphone, while that works
     listening: bool = False
+    microphone: str = ""  # the one that listens, if it isn't the keypad's
     problem: str = ""  # stays on show until the next key press
     battery: Battery | None = None
     update: Version | None = None
@@ -40,9 +42,11 @@ class State(NamedTuple):
         if self.problem:
             return Look.PROBLEM, self.problem
         if self.listening:
-            return Look.LISTENING, "Listening"
+            return Look.LISTENING, f"Listening: {self.microphone}" if self.microphone else "Listening"
         if self.loading:
             return Look.BUSY, self.loading
+        if self.keyboard_key and not self.keypad:
+            return Look.READY, f"{self.ready}. Hold {self.keyboard_key} to talk"
         if not self.keypad:
             return Look.BUSY, "Waiting for the keypad"
         return with_battery(Look.READY, self.battery), self.ready

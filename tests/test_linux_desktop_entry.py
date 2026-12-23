@@ -1,4 +1,4 @@
-"""The file that gives the stats window its icon, in a temporary home."""
+"""The file that tells the desktop who Natterpad is, in a temporary home."""
 import configparser
 import os
 import sys
@@ -37,6 +37,14 @@ class DesktopEntryTest(unittest.TestCase):
         with Image.open(entry["Icon"]) as icon:
             self.assertEqual(icon.size, (256, 256))
         self.assertEqual([path.name for path in self.path.parent.iterdir()], [self.path.name])
+
+    def test_the_one_of_older_versions_goes(self):
+        old = self.path.with_name("io.github.sir_flynn.natterpad.stats.desktop")
+        old.parent.mkdir(parents=True)
+        old.touch()
+        desktop_entry.add_entry()
+        self.assertTrue(self.path.exists())
+        self.assertFalse(old.exists())
 
     def test_it_is_written_again_only_when_something_changed(self):
         desktop_entry.add_entry()

@@ -11,6 +11,7 @@ from functools import partial
 from evdev import UInput
 from faster_whisper import WhisperModel
 
+from .. import consent
 from ..battery import ask
 from ..battery_monitor import BatteryMonitor
 from ..config import RESCAN_SECONDS, STALE_SECONDS
@@ -21,6 +22,7 @@ from ..popup import notice
 from ..popup_session import PopupDictation
 from ..recording import Recording
 from ..sessions import Sessions
+from ..settings import KEY_SETTINGS, NO_KEY, keyboard_key
 from ..settings_watch import MODEL_SETTINGS, values, watch
 from ..talk_keys import TalkKey, TalkKeys
 from ..talk_light import TalkLight
@@ -34,11 +36,13 @@ from . import service
 from .desktop_entry import add_entry
 from .focus import DesktopFocus
 from .instance import claim_instance
+from .keyboard_key import KeyboardKey
 from .keypad import Keypad, find_keyboard
 from .keypad_link import exchange
 from .model import load_model
 from .old_name import claim_old_instance
 from .popup import HelperPopup
+from .question import ask_once
 from .quiet_server import serve
 from .recorder import start_other_recording, start_recording
 from .tray import HelperTray
@@ -55,11 +59,20 @@ def wait_for_keyboard():
     return dev
 
 
-def record(tray: HelperTray, talk_keys: TalkKeys) -> Recording | None:
+def record(tray: HelperTray, talk_keys: TalkKeys, tell: Callable[[str], None]) -> Recording | None:
+    """tell shows the user something."""
     keypad = talk_keys.used is TalkKey.KEYPAD
-    recording = start_recording() if keypad else start_other_recording()
+    if not keypad and keyboard_key() == NO_KEY:  # it may just have been turned off
+        log.info("not recording, as keyboard-key is off")
+        return None
+    try:
+        recording = start_recording() if keypad else start_other_recording()
+    except consent.NewMicrophone as new:
+        tray.change(problem=str(new))
+        tell(str(new))
+        return None
     if recording:
-        tray.change(listening=True, problem="")
+        tray.change(listening=True, microphone=consent.shorten(recording.other_microphone), problem="")
     else:
         tray.change(problem=f"{'AU05 microphone' if keypad else 'Microphone'} not available")
     return recording
@@ -69,7 +82,7 @@ def make_sessions(jobs: queue.Queue, popup: HelperPopup, tray: HelperTray, talk_
                   stale_seconds: float) -> Sessions:
     focus = DesktopFocus()
     focus.window()  # the first answer is slow
-    parts = jobs, Typer(), focus, partial(record, tray, talk_keys), stale_seconds
+    parts = jobs, Typer(), focus, partial(record, tray, talk_keys, partial(say, popup)), stale_seconds
     return Sessions(Dictation(*parts), PopupDictation(*parts, popup), popup.start)
 
 
@@ -124,6 +137,7 @@ def follow_keypad(on_press: Callable[[], None], on_release: Callable[[], None], 
                             session.disturb, session.confirm)
             log.info("attached to %s", dev.path)
             tray.change(keypad=True)
+            consent.note_keypad()
             keypad.run()
         except OSError as err:
             log.warning("keypad lost: %s", err)
@@ -181,5 +195,10 @@ def main() -> None:
         if talk_keys.press(TalkKey.KEYPAD, session):
             talk_light.pressed()
 
+    keyboard = KeyboardKey(lambda: talk_keys.press(TalkKey.KEYBOARD, session),
+                           partial(release, TalkKey.KEYBOARD, talk_keys, session, tray), tray, partial(say, popup))
+    keyboard.start()
+    watch(KEY_SETTINGS, values(KEY_SETTINGS), keyboard.follow_setting)
     log.info("dictation ready, Natterpad %s", VERSION)
+    threading.Thread(target=ask_once, args=(partial(say, popup),), name="question", daemon=True).start()
     follow_keypad(press, partial(release, TalkKey.KEYPAD, talk_keys, session, tray), session, tray)
