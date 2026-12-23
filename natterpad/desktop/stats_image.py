@@ -40,7 +40,7 @@ HOUR_COLUMNS = _column_areas(_LEFT, _HOURS_TOP, _HOURS_BASE, 24)
 def draw_stats(data: dict, today: date, fonts: Fonts, scale: float) -> Image.Image:
     days, wpm = data["days"], data["wpm"]
     if not days:
-        return draw_message("No stats yet", "Hold the mic key and say something, then look here again.", fonts, scale)
+        return draw_message("No stats yet", "Hold your talk key and say something, then look here again.", fonts, scale)
     canvas = Canvas(WIDTH, HEIGHT, POND, fonts, scale)
     everything = total(days)
     _header(canvas, *facts.headline(everything, wpm))

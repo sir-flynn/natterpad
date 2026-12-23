@@ -8,7 +8,7 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import settings, stats
+from natterpad import consent, settings, stats
 from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
@@ -24,6 +24,9 @@ class PagesTest(unittest.TestCase):
         self.path, self.stats = Path(folder.name, "settings.json"), Path(folder.name, "stats.json")
         for patcher in (mock.patch.object(settings, "settings_file", lambda: self.path),
                         mock.patch.object(stats_screen, "with_live", lambda data, _now: data),
+                        mock.patch.object(settings, "config_dir", lambda: self.path.parent),
+                        mock.patch.object(consent, "_used_before", lambda: False),
+                        mock.patch.object(settings_image, "is_connected", lambda: self.keypad),
                         mock.patch.object(stats_watch, "settings_file", lambda: self.path),
                         mock.patch.object(stats_watch, "STATS_FILE", self.stats),
                         mock.patch.object(typing_speed.stats, "load", lambda path=self.stats: _LOAD(path)),
@@ -34,6 +37,7 @@ class PagesTest(unittest.TestCase):
                                           lambda _self, size, _bold: ImageFont.load_default(size))):
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.keypad = True
 
     def actions(self, page):
         return [click.action for click in draw_page(page, None, 1.0).clicks]
@@ -154,6 +158,52 @@ class PagesTest(unittest.TestCase):
             draw_page(Page.SETTINGS, None, 1.0)
             row = next(call.args[0] for call in hint.call_args_list if call.args[0].setting == "gpu-sleep")
         self.assertEqual(settings_image._hint(row, False), "now set to 10")
+
+    def text(self, page):
+        return draw_page(page, None, 1.0).text
+
+    def test_the_question_is_answered_with_a_click(self):
+        for answer, key, title in (("yes", "F9", "Hold F9 to talk"), ("no", "none", "Only a Vibe Key is recorded")):
+            consent.microphone_file().unlink(missing_ok=True)
+            self.path.unlink(missing_ok=True)
+            self.assertTrue(consent.offer(consent.Microphone("yeti", "Yeti")))
+            self.assertIn("No Vibe Key found. Use Yeti while you hold F9?", self.text(Page.QUESTION))
+            watch = stats_watch.StatsWatch(None, 1.0, Page.QUESTION, None)
+            area = next(click.area for click in watch.draw().clicks if click.action == ("answer", answer))
+            for key_press in "\r \x1b":
+                self.assertFalse(watch.key(key_press), "a key is never an answer")
+            self.assertEqual(settings.keyboard_key(), "none")
+            watch.click(area[0] + 1, area[1] + 1)
+            self.assertEqual(settings.keyboard_key(), key)
+            watch.newer()
+            watch._drawing.join(10)
+            self.assertIn(title, watch.newer().text)
+            self.assertFalse([action for action in self.actions(Page.QUESTION) if action[0] == "answer"])
+
+    def test_the_question_has_no_tab(self):
+        self.assertNotIn(("page", "question"), [action for page in Page for action in self.actions(page)])
+
+    def test_the_settings_say_what_a_missing_keypad_changes(self):
+        self.assertNotIn("No keypad connected", self.text(Page.SETTINGS))
+        before = self.actions(Page.SETTINGS)
+        self.keypad = False
+        self.assertIn("No keypad connected", self.text(Page.SETTINGS))
+        self.assertEqual(self.actions(Page.SETTINGS), before, "it can be plugged in later")
+
+    def test_the_keyboard_key_says_what_it_hears(self):
+        self.assertIn("Off, to use another microphone", self.text(Page.SETTINGS))
+        settings.change("keyboard-key", "F7")
+        self.assertIn("F7, hold it once to see which microphone", self.text(Page.SETTINGS))
+        with self.assertRaises(consent.NewMicrophone):
+            consent.check(consent.Microphone("yeti", "Yeti " * 20))
+        self.assertIn("F7, hears Yeti Yeti", self.text(Page.SETTINGS))
+        consent.note_shortcut("F7", "Ctrl+J")
+        self.assertIn("F7, your desktop uses Ctrl+J", self.text(Page.SETTINGS))
+
+    def test_a_key_with_another_job_is_not_offered(self):
+        settings.change("cancel-key", "F8")
+        self.assertNotIn(("set", "keyboard-key", "F8"), self.actions(Page.SETTINGS))
+        self.assertIn(("set", "keyboard-key", "F9"), self.actions(Page.SETTINGS))
 
     def test_a_double_click_opens_one_terminal(self):
         opened = []

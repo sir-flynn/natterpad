@@ -1,4 +1,4 @@
-"""The parts of the window that do something when they are clicked, and the two tabs, which are on every page."""
+"""The parts of the window that do something when they are clicked, and the tabs, which are on every page."""
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -17,21 +17,25 @@ class Page(StrEnum):
     STATS = "stats"
     MIND = "mind"
     SETTINGS = "settings"
+    QUESTION = "question"  # which has no tab, as it is asked only once
+
+
+_TABS = (Page.STATS, Page.MIND, Page.SETTINGS)
 
 
 class Click(NamedTuple):
-    """The first part of the action is "page", "set", "typing", "ask", "feel" or "open". The window itself does "ask":
-    it lets the user type what belongs there.
+    """The first part of the action is "page", "set", "typing", "ask", "feel", "answer" or "open".
+    The window itself does "ask": it lets the user type what belongs there.
     """
     area: Area
     action: tuple[str, ...]
 
 
 def draw_tabs(canvas: Canvas, current: Page) -> list[Click]:
-    left = _RIGHT - len(Page) * _TAB - 2 * _RIM
+    left = _RIGHT - len(_TABS) * _TAB - 2 * _RIM
     canvas.box(left, _TOP, _RIGHT, _BOTTOM, REED, 18)
     clicks = []
-    for number, page in enumerate(Page):
+    for number, page in enumerate(_TABS):
         x = left + _RIM + number * _TAB
         area = (x, _TOP + _RIM, x + _TAB, _BOTTOM - _RIM)
         if page is current:

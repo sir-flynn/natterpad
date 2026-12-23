@@ -19,6 +19,10 @@ def exchange(report: bytes, read: Callable[[bytes], Answer | None]) -> Answer | 
         return _exchange(report, read)
 
 
+def is_connected() -> bool:
+    return _find(_HIDRAW) is not None
+
+
 def _exchange(report: bytes, read: Callable[[bytes], Answer | None]) -> Answer | None:
     path = _find(_HIDRAW)
     if path is None:

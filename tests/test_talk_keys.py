@@ -1,10 +1,13 @@
 """Which key owns a phrase, and which microphone it opens."""
 import queue
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from natterpad import consent
 from natterpad.config import OTHER_MAX_RECORDING_SECONDS
 from natterpad.talk_keys import TalkKey, TalkKeys
 
@@ -88,6 +91,16 @@ class EngineTest(unittest.TestCase):
         chosen = mock.patch.object(engine, "keyboard_key", return_value="F9")
         chosen.start()
         self.addCleanup(chosen.stop)
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        folder = mock.patch.object(consent.settings, "config_dir", return_value=Path(home.name))
+        folder.start()
+        self.addCleanup(folder.stop)
+        self.agree(_HEADSET)
+
+    def agree(self, name):
+        with self.assertRaises(consent.NewMicrophone):
+            consent.check(consent.Microphone(name, name))
 
     def record(self):
         recording = self.engine._record()
@@ -122,6 +135,7 @@ class EngineTest(unittest.TestCase):
 
     def test_a_very_long_name_still_fits_the_icon(self):
         _SOUND.names = ["Headset " * 40]
+        self.agree(_SOUND.names[0])
         with self.assertLogs("natterpad.desktop.microphone", "INFO"):
             self.engine._act(Action.KEYBOARD_PRESS)
         self.assertLess(len("Natterpad: " + self.status.show.call_args.args[1]), 128, "all that Windows has room for")
@@ -130,6 +144,12 @@ class EngineTest(unittest.TestCase):
         with self.assertLogs("natterpad.desktop.microphone", "INFO"):
             _SOUND._initialize.side_effect = lambda: _SOUND.names.append("New headset")
             self.addCleanup(setattr, _SOUND._initialize, "side_effect", None)
+            self.engine._act(Action.KEYBOARD_PRESS)
+            self.assertEqual(self.opened(), [])
+            new = "Now using New headset. Hold again to talk."
+            self.status.tell.assert_called_once_with(new)
+            self.assertIn(new, self.status.show.call_args.args)
+            _SOUND._initialize.side_effect = None
             self.engine._act(Action.KEYBOARD_PRESS)
         self.assertEqual(self.opened(), ["New headset"])
 
@@ -169,7 +189,6 @@ class EngineTest(unittest.TestCase):
                         break
                 self.assertEqual(self.session.listening, listening)
 
-
     def test_a_key_that_was_turned_off_opens_nothing_even_if_it_still_arrives(self):
         for busy in (False, True):  # an earlier phrase keeps the old keys, and so does a key that can't be changed
             self.session.busy = busy
@@ -177,6 +196,24 @@ class EngineTest(unittest.TestCase):
                     self.assertLogs("natterpad.desktop.engine", "INFO"):
                 self.engine._act(Action.KEYBOARD_PRESS)
                 self.assertFalse(self.session.listening)
+        self.assertEqual(self.opened(), [])
+
+    def ask(self, key="none"):
+        """Start as somebody new, and return the microphone they are asked about."""
+        consent.microphone_file().unlink(missing_ok=True)
+        self.status.ask.reset_mock()
+        with mock.patch.object(engine, "keyboard_key", return_value=key), \
+                mock.patch.object(consent, "_used_before", return_value=False):
+            self.engine._ask_once()
+        self.assertEqual(self.status.ask.called, bool(consent.offered()))
+        return consent.offered()
+
+    def test_only_somebody_without_a_keypad_is_asked(self):
+        self.assertEqual(self.ask(), (_HEADSET, _HEADSET))
+        _SOUND.names = [_AU05, _HEADSET]
+        self.assertIsNone(self.ask())
+        _SOUND.names = ["Stereo Mix"]
+        self.assertIsNone(self.ask())
         self.assertEqual(self.opened(), [])
 
     def test_what_the_speakers_play_is_never_the_microphone(self):

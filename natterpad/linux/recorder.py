@@ -9,8 +9,9 @@ from collections.abc import Callable
 from functools import cache, partial
 
 from ..config import SAMPLE_RATE
+from ..consent import check
 from ..recording import Recording
-from .default_microphone import find_default_node
+from .default_microphone import find_default
 
 log = logging.getLogger(__name__)
 
@@ -74,13 +75,17 @@ class PipeWireSource:
 
 
 def start_other_recording() -> Recording | None:
-    """From the microphone in the desktop's settings. Its name can hold a person's, so it is never logged."""
-    node = find_default_node()
-    if not node:
+    """From the microphone in the desktop's settings. Its name can hold a person's, so it is never logged.
+
+    Raises NewMicrophone, and opens nothing, if the user doesn't know yet that it is this one.
+    """
+    microphone = find_default()
+    if not microphone:
         log.warning("no other microphone present; not recording")
         return None
+    check(microphone)
     log.info("recording from another microphone")
-    return Recording(partial(PipeWireSource, node), keypad=False)
+    return Recording(partial(PipeWireSource, microphone.id), microphone.name)
 
 
 def start_recording() -> Recording | None:

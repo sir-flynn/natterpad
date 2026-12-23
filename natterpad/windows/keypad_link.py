@@ -15,6 +15,10 @@ def exchange(report: bytes, read: Callable[[bytes], Answer | None]) -> Answer | 
         return _exchange(report, read)
 
 
+def is_connected() -> bool:
+    return bool(hid.enumerate(VENDOR_ID, PRODUCT_ID))
+
+
 def _exchange(report: bytes, read: Callable[[bytes], Answer | None]) -> Answer | None:
     path = next((entry["path"] for entry in hid.enumerate(VENDOR_ID, PRODUCT_ID)
                  if entry["usage_page"] == USAGE_PAGE), None)

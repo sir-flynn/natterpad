@@ -3,8 +3,10 @@ from typing import NamedTuple
 
 from PIL import Image
 
+from .. import consent
+from ..connected import is_connected
 from ..palette import GRASS, POND, QUIET, REED, STRIPE, THROAT
-from ..settings import SETTINGS, get, overridden
+from ..settings import MACOS, NO_KEY, SETTINGS, WINDOWS, get, overridden
 from ..version import VERSION
 from .artwork import toad
 from .canvas import Canvas, Fonts
@@ -17,8 +19,9 @@ _EDGE, _GAP, _PAD = 22, 14, 18
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _TOP, _HEAD, _ROW = 120, 44, 44
 _TYPING = "My own typing speed"
-_RIGHT_COLUMN = "Natterpad"  # the first panel there
-ADVANCED = (WIDTH - _EDGE - 134, HEIGHT - 48, WIDTH - _EDGE, HEIGHT - 20)  # opens a terminal, for all of them
+_KEYPAD, _RIGHT_COLUMN = "Keypad", "Natterpad"  # the second is the first panel there
+_NO_KEYPAD = "no keypad connected"
+_LONGEST = 30  # characters of a microphone's name that fit under its key
 
 
 class Row(NamedTuple):
@@ -41,7 +44,7 @@ _PANELS = (
         Row("typing-speed", "Typing speed", "fast may lose letters in slow apps", (("normal", "Normal"),
                                                                                      ("fast", "Fast"))),
     )),
-    ("Keypad", (
+    (_KEYPAD, (
         Row("lights", "Lights", "of the keys and the dial", (("on", "On"), ("keys", "When used"), ("off", "Off"))),
         Row("light-level", "Brightness", "max uses more battery", (("low", "Low"), ("high", "High"), ("max", "Max"))),
         Row("talk-light", "Brighter while I talk", "may wear the keypad's memory in time", _SWITCH),
@@ -56,6 +59,8 @@ _PANELS = (
         Row("tray", "Toad in the top bar", "this icon", _SWITCH),
     )),
 )
+_KEYBOARD = Row("keyboard-key", "Hold to talk on my keyboard", "to use another microphone",
+                ((NO_KEY, "Off"), ("F8", "F8"), ("F9", "F9"), ("F10", "F10")))
 
 
 def draw_settings(fonts: Fonts, scale: float, problem: str, typed: str | None) -> tuple[Image.Image, str, list[Click]]:
@@ -69,6 +74,7 @@ def draw_settings(fonts: Fonts, scale: float, problem: str, typed: str | None) -
     canvas.text(_EDGE + 97, 88, problem or f"Changes work at once. This is Natterpad {VERSION}.", 16,
                 STRIPE if problem else QUIET)
     clicks: list[Click] = []
+    keypad = is_connected()
     left, top = _EDGE, _TOP
     for title, rows in _PANELS:
         rows = _here(rows)
@@ -76,12 +82,10 @@ def draw_settings(fonts: Fonts, scale: float, problem: str, typed: str | None) -
             continue
         if title == _RIGHT_COLUMN:
             left, top = _EDGE + _PANEL + _GAP, _TOP
-        clicks += _panel(canvas, left, top, title, rows)
+        clicks += _panel(canvas, left, top, title, rows, _NO_KEYPAD if title == _KEYPAD and not keypad else "")
         top += _HEAD + len(rows) * _ROW + 8 + _GAP
-    clicks += _more(canvas, left, top, typed)
-    canvas.text(ADVANCED[2] - 4, (ADVANCED[1] + ADVANCED[3]) / 2, "Advanced settings", 13, QUIET, align="r")
-    clicks.append(Click(ADVANCED, ("open", "settings")))
-    return canvas.image, "\n".join([*([problem] if problem else []), _as_text()]), clicks
+    clicks += _more(canvas, left, top, typed, keypad)
+    return canvas.image, "\n".join([*([problem] if problem else []), _as_text(keypad)]), clicks
 
 
 def _here(rows: tuple[Row, ...]) -> list[Row]:
@@ -99,16 +103,21 @@ def _allowed(setting: str, value: str) -> bool:
     return True
 
 
-def _as_text() -> str:
+def _as_text(keypad: bool) -> str:
     lines = [f"{row.label}: {dict(row.choices).get(get(row.setting), get(row.setting))}"
              for _, rows in _PANELS for row in _here(rows)]
     title = f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal."
-    return "\n".join([title, *lines, f"{_TYPING}: {typing_speed()}"])
+    keyboard = get(_KEYBOARD.setting)
+    return "\n".join([title, *([] if keypad else [_NO_KEYPAD.capitalize()]), *lines,
+                      f"{_KEYBOARD.label}: {dict(_KEYBOARD.choices).get(keyboard, keyboard)}, {_keyboard_hint(False)}",
+                      f"{_TYPING}: {typing_speed()}"])
 
 
-def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row]) -> list[Click]:
+def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row], beside: str) -> list[Click]:
     canvas.box(left, top, left + _PANEL, top + _HEAD + len(rows) * _ROW + 8, REED, 12)
     canvas.text(left + _PAD, top + 24, title, 15, THROAT, bold=True)
+    if beside:
+        canvas.text(left + _PANEL - _PAD, top + 24, beside, 12, STRIPE, align="r")
     clicks: list[Click] = []
     for number, row in enumerate(rows):
         middle = top + _HEAD + (number + 0.5) * _ROW
@@ -135,19 +144,45 @@ def _choices(canvas: Canvas, right: float, middle: float, row: Row, fixed: bool)
         for value, name in row.choices], POND, fixed)
 
 
-def _more(canvas: Canvas, left: float, top: float, typed: str | None) -> list[Click]:
-    canvas.box(left, top, left + _PANEL, top + 174, REED, 12)
+def _keyboard_hint(fixed: bool) -> str:
+    key, asked = get(_KEYBOARD.setting), consent.shortcut()
+    if fixed or key == NO_KEY:
+        return _hint(_KEYBOARD, fixed)
+    if asked and asked[1] and asked[0] == key != asked[1]:  # another one was picked in the desktop's own window
+        return f"your desktop uses {asked[1]}"[:_LONGEST + 10]
+    if microphone := consent.agreed():
+        name = microphone.name
+        return f"hears {name if len(name) <= _LONGEST else name[:_LONGEST - 1] + '…'}"
+    return "hold it once to see which microphone"
+
+
+def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bool) -> list[Click]:
+    """The keys, and what else is changed in a way of its own."""
+    right = left + _PANEL - _PAD
+    canvas.box(left, top, left + _PANEL, top + 220, REED, 12)
     canvas.text(left + _PAD, top + 24, "More", 15, THROAT, bold=True)
-    for number, (label, key) in enumerate((("Hold to talk", "talk-key"), ("Delete the last word", "cancel-key"))):
+    for number, (label, key, keypad_only) in enumerate((
+            ("Hold to talk on the keypad", "talk-key", True),
+            ("Delete the last word", "cancel-key", not (WINDOWS or MACOS)))):  # those can't tell keyboards apart
         middle = top + 58 + number * 28
-        canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 14, GRASS)
+        canvas.line(left + _PAD, right, middle - 14, GRASS)
         canvas.text(left + _PAD, middle, label, 14, THROAT)
-        canvas.text(left + _PANEL - _PAD, middle, get(key), 14, THROAT, bold=True, align="r")
-    middle = top + 115
-    canvas.line(left + _PAD, left + _PANEL - _PAD, middle - 15, GRASS)
+        missing = keypad_only and not keypad
+        canvas.text(right, middle, f"{_NO_KEYPAD}, {get(key)}" if missing else get(key), 12 if missing else 14,
+                    STRIPE if missing else THROAT, bold=not missing, align="r")
+    middle, fixed = top + 122, overridden(_KEYBOARD.setting)
+    canvas.line(left + _PAD, right, middle - 22, GRASS)
+    canvas.text(left + _PAD, middle - 9, _KEYBOARD.label, 14, THROAT)
+    canvas.text(left + _PAD, middle + 10, _keyboard_hint(fixed), 12, QUIET)
+    free = tuple(choice for choice in _KEYBOARD.choices if choice[0] not in (get("talk-key"), get("cancel-key")))
+    clicks = _choices(canvas, right, middle, _KEYBOARD._replace(choices=free), fixed)
+    middle = top + 160
+    canvas.line(left + _PAD, right, middle - 16, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
-    clicks = draw_typing_speed(canvas, left + _PANEL - _PAD, middle, typed)
-    names = (left + _PAD, top + 136, left + _PAD + 134, top + 164)
+    clicks += draw_typing_speed(canvas, right, middle, typed)
+    names = (left + _PAD, top + 182, left + _PAD + 134, top + 210)
     canvas.box(*names, GRASS, 14)
-    canvas.text((names[0] + names[2]) / 2, top + 150, "Edit my names", 13, THROAT, bold=True, align="m")
-    return [*clicks, Click(names, ("open", "names"))]
+    canvas.text((names[0] + names[2]) / 2, top + 196, "Edit my names", 13, THROAT, bold=True, align="m")
+    advanced = (right - 130, top + 182, right, top + 210)  # opens a terminal, for all of the settings
+    canvas.text(right, top + 196, "Advanced settings", 13, QUIET, align="r")
+    return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]

@@ -18,7 +18,8 @@ MACOS = sys.platform == "darwin"
 _LAST_F_KEY = 20 if MACOS else 24
 _OTHER_KEYS = (("Insert",) if MACOS else ("Pause", "ScrollLock", "Insert") if WINDOWS
                else ("Pause", "ScrollLock", "Insert", "Escape", "PrintScreen"))
-KEYS = (*(f"F{number}" for number in range(1, _LAST_F_KEY + 1)), *_OTHER_KEYS)
+_KEYBOARD_KEYS = tuple(key for key in _OTHER_KEYS if key not in ("Escape", "PrintScreen"))  # other apps need those
+_F_KEYS = tuple(f"F{number}" for number in range(1, _LAST_F_KEY + 1))
 NO_KEY = "none"
 _KEYPAD_KEYS = ("F13", "F14")  # its buttons send these, whatever job they are given here
 KEY_SETTINGS = ("talk-key", "cancel-key", "keyboard-key")
@@ -49,17 +50,18 @@ def _one_of(*choices: str) -> Callable[[str], str]:
     return parse
 
 
-def _key(*extra: str) -> Callable[[str], str]:
+def _key(*others: str) -> Callable[[str], str]:
+    """An F key, or one of these."""
     def parse(value: str) -> str:
         try:
-            return _one_of(*KEYS, *extra)(value)
+            return _one_of(*_F_KEYS, *others)(value)
         except ValueError:
-            raise ValueError(f"choose F1 to F{_LAST_F_KEY}, {', '.join([*_OTHER_KEYS, *extra])}") from None
+            raise ValueError(f"choose {_F_KEYS[0]} to {_F_KEYS[-1]}, {', '.join(others)}") from None
     return parse
 
 
 def _keyboard_key(value: str) -> str:
-    value = _key(NO_KEY)(value)
+    value = _key(*_KEYBOARD_KEYS, NO_KEY)(value)
     if value in _KEYPAD_KEYS:
         raise ValueError(f"the keypad sends {value}, and it must not open another microphone. Choose another key")
     return value
@@ -107,8 +109,10 @@ class Setting:
 
 AUTOMATIC = "automatic"
 SETTINGS = {
-    "talk-key": Setting("F13", _key(), "hold this key to dictate"),
-    "cancel-key": Setting("F14", _key(NO_KEY), "press this key to delete the previous word"),
+    "talk-key": Setting("F13", _key(*_OTHER_KEYS), "hold this key to dictate"),
+    "cancel-key": Setting("F14", _key(*_OTHER_KEYS, NO_KEY), "press this key to delete the previous word"),
+    # Until the user chooses a key here, no microphone but the keypad's can be opened.
+    "keyboard-key": Setting(NO_KEY, _keyboard_key, "hold this key to dictate into the computer's own microphone"),
     "correction": Setting("on", _switch, "check each phrase again when the key is released"),
     "display": Setting("live" if MACOS else "popup", _display, "live types as you talk" if MACOS
                        else "popup shows words first, live types as you talk"),
@@ -123,10 +127,6 @@ SETTINGS = {
     "gpu-sleep": Setting("5", _minutes, "minutes without dictation until GPU memory is freed, or off"),
 }
 
-# Until the user chooses a key here, no microphone but the keypad's can be opened.
-_KEYBOARD_KEY = Setting(NO_KEY, _keyboard_key, "hold this key to dictate into the computer's own microphone")
-if WINDOWS or MACOS:
-    SETTINGS["keyboard-key"] = _KEYBOARD_KEY
 if not MACOS:  # the Mac app can't talk to the keypad yet, or tell its dial from other arrow keys
     SETTINGS["lights"] = Setting("on", _one_of("on", "keys", OFF, UNCHANGED),
                                  "on, off, keys to light each key only when it is used, or unchanged")
@@ -237,7 +237,7 @@ def _read() -> dict:
 
 
 def _check_keys(changed: str, data: dict) -> None:
-    used = {name: _usable(name, data.get(name)) or SETTINGS[name].default for name in KEY_SETTINGS if name in SETTINGS}
+    used = {name: _usable(name, data.get(name)) or SETTINGS[name].default for name in KEY_SETTINGS}
     key = used.pop(changed, NO_KEY)
     for name, other in used.items():
         if key == other != NO_KEY:

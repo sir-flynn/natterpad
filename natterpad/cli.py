@@ -5,6 +5,7 @@ import sys
 
 from . import names, report, settings
 from .battery import ask
+from .connected import is_connected
 from .settings_watch import MODEL_SETTINGS
 from .terminal import Pen, use_colour
 from .updates.errors import UpdateError
@@ -22,6 +23,10 @@ else:
     from .linux.keypad_link import exchange
     from .linux.control import restart
     from .linux.update import update
+
+# Without the keypad these do nothing. Elsewhere than on Linux, any keyboard can send its keys.
+_KEYPAD_ONLY = ("talk-key", "lights", "light-level", "talk-light", "dial",
+                *(("cancel-key",) if sys.platform == "linux" else ()))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -70,13 +75,15 @@ def _settings_help() -> str:
 def _show_settings() -> None:
     """Every setting, with the changed ones standing out."""
     pen = Pen(use_colour())
+    keypad = is_connected()
     print()
     for name, item in settings.SETTINGS.items():
         value = settings.get(name)
         shown = value if value == item.default else pen.mark(value)
         gap = " " * (12 - len(value))
         source = f"  (from {item.variable(name)})" if settings.overridden(name) else ""
-        print(f"  {pen.strong(f'{name:<14}')}{shown}{gap}{pen.quiet(item.help + source)}")
+        missing = "  (no keypad connected)" if name in _KEYPAD_ONLY and not keypad else ""
+        print(f"  {pen.strong(f'{name:<14}')}{shown}{gap}{pen.quiet(item.help + source + missing)}")
     print("\n  Change one with: natterpad settings set talk-key F15\n")
 
 
@@ -96,6 +103,8 @@ def _set(options: argparse.Namespace) -> None:
     if settings.overridden(options.name):
         variable = settings.Setting.variable(options.name)
         print(f"It has no effect while the environment variable {variable} is set.")
+    elif options.name == "keyboard-key" and value != settings.NO_KEY and sys.platform == "linux":
+        print("Your desktop now asks whether Natterpad may use this key.")
 
 
 def _reset(options: argparse.Namespace) -> None:

@@ -82,6 +82,9 @@ class MenuBar:
     def tell(self, text: str) -> None:
         notify(text)
 
+    def ask(self) -> None:
+        AppHelper.callAfter(self._window.open, Page.QUESTION)
+
     def quit(self) -> None:
         self._on_quit()
 

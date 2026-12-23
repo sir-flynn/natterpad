@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 import sounddevice as sd
 
+from .. import consent
 from ..config import SAMPLE_RATE, TAIL_SECONDS
 from ..recording import Recording
 from .devices import MICROPHONE, find_default, find_input
@@ -67,7 +68,10 @@ class Microphone:
         self._refresh()
 
     def start_other_recording(self) -> Recording | None:
-        """From the microphone chosen in the system's settings now, so the list of them must be fresh."""
+        """From the microphone chosen in the system's settings now, so the list of them must be fresh.
+
+        Raises NewMicrophone, and opens nothing, if the user doesn't know yet that it is this one.
+        """
         began = time.monotonic()
         if self._source and not self._source.closed.wait(0 if self.other_name else _CLOSING_SECONDS):
             log.info("the last phrase is still ending, so the microphones are not listed again")
@@ -77,14 +81,28 @@ class Microphone:
         if device is None:
             log.warning("no other microphone available; not recording")
             return None
+        name = sd.query_devices(device)["name"]
+        consent.check(consent.Microphone(name, name))
+        self.other_name = name
         try:
-            self.other_name = sd.query_devices(device)["name"]
-            recording = Recording(partial(self._open, device), keypad=False)
+            recording = Recording(partial(self._open, device), name)
             log.info("recording from another microphone, open after %.0f ms", 1000 * (time.monotonic() - began))
             return recording
         except sd.PortAudioError as err:
             log.warning("cannot open the other microphone: %s", err)
             return None
+
+    def default(self) -> consent.Microphone | None:
+        """The one that start_other_recording would use, as last listed."""
+        device = self._find_default()
+        if device is None:
+            return None
+        name = sd.query_devices(device)["name"]
+        return consent.Microphone(name, name)
+
+    def has_keypad(self) -> bool:
+        """Whether the AU05 was there when they were last listed."""
+        return self._find() is not None
 
     def start_recording(self) -> Recording | None:
         for attempt in ("known devices", "fresh devices"):

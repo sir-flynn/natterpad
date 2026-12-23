@@ -113,6 +113,9 @@ class Tray:
             except Exception:
                 log.exception("could not show a notification")
 
+    def ask(self) -> None:
+        self._window.open(Page.QUESTION)
+
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""
         if self._shown[0] is Look.LISTENING:

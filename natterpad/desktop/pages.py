@@ -5,9 +5,10 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import settings, stats
+from .. import consent, settings, stats
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
+from .question_image import draw_question
 from .settings_image import draw_settings
 from .stats_screen import draw_mind_saved, draw_saved
 from .stats_tips import Tip
@@ -34,6 +35,7 @@ def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "", typed: 
         clicks = []
     else:
         picture, text, clicks = (draw_mind_saved(fonts, scale, problem) if page is Page.MIND
+                                 else draw_question(fonts, scale, problem) if page is Page.QUESTION
                                  else draw_settings(fonts, scale, problem, typed))
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
@@ -53,6 +55,10 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
                 return change_typing_speed(change)
             case "feel", feeling:
                 stats.remember_feeling(int(feeling))
+            case "answer", "yes":
+                consent.accept()
+            case "answer", _:
+                consent.decline()
             case "open", what:
                 open_file(what)
     except ValueError as err:

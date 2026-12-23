@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from faster_whisper import WhisperModel
 
+from .. import consent
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
@@ -30,7 +31,6 @@ from .typer import RememberingTyper
 log = logging.getLogger(__name__)
 
 _ENTER_WAIT = 1.0
-_NAME_LENGTH = 80  # of a microphone, as Windows refuses a long text beside its icon
 _KEYBOARD = (Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE)
 
 
@@ -122,6 +122,20 @@ class Engine(ABC):
         watch(MODEL_SETTINGS, loading, self._change_model)
         log.info("dictation ready, Natterpad %s", VERSION)
         self._status.show(Look.READY, self._ready_text, notify=True)
+        try:
+            self._ask_once()
+        except Exception:  # dictation works without it
+            log.exception("could not look for another microphone")
+
+    def _ask_once(self) -> None:
+        """Without a keypad, offer the computer's own microphone, on the thread that records."""
+        if keyboard_key() == NO_KEY:
+            consent.forget()
+        self._microphone.prepare()  # as it may have been plugged in while the speech model was loading
+        if self._microphone.has_keypad():
+            consent.note_keypad()
+        elif (microphone := self._microphone.default()) and consent.offer(microphone):
+            self._status.ask()
 
     def _make_live(self, jobs: queue.Queue, stale_seconds: float) -> Dictation:
         return Dictation(jobs, self._typer, self._focus, self._record, stale_seconds)
@@ -136,6 +150,8 @@ class Engine(ABC):
             if keyboard_key() == NO_KEY:  # it may have been turned off to stop this very recording
                 self._actions.put(Action.KEYBOARD_RELEASE)
             return False
+        if keyboard_key() == NO_KEY:
+            consent.forget()
         try:
             self._change_keys()
         except StartError as err:
@@ -219,8 +235,15 @@ class Engine(ABC):
         if not keypad and keyboard_key() == NO_KEY:  # the system may still send it, if the keys couldn't be changed
             log.info("not recording, as keyboard-key is off")
             return None
-        recording = self._microphone.start_recording() if keypad else self._microphone.start_other_recording()
+        try:
+            recording = self._microphone.start_recording() if keypad else self._microphone.start_other_recording()
+        except consent.NewMicrophone as new:
+            self._status.show(Look.PROBLEM, str(new))
+            self._status.tell(str(new))
+            return None
         if recording:
+            if keypad:
+                consent.note_keypad()
             self._show_listening()
         else:
             name = "AU05 microphone" if keypad else "Microphone"
@@ -229,7 +252,7 @@ class Engine(ABC):
 
     def _show_listening(self) -> None:
         """Says which microphone it is, unless it is the keypad's."""
-        name = self._microphone.other_name[:_NAME_LENGTH]
+        name = consent.shorten(self._microphone.other_name)
         self._status.show(Look.LISTENING, f"Listening: {name}" if name else "Listening")
 
     def _release(self) -> None:

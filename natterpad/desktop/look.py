@@ -29,5 +29,11 @@ class Status(Protocol):
 
     def show_progress(self, text: str) -> None: ...
 
+    def tell(self, text: str) -> None:
+        """In a notification."""
+
+    def ask(self) -> None:
+        """Open the window with the question about another microphone."""
+
     def finish_listening(self, text: str) -> None:
         """Leaves a problem on show until the next key press."""

@@ -9,8 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from natterpad import consent
 from natterpad.config import OTHER_MAX_RECORDING_SECONDS
-from natterpad.linux import recorder
+from natterpad.linux import default_microphone, recorder
 
 _OLD = """#!/bin/sh
 case "$*" in
@@ -34,12 +35,12 @@ head -c 3200 /dev/zero | tr '\\0' s; exec sleep 30
 _BROKEN = """#!/bin/sh
 [ "$*" = --help ] || echo "error: no such target" >&2
 """
-_MIC = "alsa_input.headset"
+_MIC, _NAME = "alsa_input.headset", "Headset of Somebody"
 
 
 def _dump(default, media_class="Audio/Source", device_class="sound"):
     """What pw-dump says about one input, and about which is the default."""
-    props = {"node.name": _MIC, "media.class": media_class, "device.class": device_class}
+    props = {"node.name": _MIC, "node.description": _NAME, "media.class": media_class, "device.class": device_class}
     things = [{"type": "PipeWire:Interface:Metadata", "metadata": [
                   {"key": "default.configured.audio.source", "value": {"name": "alsa_input.unplugged"}},
                   {"key": "default.audio.source", "value": {"name": default}}]},
@@ -63,6 +64,18 @@ class RecorderTest(unittest.TestCase):
         self.addCleanup(path.stop)
         recorder._raw_option.cache_clear()
         self.addCleanup(recorder._raw_option.cache_clear)
+
+    def agree(self):
+        """To the first microphone that is used from now on."""
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        folder = mock.patch.object(consent.settings, "config_dir", return_value=Path(home.name))
+        folder.start()
+        self.addCleanup(folder.stop)
+        with mock.patch.object(recorder, "PipeWireSource") as opened, self.assertRaises(consent.NewMicrophone) as news:
+            recorder.start_other_recording()
+        opened.assert_not_called()
+        self.assertEqual(str(news.exception), f"Now using {_NAME}. Hold again to talk.")
 
     def first_sound(self, script):
         self.install(script)
@@ -95,11 +108,12 @@ class RecorderTest(unittest.TestCase):
                                  (_dump("alsa_output.speakers.monitor"), None), ("#!/bin/sh\n", None)):
             with self.subTest(script):
                 self.install(script, "pw-dump")
-                self.assertEqual(recorder.find_default_node(), expected)
+                self.assertEqual(default_microphone.find_default(), expected and (_MIC, _NAME))
 
     def test_the_other_microphone_is_never_named_in_the_log(self):
         self.install(_dump(_MIC), "pw-dump")
         self.install(f'#!/bin/sh\n[ "$*" = --help ] || echo "error: no {_MIC}" >&2\n')
+        self.agree()
         with self.assertLogs(recorder.log, "INFO") as logs:
             rec = recorder.start_other_recording()
             self.addCleanup(rec.abort)
@@ -108,6 +122,7 @@ class RecorderTest(unittest.TestCase):
                          ["recording from another microphone",
                           "pw-record stopped by itself: error: no the microphone"])
         self.assertFalse(rec.keypad)
+        self.assertEqual(rec.other_microphone, _NAME)
         self.assertEqual(rec._limit.interval, OTHER_MAX_RECORDING_SECONDS)
 
     def test_the_keypad_key_never_opens_another_microphone(self):

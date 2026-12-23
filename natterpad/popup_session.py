@@ -8,6 +8,7 @@ from collections.abc import Callable
 from .changes import count_changed, mark_changes
 from .cleanup import append_words, drop_last_word
 from .config import RESUME_POLL, RESUME_SECONDS
+from .consent import shorten
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
 from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
@@ -24,7 +25,8 @@ _CHANGING = 1.0  # while the user changes app, none of them may report a window 
 _JUST_USED = 2.0  # nobody changes app without a key or the mouse, shortly before
 _PROMPT = 0.5  # hardly anybody presses the key and then changes window sooner than this
 _UNPLACED: Card = (Piece(" [Can't tell which window this is for]"),)
-_WAITING: Card = (Piece(" [Waiting for the window where you pressed the mic key]"),)
+_WAITING: Card = (Piece(" [Waiting for the window where you pressed the key]"),)
+_FAINT = 0.7  # as it is not something that was said
 _ENTER: Card = (Piece(" [Enter]"),)  # shown after a phrase that Confirm was pressed for
 _TELL_AFTER = 1.0  # waiting for less than this needs no explanation
 _REMEMBER = 120.0  # how long the end of what was typed may still be carried on
@@ -37,6 +39,8 @@ _Finished = tuple[Recording, Callable[[], None]]  # a corrected phrase, and what
 def _shown(rec: Recording) -> Card:
     if rec.unplaced:
         return rec.card + _UNPLACED
+    if rec.other_microphone and not rec.card and not rec.released:
+        return (Piece(f"Listening: {shorten(rec.other_microphone)}", shown=_FAINT),)
     words = fade(rec.card, len(rec.text[len(rec.screen):].split())) if rec.screen else rec.card
     if words and rec.confirm and not rec.cut_off:
         words += _ENTER

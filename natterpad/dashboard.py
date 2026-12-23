@@ -26,7 +26,7 @@ def render(data: dict, today: date, colour: bool = False) -> str:
         _hours(pen, data["hours"]),
         _details(pen, facts.phrases(everything), facts.habits(data, today)),
         [pen.quiet(f"Time saved assumes you type {wpm} words a minute. Change it with --wpm."),
-         pen.quiet("Dictating time is how long the mic key was held, pauses included.")],
+         pen.quiet("Dictating time is how long the talk key was held, pauses included.")],
     ]
     return "\n".join(["", *("\n".join([*(f"  {line}".rstrip() for line in section), ""]) for section in sections)])
 

@@ -96,7 +96,7 @@ class PopupSessionTest(unittest.TestCase):
         return SimpleNamespace(text="", fallback="", opening="", screen="", cuts=[], window=self.screen.focused,
                                unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False,
                                add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0,
-                               started_at=0.0, typed_at=0.0,
+                               started_at=0.0, typed_at=0.0, other_microphone="",
                                retyped=0, ready_at=0.0, expires_at=0.0, card=(),
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
@@ -504,7 +504,7 @@ class PopupSessionTest(unittest.TestCase):
 
     def test_the_user_is_told_which_window_a_phrase_waits_for(self):
         self.assertIn("another window is in use", self.settle_elsewhere("first"))
-        self.assertEqual(self.screen.words, "Run [Waiting for the window where you pressed the mic key]")
+        self.assertEqual(self.screen.words, "Run [Waiting for the window where you pressed the key]")
         self.screen.focused = "first"
         time.sleep(0.3)
         self.assertEqual(self.screen.words, "Run")
@@ -799,9 +799,16 @@ class ViewTest(unittest.TestCase):
 
     def test_fading_survives_characters_that_cannot_be_typed(self):
         phrase = SimpleNamespace(card=plain("It costs 5 or so."), text="It costs 5  or so. ", screen="It",
-                                 confirm=False, unplaced=False, waiting=None)
+                                 confirm=False, unplaced=False, waiting=None, other_microphone="Yeti")
         self.assertEqual([piece.shown for piece in popup_session._shown(phrase) if piece.text.strip()],
                          [0.6, 1, 1, 1, 1])
+
+    def test_another_microphone_is_named_until_there_are_words(self):
+        phrase = SimpleNamespace(card=(), text="", screen="", confirm=False, unplaced=False, waiting=None,
+                                 other_microphone="Yeti", released=False)
+        self.assertEqual([piece.text for piece in popup_session._shown(phrase)], ["Listening: Yeti"])
+        phrase.released = True
+        self.assertEqual(popup_session._shown(phrase), ())
 
     def test_loudness(self):
         levels = [loudness(np.full(1600, volume, dtype=np.float32)) for volume in (0, 0.0005, 0.005, 0.03, 0.5)]
