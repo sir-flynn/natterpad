@@ -54,9 +54,9 @@ def hero(c):
     b.append(text(fx, wy + 88, "Words appear here", 34, TYPED, c["ink"]))
     b.append(text(fx, wy + 136, "as you speak", 34, TYPED, c["ink"]))
     b.append(rect(fx + width("as you speak", 34, TYPED) + 4, wy + 106, 5, 40, 1, c["caret"]))
-    b.append(text(tx + 3, 416, "Hold the mic key and talk. Your words are", 28, PLAIN, c["ink"]))
-    b.append(text(tx + 3, 454, "typed as you speak. It works offline.", 28, PLAIN, c["ink"]))
-    return svg(830, 520, "".join(b), "Natterpad: hold the mic key and your words are typed as you speak", c=c)
+    b.append(text(tx + 3, 416, "Your own microphone and a key you choose,", 28, PLAIN, c["ink"]))
+    b.append(text(tx + 3, 454, "or the Ulanzi Vibe Key. It works offline.", 28, PLAIN, c["ink"]))
+    return svg(830, 520, "".join(b), "Natterpad: hold a key and your words are typed as you speak", c=c)
 
 
 def social(c):

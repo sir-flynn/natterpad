@@ -1,19 +1,24 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.svg">
-  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk dictation for the Ulanzi Vibe Key AU05 on Linux, Windows and Mac. A drawing of the keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
+  <img src="docs/images/hero-light.svg" width="830" alt="Natterpad: offline push-to-talk dictation on Linux, Windows and Mac, with your own microphone and a key you choose, or the Ulanzi Vibe Key AU05. A drawing of that keypad with its mic key held, sending speech into a text window that reads: Words appear here as you speak. A green natterjack toad with a puffed-up throat looks over the top of the window.">
 </picture>
 </p>
 
-# Natterpad: offline dictation for the Ulanzi Vibe Key (AU05)
+# Natterpad: offline dictation with your own microphone or the Ulanzi Vibe Key (AU05)
 
-**Free, open-source, push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac). Hold the mic key, talk, and your words are typed into whatever window you are using.**
+**Free, open-source, push-to-talk voice typing for Linux, [Windows](#install-on-windows) and [Mac](#install-on-a-mac). Hold a key, talk, and your words are typed into whatever window you are using.**
 
-It is made for one keypad, the [Ulanzi Vibe Key AU05](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018), and doesn't work without it. Speech is turned into text on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your voice never leaves it. There is no account, API key or subscription.
+Use your own microphone and a key you choose, or the [Ulanzi Vibe Key AU05](https://www.ulanzi.com/products/ulanzi-au05-vibe-key-ai-voice-input-keypad-i018), a small keypad with a microphone:
+
+- **No Vibe Key?** [Start with your own microphone](#start-without-a-vibe-key).
+- **Have a Vibe Key?** [Set up its keys](#set-up-the-ulanzi-vibe-key) first.
+
+Speech is turned into text on your own computer with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so your voice never leaves it. There is no account, API key or subscription.
 
 Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
-[Many AI agents](#working-with-many-ai-agents) · [Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Keypad setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
+[Many AI agents](#working-with-many-ai-agents) · [Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Without a Vibe Key](#start-without-a-vibe-key) · [Vibe Key setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Your words appear in [a small box](#the-pop-up) while you hold the key. Let go and the phrase is checked once more, then typed. If you would rather have the words typed as you talk, choose [live typing](#live-typing), which is how it works on a Mac.
 
@@ -35,7 +40,7 @@ Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Y
 
 You can dictate in Claude, ChatGPT and Grok too, but each has its own button to find and its own way of doing it. Natterpad is one key that works the same in all of them, and in your other apps as well.
 
-Go to an agent's window, hold the mic key and say what it should do. When your words are there, press Confirm and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. That needs a window for each agent: tabs and panes of one window aren't told apart, so wait there until your words are typed. With [live typing](#live-typing), always wait, as starting a phrase in another window drops what is left of the last one.
+Go to an agent's window, hold your talk key and say what it should do. When your words are there, press Enter, or Confirm on the Vibe Key, and go to the next one. If you leave too early, [the words wait up to a minute](#privacy-and-security) for you to come back. That needs a window for each agent: tabs and panes of one window aren't told apart, so wait there until your words are typed. With [live typing](#live-typing), always wait, as starting a phrase in another window drops what is left of the last one.
 
 ## Features
 
@@ -49,6 +54,7 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 
 **Keys**
 
+- **Your own microphone or the Vibe Key.** Hold [a key you choose](#start-without-a-vibe-key) on your keyboard, or the mic key of the [Ulanzi Vibe Key](#set-up-the-ulanzi-vibe-key). You can use both.
 - **Confirm can be early.** Press it before the words have arrived, and Enter is sent after them.
 - **Cancel takes back the last word,** and an Enter that is still waiting.
 
@@ -58,7 +64,7 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 
 **Words**
 
-- **Hears whispering.** Hold the keypad close and [whisper](#can-i-dictate-by-whispering).
+- **Hears whispering.** Hold the microphone close and [whisper](#can-i-dictate-by-whispering).
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
 - **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
@@ -67,7 +73,7 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 **Everyday use**
 
 - **Works offline,** once the speech model has downloaded.
-- **Shows the battery.** The icon in the pop-up has a lightning bolt while the keypad charges, and says about how long that will take. There is [a warning](#battery) when it is low, and the toad's eyes are crossed out.
+- **Shows the Vibe Key's battery.** The icon in the pop-up has a lightning bolt while it charges, and says about how long that will take. There is [a warning](#battery) when it is low, and the toad's eyes are crossed out.
 - **Knows your screen.** With several screens on GNOME, the pop-up appears on [the one in use](#the-pop-up).
 - **Changes settings without a restart.**
 - **Counts the time you save.** [Your stats](#your-stats) keep numbers, never words.
@@ -80,7 +86,8 @@ Go to an agent's window, hold the mic key and say what it should do. When your w
 | Live typing, names, spelling, stats and Mind | Yes | Yes | Yes |
 | Confirm waits for your words | Yes | Yes | Not yet |
 | Pop-up, battery icon, warnings and milestones | Yes | Yes | Not yet |
-| Used with a real keypad | Yes | Yes | Not yet |
+| Used with a real Vibe Key | Yes | Yes | Not yet |
+| A key on your keyboard, with your own microphone | Tried on GNOME 50 only | Not tried on a real computer yet | Not tried on a real Mac yet |
 
 ## How much time can dictation save?
 
@@ -108,7 +115,7 @@ Your own figures are in [your stats](#your-stats).
 
 ## Can I dictate by whispering?
 
-Yes. Hold the mic key with the keypad about 3 to 5 cm from your mouth, and whisper. It is for the shared office, or the room where somebody is asleep.
+Yes. Hold the talk key with the microphone about 3 to 5 cm from your mouth, and whisper. This was tried with the Vibe Key. It is for the shared office, or the room where somebody is asleep.
 
 <p>
 <picture>
@@ -117,15 +124,19 @@ Yes. Hold the mic key with the keypad about 3 to 5 cm from your mouth, and whisp
 </picture>
 </p>
 
-Quiet speech is kept by a more sensitive speech filter. A voiceless whisper from too far away can still be missed, so if words go missing, move the keypad closer first. Whispering is new and still being tuned.
+Quiet speech is kept by a more sensitive speech filter. A voiceless whisper from too far away can still be missed, so if words go missing, move the microphone closer first. Whispering is new and still being tuned.
 
 The Whisper in "Whisper speech-to-text" is only the name of the speech model. It hears normal speech too.
 
 ## Requirements
 
-These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a [Mac](#install-on-a-mac) also needs Apple silicon.
+One of these, on every system:
 
-- The Ulanzi Vibe Key AU05 (USB ID `fff1:00dd`) with its USB dongle. Other keypads and microphones are not supported.
+- **Your own microphone** and a free key on your keyboard. On Linux the desktop has to support this, as GNOME 48 or later should. It has only been tried on GNOME 50.
+- **The Ulanzi Vibe Key AU05** (USB ID `fff1:00dd`) with its USB dongle. Other keypads are not supported.
+
+[Windows](#install-on-windows) needs nothing else, and a [Mac](#install-on-a-mac) needs Apple silicon. The rest of this list is for Linux:
+
 - Linux with systemd and PipeWire (`pw-record` and `pw-cli`). Developed on Ubuntu 26.04 with GNOME on Wayland. Recording has also been tried with the older PipeWire of Ubuntu 24.04, but other setups are untested.
 - **A UK (GB) keyboard layout.** With another layout, some symbols come out wrong.
 - An NVIDIA GPU with about 1.3 GB of free memory. Without one, Natterpad uses the processor and a smaller speech model, which is slower and less accurate.
@@ -135,6 +146,21 @@ These are for Linux. [Windows](#install-on-windows) needs only the keypad, and a
 - Optional, with `python3-gi`: `gir1.2-gtk-4.0` for the window with the stats and settings, and `gir1.2-atspi-2.0` so the Cancel key can tell terminals from other apps.
 
 Dictation is in English only.
+
+## Start without a Vibe Key
+
+1. Install Natterpad on [Linux](#install-on-linux), [Windows](#install-on-windows) or a [Mac](#install-on-a-mac).
+2. When it is ready it asks once: **No Vibe Key found. Use** your microphone **while you hold F9?** Choose **Yes, use it**. Nothing is recorded before you do.
+3. On Linux, your desktop then asks whether Natterpad may use the key. Agree there too. You can pick any shortcut in that window, and Natterpad shows the one you picked.
+4. Hold the key, talk, and let go. The first time, Natterpad may only say which microphone it is. Hold the key again to talk.
+
+If you closed the question or chose No, open **Settings** from the toad's menu and choose a key beside **Hold to talk on my keyboard**. For other keys than F8, F9 and F10, use the command, such as `natterpad settings set keyboard-key F7`. Choose one that you don't need in other apps, as they no longer get it.
+
+Natterpad listens to the microphone chosen in your computer's sound settings, and [tells you when that changes](#privacy-and-security). A recording ends after 3 minutes.
+
+**Tried so far:** on Linux with GNOME 50 (Ubuntu 26.04) only. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
+
+**If Linux says that the desktop can't pass a key on:** it lacks the GlobalShortcuts portal, so only a Vibe Key works there. Natterpad never reads your keyboard itself instead.
 
 ## Set up the Ulanzi Vibe Key
 
@@ -177,7 +203,7 @@ The first start downloads the speech model from Hugging Face: about 1.6 GB, or 0
 journalctl --user -u natterpad -f
 ```
 
-**Icon in the top bar:** the toad is grey and asleep while starting or waiting for the keypad, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
+**Icon in the top bar:** the toad is grey and asleep while starting or waiting for a Vibe Key, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Its eyes are crossed out when the keypad's battery is at 10% or less, and it holds a lightning bolt while that is charging. Click it for the status, the keypad's battery, updates, your stats, settings, the log, Restart and Quit. After Quit, `natterpad restart` or your next login starts it again. To hide the icon, run `natterpad settings set tray off`.
 
 Ubuntu and KDE show such icons by themselves. On GNOME elsewhere, install the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without anything to show it, dictation works as usual. The icon has been tried on GNOME, but not on KDE or other desktops yet.
 
@@ -198,7 +224,7 @@ This replaces the old service and `vibekey` command, and moves your settings, na
 
 For Windows 10 (1809 or later) or 11, 64-bit. It is tested automatically on Windows Server 2025, and used with a real keypad on one computer so far. That one has an NVIDIA GPU, which it used.
 
-1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
+1. If you have a Vibe Key, [set it up](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio. [Without one](#start-without-a-vibe-key), Natterpad asks about your own microphone once it is ready.
 2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-Setup-<version>.exe`.
 3. Run it. It needs no administrator rights. The installer is unsigned, so SmartScreen may warn you: choose **More info**, then **Run anyway**. It looks for an NVIDIA GPU and tells you how much Natterpad will download.
 4. Wait for the toad near the clock to turn green and open its eyes. The first start downloads what your computer needs:
@@ -219,10 +245,10 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 - It can't type into programs running as administrator, or notice its keys while one is focused. If you let go of the mic key there, recording stops within about two seconds.
 - The talk and cancel keys are captured from every keyboard, because Windows doesn't say which one sent them. For the keypad's keys, those sent by other programs count too, as Ulanzi Studio may send them itself while it is open.
 - [A key on your keyboard](#start-without-a-vibe-key) has to be pressed for real, so that no program can start your microphone. On-screen keyboards, key remappers and remote desktop may count as programs, and then don't work for it.
-- If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes.
+- If Windows misses the moment you let go of the mic key, the toad's throat stays puffed up. Press and release the key again to stop. Recording always ends after 10 minutes, or 3 with another microphone than the Vibe Key's.
 - In Windows Terminal, Cancel deletes the exact word that was typed. Once you have pressed another key or clicked, it sends Ctrl+Backspace, which some shells treat as one character.
 
-**Nothing happens when you hold the mic key:** choose **Open log** from the tray icon and look at its end.
+**Nothing happens when you hold the Vibe Key's mic key:** choose **Open log** from the tray icon and look at its end.
 
 - Neither `recording from` nor `microphone not available`: the key didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
 - `no words were heard`: the key works. At 0% of full volume the microphone was silent, so check the setting below.
@@ -235,7 +261,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 For Macs with Apple silicon (M1 or later) and macOS 14 or later. It is tested automatically on macOS 15 and 26, not 14, with simulated keys and a virtual microphone, but **not yet with a real keypad**. Intel Macs are not supported.
 
-1. [Set up the keypad](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio.
+1. If you have a Vibe Key, [set it up](#set-up-the-ulanzi-vibe-key) with Ulanzi Studio. [Without one](#start-without-a-vibe-key), Natterpad asks about your own microphone once it is ready.
 2. From the [latest release](https://github.com/sir-flynn/natterpad/releases/latest), download `Natterpad-<version>-Apple-silicon.dmg`.
 3. Open the `.dmg` file and drag Natterpad to **Applications**.
 4. Open Natterpad from Applications. macOS blocks it, because it isn't signed by a registered Apple developer. Close the message, go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour.
@@ -473,6 +499,10 @@ To compare your last 50 words, they are kept in memory as numbers, which could b
 
 ## FAQ
 
+### Do I need an Ulanzi Vibe Key?
+
+No. Your own microphone and [a key you choose](#start-without-a-vibe-key) are enough. The Vibe Key adds a microphone you can hold close, and buttons for Enter and for deleting the last word.
+
 ### Does the Ulanzi Vibe Key work on Linux?
 
 Yes. Linux sees it as a USB keyboard and microphone, and Natterpad adds hold-to-talk dictation. Ulanzi itself [lists only Windows and macOS](https://www.ulanzi.com/products/au05-vibe-key-ai-voice-input-keypad-i018). You still need Windows or macOS once, to [set up the keys](#set-up-the-ulanzi-vibe-key).
@@ -499,11 +529,11 @@ Yes, it was developed on GNOME with Wayland. It types through a kernel-level vir
 
 ### Can I dictate to Claude Code, ChatGPT or my code editor?
 
-Yes. It types like a normal keyboard, so it works wherever you can type. Hold the mic key and say your prompt, then press Confirm to send it. It writes down what you say, and has no spoken commands for writing code.
+Yes. It types like a normal keyboard, so it works wherever you can type. Hold your talk key and say your prompt, then press Enter, or Confirm on the Vibe Key, to send it. It writes down what you say, and has no spoken commands for writing code.
 
 ### Is Natterpad a free, offline alternative to Wispr Flow?
 
-Yes, if you have the AU05 keypad and dictate in English. Natterpad is free, open source and transcribes on your computer, while Wispr Flow's help pages say its [transcription needs internet access](https://docs.wisprflow.ai/articles/2772472373-what-is-flow). Natterpad has no phone app. Without the keypad, try [Handy](https://github.com/cjpais/Handy), which is also free, open source and offline.
+Yes, if you dictate in English. You can use your own microphone or the Ulanzi Vibe Key. Natterpad is free, open source and transcribes on your computer, while Wispr Flow's help pages say its [transcription needs internet access](https://docs.wisprflow.ai/articles/2772472373-what-is-flow). Natterpad has no phone app. [Handy](https://github.com/cjpais/Handy) is another free, open-source and offline choice.
 
 ### Is dictation faster than typing?
 
@@ -511,7 +541,7 @@ It was for the one person measured here, who spoke at 143 words a minute and typ
 
 ### Can I whisper to it?
 
-Yes. [Hold the keypad 3 to 5 cm from your mouth](#can-i-dictate-by-whispering). From further away, a voiceless whisper can be missed.
+Yes. [Hold the microphone 3 to 5 cm from your mouth](#can-i-dictate-by-whispering). From further away, a voiceless whisper can be missed.
 
 ### Can I use it without an NVIDIA GPU?
 
