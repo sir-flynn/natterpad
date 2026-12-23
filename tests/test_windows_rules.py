@@ -51,6 +51,17 @@ class KeyFilterTest(unittest.TestCase):
         self.assertTrue(keys.handle(VK_F4, False, 1300, shift_or_ctrl=True))
         self.assertEqual(self.seen[2:], [Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE])
 
+    def test_other_programs_cannot_press_the_keyboard_key(self):
+        keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F4")
+        for down in (True, False):
+            self.assertFalse(keys.handle(VK_F4, down, 0, faked=True))
+        self.assertEqual(self.seen, [Action.OTHER])
+        self.assertTrue(keys.handle(VK_F4, True, 100))
+        self.assertFalse(keys.handle(VK_F4, False, 200, faked=True), "nor let go of it")
+        self.assertTrue(keys.handle(VK_F4, False, 300))
+        self.assertTrue(keys.handle(VK_F13, True, 400, faked=True), "Ulanzi Studio sends this one")
+        self.assertEqual(self.seen, [Action.OTHER, Action.KEYBOARD_PRESS, Action.KEYBOARD_RELEASE, Action.PRESS])
+
     def test_the_keyboard_key_can_be_turned_off(self):
         keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F4")
         keys.use("F13", "F14")

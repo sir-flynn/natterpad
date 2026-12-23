@@ -3,7 +3,8 @@
 Every key press on the computer waits for the callback, so it only classifies the
 event. Windows silently removes a hook that is too slow, so it is renewed regularly.
 
-Keys sent by other programs count too: Ulanzi Studio may send the keypad's keys itself while it is open.
+Keys sent by other programs count for the keypad's keys, as Ulanzi Studio may send those itself while it is open. They
+never count for the key that uses another microphone, so that no other program can start it.
 """
 import ctypes
 import logging
@@ -13,8 +14,8 @@ from ctypes import wintypes
 
 from .key_filter import KeyFilter
 from .winapi import (
-    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, OWN_KEYS, THREAD_PRIORITY_TIME_CRITICAL,
-    WH_KEYBOARD_LL, WM_KEYUP, WM_SYSKEYUP, WM_TIMER, kernel32, user32,
+    HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, OWN_KEYS,
+    THREAD_PRIORITY_TIME_CRITICAL, WH_KEYBOARD_LL, WM_KEYUP, WM_SYSKEYUP, WM_TIMER, kernel32, user32,
 )
 
 log = logging.getLogger(__name__)
@@ -27,8 +28,10 @@ _DOWN = 0x8000
 
 
 class KeyboardHook:
-    def __init__(self, keys: KeyFilter) -> None:
+    def __init__(self, keys: KeyFilter, takes_faked: bool = False) -> None:
+        """takes_faked is for tests, which can't press a real key. Natterpad itself has no way to turn it on."""
         self._keys = keys
+        self._takes_faked = takes_faked
         self._callback = HOOKPROC(self._on_event)  # kept so it is not garbage collected
         self._hook = None
         self._error: OSError | None = None
@@ -75,6 +78,7 @@ class KeyboardHook:
                 event.vkCode, message not in (WM_KEYUP, WM_SYSKEYUP), event.time,
                 alt=bool(event.flags & LLKHF_ALTDOWN), win=any(map(user32.GetAsyncKeyState, _WINDOWS_KEYS)),
                 shift_or_ctrl=any(user32.GetAsyncKeyState(key) & _DOWN for key in _SHIFT_AND_CTRL),
+                faked=bool(event.flags & LLKHF_INJECTED) and not self._takes_faked,
             ):
                 return 1
         return user32.CallNextHookEx(None, code, message, address)

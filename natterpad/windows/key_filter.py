@@ -93,15 +93,16 @@ class KeyFilter:
         self._cancel = _HeldKey()
 
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False,
-               shift_or_ctrl: bool = False) -> bool:
-        """Returns True when the event must not reach the focused window."""
+               shift_or_ctrl: bool = False, faked: bool = False) -> bool:
+        """Returns True when the event must not reach the focused window. faked means that a program sent it."""
         if self._wanted != self._codes \
                 and all(key.surely_up(time_ms) for key in (self._talk, self._cancel, self._keyboard)):
             self._take_wanted()
         with_modifier = alt or win or shift_or_ctrl
         if vk == self._talk_code:
             return self._talk.handle(down, time_ms)
-        if vk == self._keyboard_code and self._keyboard.handle(down, time_ms, ours=not with_modifier):
+        if vk == self._keyboard_code and not faked \
+                and self._keyboard.handle(down, time_ms, ours=not with_modifier):
             return True  # with a modifier it is a shortcut, such as Alt+F4
         if vk == self._cancel_code:
             if not down:
