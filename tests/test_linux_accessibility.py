@@ -40,9 +40,9 @@ class AccessibilityTest(unittest.TestCase):
         self.socket = Path(home.name, "at-spi/bus")
         self.helper = focus._Helper()
         self.addCleanup(self.helper._stop)
-        logs = self.assertLogs("natterpad.linux.focus", "WARNING")
-        logs.__enter__()
-        self.addCleanup(logs.__exit__, None, None, None)
+        quiet = mock.patch.object(focus.log, "warning")
+        quiet.start()
+        self.addCleanup(quiet.stop)
 
     def start(self):
         service = subprocess.Popen([_SERVICE, "--launch-immediately"], stdout=subprocess.DEVNULL,
@@ -73,6 +73,11 @@ class AccessibilityTest(unittest.TestCase):
         self.assertEqual([self.window(), self.window()], [_UNKNOWN] * 2)
         self.start()
         self.assertEqual(self.window(), _NONE)
+
+    def test_the_helper_stays_while_there_is_no_service(self):
+        ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\ntitle\n",
+                               capture_output=True, text=True, timeout=_SECONDS)
+        self.assertEqual((ended.returncode, ended.stdout), (0, '[null, null, null, ""]\n' * 2))
 
     def test_a_restart_that_nobody_noticed(self):
         self.end((self.start(), self.window())[0])

@@ -1,6 +1,4 @@
 """Asking the desktop about the focused window."""
-import shutil
-import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -9,7 +7,6 @@ if sys.platform != "linux":
     raise unittest.SkipTest("Linux only")
 
 from natterpad.linux import focus
-from tests.private_bus import start_bus
 
 
 class LookupTest(unittest.TestCase):
@@ -59,13 +56,6 @@ class LookupTest(unittest.TestCase):
             self.now += 1
             self.assertEqual(self.desktop.window(), "2:b", "noticed at once when the desktop can tell again")
         self.assertEqual(len(logs.output), 2, "once each way")
-
-    @unittest.skipUnless(shutil.which("dbus-daemon"), "needs dbus-daemon")
-    def test_without_the_accessibility_service_the_helper_says_so_and_stays(self):
-        environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": start_bus(self)}
-        ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\ntitle\n", env=environment,
-                               capture_output=True, text=True, timeout=20)
-        self.assertEqual((ended.returncode, ended.stdout), (0, '[null, null, null, ""]\n' * 2))
 
 
 if __name__ == "__main__":
