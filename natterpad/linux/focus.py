@@ -102,7 +102,7 @@ class _Helper:
         return is_email(name, title)
 
     def _give_up(self, err: Exception) -> None:
-        """Each word asks, and no answer can take a second, so while that goes on it is asked less and less."""
+        """Every word needs an answer, and waiting for one that never comes takes a second, so ask less and less."""
         self._failures += 1
         pause = min(2.0 ** (self._failures - 1), _LONGEST_PAUSE) if self._failures > 1 else 0.0
         self._ask_again_at = time.monotonic() + pause
