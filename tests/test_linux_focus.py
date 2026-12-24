@@ -1,4 +1,6 @@
 """Asking the desktop about the focused window."""
+import shutil
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -7,6 +9,7 @@ if sys.platform != "linux":
     raise unittest.SkipTest("Linux only")
 
 from natterpad.linux import focus
+from tests.private_bus import start_bus
 
 
 class LookupTest(unittest.TestCase):
@@ -46,6 +49,27 @@ class LookupTest(unittest.TestCase):
                 self.assertLogs("natterpad.linux.focus", "WARNING"):
             self.assertIsNone(self.desktop.window())
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", None))
+
+    def test_a_desktop_that_never_answers_is_asked_less_and_less(self):
+        with self.answers(*[TimeoutError("no answer")] * 4, ("code", "2:b", None)) as exchange, \
+                self.assertLogs("natterpad.linux.focus", "WARNING"):
+            for pause in (0, 2, 4, 8):
+                self.assertIsNone(self.desktop.window())
+                asked = exchange.call_count
+                if pause:
+                    self.now += pause - 0.1
+                    self.assertIsNone(self.desktop.window())
+                    self.assertFalse(self.desktop.in_email())
+                    self.assertEqual(exchange.call_count, asked)
+                    self.now += 0.1
+            self.assertEqual(self.desktop.window(), "2:b")
+
+    @unittest.skipUnless(shutil.which("dbus-daemon"), "needs dbus-daemon")
+    def test_without_the_accessibility_service_the_helper_ends_instead_of_crashing(self):
+        environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": start_bus(self)}
+        ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\n", env=environment,
+                               capture_output=True, text=True, timeout=20)
+        self.assertEqual((ended.returncode, ended.stdout), (1, ""))
 
 
 if __name__ == "__main__":

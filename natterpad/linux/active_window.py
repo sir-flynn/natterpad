@@ -48,9 +48,22 @@ def idle_seconds(bus: Gio.DBusConnection) -> float | None:
     return reply.unpack()[0] / 1000
 
 
+def check_accessibility(bus: Gio.DBusConnection) -> None:
+    """Raises GLib.Error if the desktop can't be asked. Atspi itself would then crash, which takes a second."""
+    name = "org.a11y.Bus"
+    reply = bus.call_sync(name, "/org/a11y/bus", name, "GetAddress", None, None, Gio.DBusCallFlags.NONE, 500, None)
+    flags = Gio.DBusConnectionFlags
+    Gio.DBusConnection.new_for_address_sync(reply.unpack()[0], flags.AUTHENTICATION_CLIENT
+                                            | flags.MESSAGE_BUS_CONNECTION, None, None).close_sync(None)
+
+
 if __name__ == "__main__":
-    Atspi.init()
     session_bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    try:
+        check_accessibility(session_bus)
+    except GLib.Error:
+        sys.exit("the desktop's accessibility service can't be reached")
+    Atspi.init()
     for request in sys.stdin:
         name, identity, window_title = active_window(request.strip() == "title")
         print(json.dumps([name, identity, idle_seconds(session_bus), window_title]), flush=True)

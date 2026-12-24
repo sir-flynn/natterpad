@@ -10,6 +10,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.private_bus import start_bus
+
 _PYTHON = "/usr/bin/python3"
 _BAR = Path(__file__).with_name("fake_bar.py")
 _ICON = Path(__file__).parents[1] / "natterpad/linux/tray_icon.py"
@@ -24,11 +26,7 @@ if subprocess.run([_PYTHON, "-Ic", "from gi.repository import Gio"], stderr=subp
 
 class TrayIconTest(unittest.TestCase):
     def setUp(self):
-        daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"], text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        self.addCleanup(daemon.communicate)
-        self.addCleanup(daemon.terminate)
-        self.environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": daemon.stdout.readline().strip()}
+        self.environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": start_bus(self)}
         self.icon = self.start(_ICON)
         self.assertEqual(self.icon.stdout.readline(), b"ready\n")
         self.bar = self.start(_BAR)

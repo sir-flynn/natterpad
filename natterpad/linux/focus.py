@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 _SYSTEM_PYTHON = "/usr/bin/python3"
 _LOOKUP = Path(__file__).with_name("active_window.py")
 _LOOKUP_SECONDS = 1.0
+_LONGEST_PAUSE = 60.0  # seconds without asking, while the desktop never answers
 _SAME_MOMENT = 0.01  # questions asked together share one lookup, as each word needs more than one answer
 
 # AT-SPI application names that translate Ctrl+Backspace into a single
@@ -70,12 +71,16 @@ class _Helper:
         self._proc: subprocess.Popen | None = None
         self._answer: tuple[str, str, float | None] | None = None
         self._answered_at = 0.0
+        self._failures = 0  # one after the other
+        self._ask_again_at = 0.0
 
     def ask(self) -> tuple[str | None, str | None, float | None]:
         asked_at = time.monotonic()
         with self._lock:
             if self._answer and 0 <= asked_at - self._answered_at < _SAME_MOMENT:  # not from before the question
                 return self._answer
+            if asked_at < self._ask_again_at:
+                return None, None, None
             try:
                 self._answer = self._exchange()
                 self._answered_at = time.monotonic()
@@ -87,6 +92,8 @@ class _Helper:
     def in_email(self) -> bool:
         """The only question that needs the window's title, which is not kept."""
         with self._lock:
+            if time.monotonic() < self._ask_again_at:
+                return False
             try:
                 name, _, _, title = self._request("title")
             except (OSError, ValueError) as err:
@@ -95,7 +102,12 @@ class _Helper:
         return is_email(name, title)
 
     def _give_up(self, err: Exception) -> None:
-        log.warning("focused window lookup failed: %s", type(err).__name__)  # its text could hold the title
+        """Each word asks, and no answer can take a second, so while that goes on it is asked less and less."""
+        self._failures += 1
+        pause = min(2.0 ** (self._failures - 1), _LONGEST_PAUSE) if self._failures > 1 else 0.0
+        self._ask_again_at = time.monotonic() + pause
+        log.warning("focused window lookup failed: %s; asking again after %.0f s", type(err).__name__, pause)
+        # Only its type, as its text could hold the title.
         self._stop()
         self._answer = None
 
@@ -113,7 +125,9 @@ class _Helper:
         ready, _, _ = select.select([self._proc.stdout], [], [], _LOOKUP_SECONDS)
         if not ready:
             raise TimeoutError("no answer")
-        return json.loads(self._proc.stdout.readline())
+        answer = json.loads(self._proc.stdout.readline())
+        self._failures = 0
+        return answer
 
     def _stop(self) -> None:
         if self._proc is not None:

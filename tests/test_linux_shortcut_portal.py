@@ -7,18 +7,16 @@ import select
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
+
+from tests.private_bus import start_bus
 
 _PYTHON = "/usr/bin/python3"
 _DESKTOP = Path(__file__).with_name("fake_portal.py")
 _HELPER = Path(__file__).parents[1] / "natterpad/linux/shortcut_portal.py"
 _APP = "io.github.natterpad.test"
-# Unlike the usual bus, it can't start programs, such as this computer's own portal.
-_BUS = """<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">
-<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
 
 if sys.platform != "linux" or not shutil.which("dbus-daemon"):
     raise unittest.SkipTest("needs Linux and dbus-daemon")
@@ -28,15 +26,7 @@ if subprocess.run([_PYTHON, "-Ic", "from gi.repository import Gio"], stderr=subp
 
 class ShortcutPortalTest(unittest.TestCase):
     def setUp(self):
-        rules = tempfile.NamedTemporaryFile("w", suffix=".conf")
-        self.addCleanup(rules.close)
-        rules.write(_BUS)
-        rules.flush()
-        daemon = subprocess.Popen(["dbus-daemon", f"--config-file={rules.name}", "--nofork", "--print-address"],
-                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        self.addCleanup(daemon.communicate)
-        self.addCleanup(daemon.terminate)
-        address = daemon.stdout.readline().strip()
+        address = start_bus(self)
         self.environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": address,
                             "DBUS_SYSTEM_BUS_ADDRESS": address}
         self.asked = []  # before the key
