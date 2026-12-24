@@ -70,6 +70,7 @@ class _Helper:
         self._proc: subprocess.Popen | None = None
         self._answer: tuple[str | None, str | None, float | None] | None = None
         self._answered_at = 0.0
+        self._can_tell = True  # which window is focused
 
     def ask(self) -> tuple[str | None, str | None, float | None]:
         asked_at = time.monotonic()
@@ -101,6 +102,11 @@ class _Helper:
 
     def _exchange(self) -> tuple[str | None, str | None, float | None]:
         name, identity, idle, _ = self._request("")
+        if (can_tell := identity is not None) != self._can_tell:
+            self._can_tell = can_tell
+            log.warning("the desktop can tell again which window is focused" if can_tell else
+                        "the desktop can't tell which window is focused, as its accessibility service is missing. "
+                        "Logging out and in may help")
         return name, identity, None if idle is None else time.monotonic() - idle
 
     def _request(self, line: str) -> list:

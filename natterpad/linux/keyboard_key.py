@@ -19,8 +19,9 @@ _MISSING = ("This desktop can't pass a talk key on to Natterpad, so only a Vibe 
             "GlobalShortcuts portal, which GNOME 48 and KDE Plasma have, and the system package python3-gi.")
 _UNKNOWN = ("The desktop doesn't know Natterpad as an app, so it can't pass a talk key on. Restart Natterpad. If that "
             "doesn't help, look in its log.")
+_AGAIN = " If you had chosen a microphone for it, choose that again too."
 _SILENT = ("The desktop doesn't pass {key} on. It may want to ask you about that key again. In Natterpad's settings, "
-           "choose Off and then your key.")
+           f"choose Off and then your key.{_AGAIN}")
 _FAULTS = {"missing": _MISSING, "unknown": _UNKNOWN, "slow": _SILENT, "lost": _SILENT}
 
 
@@ -121,7 +122,7 @@ class KeyboardKey:
         else:
             consent.forget_shortcut()
             self._tell(f"The desktop has to ask you about {self._key} again. In Natterpad's settings, choose Off "
-                       "and then your key.")
+                       f"and then your key.{_AGAIN}")
 
     def _agreed(self) -> bool:
         """Whether the desktop has agreed to this key before, so that it won't ask again."""

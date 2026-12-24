@@ -52,11 +52,13 @@ class LookupTest(unittest.TestCase):
 
     def test_an_unknown_window_still_tells_when_a_key_was_used(self):
         with mock.patch.object(self.helper, "_request", side_effect=[[None, None, 2, ""], [None, None, 2, ""],
-                                                                     ["code", "2:b", 0, ""]]):
+                                                                     ["code", "2:b", 0, ""]]), \
+                self.assertLogs("natterpad.linux.focus", "WARNING") as logs:
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), (None, 98.0))
             self.assertFalse(self.desktop.in_email())
             self.now += 1
             self.assertEqual(self.desktop.window(), "2:b", "noticed at once when the desktop can tell again")
+        self.assertEqual(len(logs.output), 2, "once each way")
 
     @unittest.skipUnless(shutil.which("dbus-daemon"), "needs dbus-daemon")
     def test_without_the_accessibility_service_the_helper_says_so_and_stays(self):

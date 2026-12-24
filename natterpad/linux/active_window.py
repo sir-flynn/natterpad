@@ -69,4 +69,6 @@ if __name__ == "__main__":
             Atspi.init()
             started = True
         window = active_window(request.strip() == "title") if started else (None, None, "")
+        if started and Atspi.get_desktop(0).get_child_count() < 1 and not accessibility_works(session_bus):
+            sys.exit("the accessibility service has ended")  # only a new process can find the next one
         print(json.dumps([*window[:2], idle_seconds(session_bus), window[2]]), flush=True)
