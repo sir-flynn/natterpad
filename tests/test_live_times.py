@@ -21,11 +21,13 @@ from tests.test_dictation import FakeDesktop
 from tests.test_popup import FakeScreen
 
 _BEFORE = ("tomorrow at|on Monday at|the 11th of December 2026 at|the meeting is at|the meeting starts at|remind me at|"
-           "lunch at|the train leaves at|I'm free from|see you at|be there by|the price is").split("|")
+           "lunch at|the train leaves at|I'm free from|see you at|be there by|the price is|"
+           "the code review is tomorrow at").split("|")
 _NUMBERS = ("1849|0900|13.30|6.49 pm|2.30 p.m.|230 PM|0900 to 1030|9.30 to 10.30 am|1330 and ends at 1430|1330 then|"
             "1200 and it ends at 1300|1200 hours|1849,|1500.|eighteen hundred|1200 to").split("|")
 _AFTER = ("and the port is open|for the code|to call Sam|to fifteen hundred|from Leeds|on my way|by the door|people|"
-          "Market Street|and we had had a plan|King Road|the the price|it it is|and then|please|on Friday||").split("|")
+          "Market Street|is the PIN|is fine|to roughly 1500|and we had had a plan|"
+          "King Road|the the price|it it is|and then|please|on Friday||").split("|")
 
 
 def _phrases(count: int) -> list[str]:

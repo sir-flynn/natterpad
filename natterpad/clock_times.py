@@ -33,13 +33,15 @@ _STARTS = (r"(?:starts|started|begins|began|ends|ended|finishes|finished|leaves|
            r"lands|landed)")
 _AND_ENDS = rf",? (?:and(?: then)?|then) (?:it )?{_STARTS}"  # its time is written with the one before it, or neither is
 _AMOUNT_AFTER_TO = (
-    r"(?:\d|(?:the|its|date|an?|about|around|nearly|almost|over|under|zero|noon|midnight|half|one|two|three|four|five|"
-    rf"six|seven|eight|nine|ten|eleven|twelve|\w+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|{_WHEN})\b)")
+    r"(?:\d|(?:the|its|date|an?|about|around|roughly|approximately|nearly|almost|exactly|just|only|over|under|above|"
+    r"below|more|less|fewer|some|up|down|at|well|zero|noon|midnight|half|one|two|three|four|five|six|seven|eight|nine|"
+    rf"ten|eleven|twelve|\w+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|{_WHEN})\b)")
 
 # What may come next. Any other word could be what the number counts, as in "at 1849 prices".
 _NEXT = (rf"\s+(?:(?:on )?(?:the )?{_WHEN}\b(?!['’])|in the {_PART}|(?:GMT|BST|UTC)\b|"
          rf"(?:and(?: then)?|or|then) (?!(?:then|it|{_STARTS}|\w+ing)\b|\d)\w+|to (?!{_AMOUNT_AFTER_TO})\w+|"
-         r"(?:please|sharp|for|with|so|but|because|when|if|i|we|you|he|she|it|they|the|there|is)\b)")
+         r"is (?!(?:the|my|our|your|his|her|their)\b)\w+|"  # not "at 1849 is the PIN"
+         r"(?:please|sharp|for|with|so|but|because|when|if|i|we|you|he|she|it|they|the|there)\b)")
 _NEXT_AFTER_EVENT = rf"\s+(?:on my\b|by the (?!end\b|close\b)\w+|from (?!{_WHEN}\b)(?-i:[A-Z]))"
 _NEXT_AFTER_PM = rf"{_NEXT}|\s+(?:and|or|then|at|in|on|by|from) (?!\d)\w"  # not "at 200 pm tablets"
 _ADDRESS = (r"(?:\w+ ){1,3}(?:street|road|avenue|lane|drive|close|way|place|square|court|crescent|terrace|boulevard|"
@@ -58,8 +60,8 @@ _AMOUNT = re.compile(
     r"[£$€]|\b(?:(?:price|cost|fare|rate|share|stock|index|bid|balance|budget|limit|queue|count|score|temperature|"
     r"level|port|passcode|password|code|pin|dose|insulin|glucose|potassium|blood sugar|pressure|calorie|weight|"
     r"inflation|interest|rent|deposit|version|release|timeout|threshold|batch|memory|user|signup|follower|step|quote|"
-    r"invoice|bill|gold|bitcoin)(?:e?s)?|memories|priced|scored|sells?|sold|buys?|bought|trad(?:es?|ed|ing))\b",
-    re.IGNORECASE)
+    r"invoice|bill|gold|bitcoin)(?:e?s)?|memories|priced|scored|sells?|sold|buys?|bought|trad(?:es?|ed|ing))\b"
+    r"(?! (?:review|meeting)\b)", re.IGNORECASE)  # a code review is an event
 _SENTENCE_END = re.compile(r"(?<=[.?!])(?=\s)")
 _LOOSE_COMMA = re.compile(rf"(\b(?:{_NTH}(?: of)? {_MONTH}|{_MONTH} {_NTH})) ,(?= \d{{4}}\b)", re.IGNORECASE)
 

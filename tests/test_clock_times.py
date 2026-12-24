@@ -53,6 +53,9 @@ _TIMES = {
     "The meeting starts at 1330 and ends at 1430.": "The meeting starts at 13:30 and ends at 14:30.",
     "The meeting starts tomorrow at 1330, and then it ends at 1430.":
         "The meeting starts tomorrow at 13:30, and then it ends at 14:30.",
+    "Tomorrow at 1849 is fine.": "Tomorrow at 18:49 is fine.",
+    "The code review is tomorrow at 1500.": "The code review is tomorrow at 15:00.",
+    "The budget meeting is tomorrow at 1500.": "The budget meeting is tomorrow at 15:00.",
     "See you at 6.49 pm in the bar.": "See you at 6:49 pm in the bar.",
     "the 11th December , 2026": "the 11th December, 2026",
 }
@@ -69,7 +72,6 @@ Tomorrow at 18.49.
 Tomorrow at 1400 or 1500.
 It happened around 10.20 this morning.
 The meeting with the team is at 1500.
-The budget meeting is tomorrow at 1500.
 The meeting is at 18:49 tomorrow.
 See you at half past six.
 The meeting starts at 1330 and ends late.
@@ -77,6 +79,16 @@ The meeting starts at 1330 and ends at 1430 people.
 Yesterday at 1200 to 1500.
 Yesterday at 1200 to fifteen hundred.
 Yesterday at 1200 to about 1500.
+Yesterday at 1200 to roughly 1500.
+Yesterday at 1200 to just under 1500.
+Yesterday at 1200 to more than 1500.
+Yesterday at 1200 to some 1500.
+Yesterday at 1200 to up to 1500.
+Tomorrow at 1849 is the PIN.
+Tomorrow at 1849 is my code.
+The code for the review tomorrow at 1500.
+The review code tomorrow at 1500.
+The codes tomorrow at 1500.
 Yesterday at 1200 to the dollar.
 On Tuesday at 1200 to date.
 On Monday at 1849 from Asia.
@@ -134,6 +146,7 @@ class ClockTimesTest(unittest.TestCase):
         for said, shown in (("tomorrow at 1849 Market Street", 0), ("tomorrow at 1849. Market Street", 0),
                             ("tomorrow at 1200 and rising", 0), ("the meeting is at 1200 people", 0),
                             ("room at 215 am I right", 0), ("at 6.49 pm to 7.30 pm", 0), ("tomorrow at 1849", 0),
+                            ("tomorrow at 1849 is the PIN", 0), ("tomorrow at 1849 is fine", 1),
                             ("tomorrow at 1849 please", 1), ("the 11th of December 2026 at 1849 we eat", 1)):
             with self.subTest(said):
                 screens = _live(said)
