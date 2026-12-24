@@ -176,6 +176,15 @@ class ToolsTest(McpCase):
                 self.assertIn("has said no", self.refuse("teach_name", name=name, heard_as=heard))
         self.call("teach_name", name="scOS", heard_as="scoss")
 
+    def test_a_name_that_the_user_listed_can_be_any(self):
+        for name in ("C#", "Not Boring", "Яндекс"):
+            with self.subTest(name):
+                names.add(name, [])
+                self.call("teach_name", name=name, heard_as="zork blim")
+                asked = suggestions.waiting()[0]
+                self.assertEqual((asked.name, asked.heard), (name, "zork blim"))
+                suggestions.answer(asked.id, False)
+
     def test_useful_mistakes_can_be_suggested(self):
         for name, heard in (("scOS", "es cos"), ("Claude Code", "cloud code"), ("ObjektOn", "object on"),
                             ("Nginx", "engine x"), ("Node.js", "no jazz"), ("PostgreSQL", "post gress sequel"),

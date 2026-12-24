@@ -142,9 +142,11 @@ def _recent(rows: list) -> list[Suggestion]:
 
 
 def _is_allowed(one: Suggestion) -> bool:
-    """By the rules for agents, which another program that writes to the file could go around."""
+    """By the rules for agents, which another program that writes to the file could go around. Names that the user has
+    listed don't have to follow them, such as C#."""
     try:
-        return check_name(one.name) == one.name and (not one.heard or check_heard(one.heard) == one.heard)
+        return ((one.name in names.load_names() or check_name(one.name) == one.name)
+                and (not one.heard or check_heard(one.heard) == one.heard))
     except ValueError:
         return False
 
