@@ -189,6 +189,13 @@ class ShortcutPortalTest(unittest.TestCase):
         self.hear({"event": "closed", "key": "F9", "why": "unasked"})
         self.assertEqual(len([news for news in self.asked if "Register" in news]), 1, "once per portal")
 
+    def test_a_desktop_that_never_replies(self):
+        self.tell("start")
+        self.tell("fall_silent")
+        self.ask()
+        self.hear({"event": "closed", "key": "F9", "why": "slow"})
+        self.assertIn({"Close": "Request"}, [self.next_line(self.desktop) for _ in range(2)])
+
     def test_a_desktop_that_does_not_know_the_app(self):
         self.tell("start")
         self.tell("forget_app")

@@ -48,6 +48,7 @@ class Portal:
         """Raises GLib.Error if there is no portal."""
         self._bus = bus
         self._watched: list[int] = []
+        self._request = ""  # the last one
         try:
             self._ask_bus("StartServiceByName", GLib.Variant("(su)", (_PORTAL, 0)))
         except GLib.Error:
@@ -88,14 +89,21 @@ class Portal:
         return number
 
     def request(self, method: str, make: Callable[[str], GLib.Variant],
-                on_answer: Callable[[int, dict], None]) -> str:
-        """It answers later, with a signal from an object whose name is known beforehand. Returns that name."""
+                on_answer: Callable[[int, dict], None]) -> None:
+        """It answers later, with a signal from an object whose name is known beforehand."""
         token = f"natterpad{secrets.token_hex(8)}"
         sender = self._bus.get_unique_name()[1:].replace(".", "_")
-        path = f"{_PATH}/request/{sender}/{token}"
+        self._request = path = f"{_PATH}/request/{sender}/{token}"
         self.watch("org.freedesktop.portal.Request", "Response", path, on_answer)
         self.call(_SHORTCUTS, method, make(token))
-        return path
+
+    def withdraw(self) -> None:
+        """Takes the desktop's window away, if the last request has opened one."""
+        if self._request:
+            try:
+                self.call("org.freedesktop.portal.Request", "Close", None, self._request)
+            except GLib.Error:
+                pass
 
     def close(self) -> None:
         for number in self._watched:
@@ -148,7 +156,7 @@ class Shortcut:
     def __init__(self, bus: Gio.DBusConnection, app: str) -> None:
         self._bus, self._app = bus, app
         self._portal: Portal | None = None
-        self._key = self._session = self._id = self._asking = ""
+        self._key = self._session = self._id = ""
         self._timer = 0
         self._no_session = "missing"  # why there is none, if the desktop refuses it
         self._down = False  # the desktop says that the key is held
@@ -174,8 +182,8 @@ class Shortcut:
                 "handle_token": GLib.Variant("s", token),
                 "session_handle_token": GLib.Variant("s", f"natterpad{secrets.token_hex(8)}")},)),
                 lambda code, results: self._bind(ask, code, results))
-        except GLib.Error:
-            self._close(self._no_session)
+        except GLib.Error as err:
+            self._fail(err)
 
     def _bind(self, ask: bool, code: int, results: dict) -> None:
         if code or not results.get("session_handle"):
@@ -189,20 +197,24 @@ class Shortcut:
         wanted = [(self._id, {"description": GLib.Variant("s", _DESCRIPTION),
                               "preferred_trigger": GLib.Variant("s", _TRIGGERS.get(self._key, self._key))})]
         try:
-            self._asking = self._portal.request("BindShortcuts", lambda token: GLib.Variant(
+            self._portal.request("BindShortcuts", lambda token: GLib.Variant(
                 "(oa(sa{sv})sa{sv})", (self._session, wanted, "", {"handle_token": GLib.Variant("s", token)})),
                 lambda code, results: self._agreed(ask, code, results))
-        except GLib.Error:
+        except GLib.Error as err:
+            self._fail(err)
+
+    def _fail(self, err: GLib.Error) -> None:
+        if err.matches(Gio.io_error_quark(), Gio.IOErrorEnum.TIMED_OUT):
+            if self._portal:
+                self._portal.withdraw()
+            self._close("slow")
+        else:
             self._close(self._no_session)
 
     def _give_up(self) -> bool:
         """The desktop may be showing its window, which nobody asked for now. Take it away."""
         self._timer = 0
-        if self._asking:
-            try:
-                self._portal.call("org.freedesktop.portal.Request", "Close", None, self._asking)
-            except GLib.Error:
-                pass
+        self._portal.withdraw()
         self._close("slow")
         return GLib.SOURCE_REMOVE
 
@@ -261,7 +273,7 @@ class Shortcut:
         self._stop_talking()
         self._down = False
         portal, session = self._portal, self._session
-        self._portal, self._session, self._asking = None, "", ""
+        self._portal, self._session = None, ""
         if not portal:
             return
         portal.close()

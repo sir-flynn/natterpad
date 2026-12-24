@@ -5,7 +5,7 @@ and "do not" stay as they are. The user is asked about everything else, as no ru
 import re
 import unicodedata
 
-from .common_words import is_common, is_negation, split_words
+from .common_words import is_common, split_words, turns_around
 from .names import Name
 from .spelling import every_spelling
 
@@ -27,7 +27,7 @@ def check_name(name: object) -> str:
                          "and hyphens between them, and needs a letter")
     if len(text) < 2:
         raise ValueError("a name needs at least two characters")
-    _check_words(text, split_words(text) or list(filter(is_negation, re.split("[ ._+-]", text))))
+    _check_words(text, split_words(text) or _opposites(re.split("[ ._+-]", text)))
     return text
 
 
@@ -44,7 +44,7 @@ def check_heard(heard: object) -> str:
                          "and apostrophes between them, and needs at least 3 letters")
     for form in every_spelling(text):
         words = _BETWEEN.split(form)
-        _check_words(form, words if all(map(is_common, words)) else list(filter(is_negation, words)))
+        _check_words(form, words if all(map(is_common, words)) else _opposites(words))
     return text
 
 
@@ -55,9 +55,16 @@ def everyday_words(name: str, heard: str) -> list[str]:
                               + split_words(name)))
 
 
+def _opposites(words: list[str]) -> list[str]:
+    return list(filter(turns_around, words))
+
+
 def _check_words(text: str, everyday: list[str]) -> None:
     """everyday is all of its words, or only those that mean "not" if one of them is something else."""
-    if len(everyday) == 1 or any(map(is_negation, everyday)):
+    if _opposites(everyday):
+        raise ValueError(f'"{text}" can be read as words with "{_opposites(everyday)[0]}", and changing those could turn '
+                         f"a sentence around. {_SAFER}")
+    if len(everyday) == 1:
         raise ValueError(f'"{text}" is everyday English, so it would be changed whenever the user says it. {_SAFER}')
 
 

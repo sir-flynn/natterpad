@@ -61,7 +61,8 @@ class StoreTest(SuggestionCase):
         rows = [["a", 10 ** 400, 0, "x", "y"], ["a", now, 0, "", "y"], ["a", now, 0, "x\u202ey", ""], ["a", now, 0, "x", "\0"],
                 ["a", now, 0, "x\ny", ""], ["a", now, 0, "\u05d0\u05d1", ""], ["a", now, 0, "x", "\ud800"],
                 ["a", now, 0, "x" * 5000, ""], ["a", now, 0, ["x"], ""], [{}, now, 0, "x", ""], ["a", None, 0, "x", ""],
-                ["a", float("nan"), 0, "x", ""], ["a", float("inf"), 0, "x", ""]]
+                ["a", float("nan"), 0, "x", ""], ["a", float("inf"), 0, "x", ""],
+                ["a", now, 0, "$(reboot)", "kubectl"], ["a", now, 0, "kubectl", "do not kubectl"], ["a", now, 0, "Dont", ""]]
         planted = [json.dumps({"waiting": [row], "refused": [], "last": [0, ""]}) for row in rows]
         planted += [json.dumps({"waiting": [], "refused": [], "last": last}) for last in ([10 ** 400, "x"], [now, "\u202e"],
                                                                                           [now, 5], [now, "\ud800"], [], 5)]
@@ -101,7 +102,7 @@ class PageTest(SuggestionCase):
                                                          "“pull” is an everyday word", "also in commands",
                                                          "“ll” becomes “sh”")),
                              (("ObjektOn", "object on"), ("“object” and “on” are everyday words",
-                                                           "“r” is added")),
+                                                           "“c” becomes “k”")),
                              (("Kolorway", "colour way"), ("“colour”, “way” and “color”", "changes too: “color way”")),
                              (("Dropbox",), ("“drop” and “box” are everyday words",)),
                              (("paypa1.com", "paypal.com"), ("“l” (a small L) becomes “1” (the number 1)",

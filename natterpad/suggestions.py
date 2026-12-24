@@ -15,6 +15,7 @@ from filelock import FileLock
 from . import names, settings
 from .files import replace_file
 from .folding import fold
+from .name_rules import check_heard, check_name
 from .spelling import every_spelling
 
 MOST_WAITING = 5
@@ -137,7 +138,15 @@ def _load() -> _Saved:
 def _recent(rows: list) -> list[Suggestion]:
     found = [Suggestion(id, float(at), bool(forget), name, heard) for id, at, forget, name, heard in rows]
     return [one for one in found if 0 <= time.time() - one.at < _KEPT and one.name
-            and all(map(_can_be_shown, (one.id, one.name, one.heard)))]
+            and all(map(_can_be_shown, (one.id, one.name, one.heard))) and (one.forget or _is_allowed(one))]
+
+
+def _is_allowed(one: Suggestion) -> bool:
+    """By the rules for agents, which another program that writes to the file could go around."""
+    try:
+        return check_name(one.name) == one.name and (not one.heard or check_heard(one.heard) == one.heard)
+    except ValueError:
+        return False
 
 
 def _can_be_shown(text: object) -> bool:

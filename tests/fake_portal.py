@@ -42,6 +42,7 @@ class Desktop:
         self._name = 0
         self._client = self._session = self._request = ""
         self._known = True  # the app that registers
+        self._silent = False
         self._state = {"LockedHint": False, "Active": True}
         for path, interface in ((_PATH, "org.freedesktop.host.portal.Registry"), (_PATH, _SHORTCUTS),
                                 ("/org/freedesktop/login1/user/self", f"{_LOGIN}.User"),
@@ -71,6 +72,9 @@ class Desktop:
         options = given[-1]
         self._request = f"{_PATH}/request/{sender[1:].replace('.', '_')}/{options['handle_token']}"
         self._offer(self._request, "org.freedesktop.portal.Request")
+        if method == "BindShortcuts" and self._silent:
+            say(bind=given[1])
+            return
         invocation.return_value(GLib.Variant("(o)", (self._request,)))
         if method == "CreateSession" and not self._known:
             self._answer(2, {})
@@ -99,6 +103,10 @@ class Desktop:
 
     def forget_app(self) -> None:
         self._known = False
+
+    def fall_silent(self) -> None:
+        """It takes the request, and may open its window, but never replies."""
+        self._silent = True
 
     def stop(self) -> None:
         Gio.bus_unown_name(self._name)

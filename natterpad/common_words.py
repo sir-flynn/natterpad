@@ -51,9 +51,10 @@ yep yes yesterday yet you young your yours yourself zero
 aint cant cloud im object shant wont
 """.split())
 _NOT = frozenset("""
-not cannot aint arent cant couldnt didnt doesnt dont hadnt hasnt havent isnt mightnt mustnt neednt shant shouldnt wasnt
-werent wont wouldnt
+not cannot aint arent cant couldnt darent didnt doesnt dont hadnt hasnt havent isnt mightnt mustnt neednt oughtnt shant
+shouldnt wasnt werent wont wouldnt
 """.split())
+_OPPOSITES = {"never", "without"}  # only as words of their own. "No" isn't here, as Node.js can be heard as "no JS"
 _ENDINGS = ("s", "es", "ed", "er", "ing", "ly", "ll", "re", "ve", "nt")
 
 
@@ -64,6 +65,11 @@ def is_common(word: str) -> bool:
 def is_negation(word: str) -> bool:
     """Without it, a sentence says the opposite."""
     return fold(word) in _NOT
+
+
+def turns_around(word: str) -> bool:
+    """The same for a word that stands by itself, and isn't just part of a name."""
+    return is_negation(word) or fold(word) in _OPPOSITES
 
 
 def split_words(text: str) -> list[str]:

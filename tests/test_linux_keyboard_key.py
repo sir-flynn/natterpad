@@ -112,7 +112,7 @@ class KeyboardKeyTest(unittest.TestCase):
         self.hear("key", key="F9", name="F9")
         with self.assertLogs(keyboard_key.log, "WARNING") as logs:
             self.hear("closed", key="F9", why="lost")
-            for _ in range(3):
+            for _ in range(2):
                 self.timer.call_args.args[1]()
                 self.assertEqual(self.sent()[-1], {"key": "F9", "ask": False})
                 self.hear("closed", key="F9", why="missing")
@@ -122,19 +122,26 @@ class KeyboardKeyTest(unittest.TestCase):
         self.timer.call_args.args[1]()
         self.assertEqual(self.sent(), [], "it works again")
 
-    def test_a_slow_login_does_not_lose_the_key(self):
-        settings.change("keyboard-key", "F9")
-        consent.note_shortcut("F9", "F9")
-        self.key.start()
-        with self.assertLogs(keyboard_key.log, "WARNING"):
-            for _ in range(2):
-                self.hear("closed", key="F9", why="slow")
-                self.say.assert_not_called()
-                self.timer.call_args.args[1]()
-            self.hear("closed", key="F9", why="slow")
-        self.assertEqual((self.timer.call_count, len(self.sent())), (2, 3))
-        self.assertIn("didn't answer about F9", self.say.call_args.args[0])
-        self.assertEqual(consent.shortcut(), ("F9", "F9"), "for the next login")
+    def test_it_stops_trying_and_says_so(self):
+        """Whatever goes wrong in turn, as the desktop could open its window each time."""
+        for reasons in (["slow"] * 9, ["lost"] * 9, ["missing"] * 9, ["unknown"] * 9, ["slow", "missing"] * 9,
+                        ["lost", "slow"] * 9):
+            self.setUp()
+            settings.change("keyboard-key", "F9")
+            consent.note_shortcut("F9", "F9")
+            self.key.start()
+            with self.subTest(reasons), self.assertLogs(keyboard_key.log, "WARNING") as logs:
+                for number, why in enumerate(reasons, 1):
+                    self.say.assert_not_called()
+                    self.hear("closed", key="F9", why=why)
+                    if self.timer.call_count < number:
+                        break
+                    self.timer.call_args.args[1]()
+                self.assertEqual([call.args[0] for call in self.timer.call_args_list], [10, 20, 40])
+                self.assertEqual(len(self.sent()), 4)
+                self.say.assert_called_once()
+                self.assertEqual(len(logs.output), 2)
+                self.assertEqual(consent.shortcut(), ("F9", "F9"), "for the next login")
 
     def test_a_desktop_that_does_not_know_natterpad(self):
         self.choose()

@@ -7,6 +7,7 @@ heard. In live typing, a time waits for the word after it, as that can be "peopl
 import re
 from functools import partial
 
+from .names import load_names
 from .settings import is_on
 
 _HOUR_WORDS = {word: str(number) for number, word in enumerate(
@@ -90,6 +91,7 @@ def _rules(after: str, after_pm: str) -> tuple[re.Pattern[str], ...]:
 
 _HEARD_ALL = _rules(f"{_END}|{_NEXT}", f"{_END}|{_NEXT_AFTER_PM}")
 _HEARD_SO_FAR = _rules(_NEXT, _NEXT_AFTER_PM)
+_HOLDS_TIME = re.compile(r"\d\.?\d\d|hundred", re.IGNORECASE)
 
 
 def write_times(text: str, more: bool = False) -> str:
@@ -97,15 +99,24 @@ def write_times(text: str, more: bool = False) -> str:
     if not is_on("times"):
         return text
     text = _LOOSE_COMMA.sub(r"\1,", text)
-    return "".join(map(partial(_change, _HEARD_SO_FAR if more else _HEARD_ALL), _SENTENCE_END.split(text)))
+    names = list(filter(_HOLDS_TIME.search, load_names()))
+    return "".join(map(partial(_change, _HEARD_SO_FAR if more else _HEARD_ALL, names), _SENTENCE_END.split(text)))
 
 
-def _change(rules: tuple[re.Pattern[str], ...], sentence: str) -> str:
+def _change(rules: tuple[re.Pattern[str], ...], names: list[str], sentence: str) -> str:
+    """The user's names stay as they are listed, also one such as "Today at 0915"."""
     for rule in rules:
         amount = _AMOUNT.search(sentence)
         until = amount.start() if amount else len(sentence)
-        sentence = rule.sub(lambda found, until=until: _write(found) if found.start() < until else found[0], sentence)
+        kept = _places(names, sentence)
+        sentence = rule.sub(lambda found, until=until, kept=kept: found[0] if found.start() >= until or any(
+            start < found.end(time) and found.start(time) < end for start, end in kept
+            for time in found.groupdict() if found[time]) else _write(found), sentence)
     return sentence
+
+
+def _places(names: list[str], sentence: str) -> list[tuple[int, int]]:
+    return [found.span() for name in names for found in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", sentence)]
 
 
 def _write(found: re.Match[str]) -> str:

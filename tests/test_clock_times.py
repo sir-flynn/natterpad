@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from natterpad import clock_times
 from natterpad.cleanup import append_words
 from natterpad.clock_times import write_times
 from natterpad.transcriber import phrase_from_words
@@ -160,6 +161,11 @@ class ClockTimesTest(unittest.TestCase):
                      "gold", "bitcoin"):
             text = f"The {word} on Monday at 1500."
             self.assertEqual(write_times(text), text)
+
+    def test_a_name_stays_as_it_is_listed(self):
+        with mock.patch.object(clock_times, "load_names", return_value=("Today at 0915", "The 1200 Club", "Bar")):
+            self.assertEqual(write_times("We play Today at 0915 today at 1015."), "We play Today at 0915 today at 10:15.")
+            self.assertEqual(write_times("today at 0915"), "today at 09:15")
 
     def test_it_can_be_turned_off(self):
         with mock.patch.dict(os.environ, NATTERPAD_TIMES="off"):

@@ -13,16 +13,16 @@ from .tray import HelperTray
 log = logging.getLogger(__name__)
 
 _SETTING = "keyboard-key"
-_RETRY_SECONDS = 10.0
-_MOST_SLOW = 3  # tries, as the desktop may show its window for a moment at each
+_RETRY_SECONDS = 10.0  # and then twice as long each time
+_MOST_TRIES = 4  # as the desktop may show its window for a moment at each
 _MISSING = ("This desktop can't pass a talk key on to Natterpad, so only a Vibe Key works here. It needs the "
             "GlobalShortcuts portal, which GNOME 48 and KDE Plasma have, and the system package python3-gi.")
 _UNKNOWN = ("The desktop doesn't know Natterpad as an app, so it can't pass a talk key on. Restart Natterpad. If that "
             "doesn't help, look in its log.")
+_SILENT = ("The desktop doesn't pass {key} on. It may want to ask you about that key again. In Natterpad's settings, "
+           "choose Off and then your key.")
+_FAULTS = {"missing": _MISSING, "unknown": _UNKNOWN, "slow": _SILENT, "lost": _SILENT}
 
-_SLOW = ("The desktop didn't answer about {key}. It may want to ask you about that key again. In Natterpad's settings, "
-         "choose Off and then your key.")
-_FAULTS = {"missing": _MISSING, "unknown": _UNKNOWN, "slow": _SLOW}
 
 class KeyboardKey:
     """Follows the setting. Losing the key for any reason ends the phrase that it started."""
@@ -34,7 +34,7 @@ class KeyboardKey:
         self._key = NO_KEY  # the one that is asked for
         self._asking = False  # the user has just chosen it, so the desktop may show its window
         self._lost = self._told = False
-        self._slow = 0  # times in a row that the desktop didn't answer
+        self._failed = 0  # tries since the key last worked
         self._helper = Helper("keyboard key", (*script("shortcut_portal.py"), APP_ID), self._hear, self._ended)
 
     def start(self) -> None:
@@ -47,6 +47,7 @@ class KeyboardKey:
     def follow_setting(self) -> bool:
         """The user has just chosen, so the desktop may ask."""
         if keyboard_key() != self._key:
+            self._failed = 0
             self._use(keyboard_key(), ask=True)
         return True
 
@@ -89,7 +90,7 @@ class KeyboardKey:
 
     def _works(self, name: str) -> None:
         """The desktop may know the key by another name, or the user may have picked another one there."""
-        self._lost, self._slow = False, 0
+        self._lost, self._failed = False, 0
         consent.note_shortcut(self._key, name)
         self._tray.change(keyboard_key=name)
         log.info("the desktop passes on the keyboard key")
@@ -102,10 +103,11 @@ class KeyboardKey:
         self._tray.change(keyboard_key="")
         if self._key == NO_KEY:
             return
-        self._slow = self._slow + 1 if why == "slow" else 0
-        if why == "lost" or (why in ("missing", "unknown", "slow") and self._agreed() and self._slow < _MOST_SLOW):
+        self._failed += 1
+        if why in _FAULTS and self._agreed() and self._failed < _MOST_TRIES:
             self._try_again()
             return
+        self._lost = False
         log.warning("the keyboard key can't be used: %s", why)
         if why in _FAULTS:  # so the user hasn't said no, and what was agreed to is kept
             self._tell(_FAULTS[why].format(key=self._key))
@@ -140,7 +142,7 @@ class KeyboardKey:
         if not self._lost:  # said once, however often it is tried again
             self._lost = True
             log.warning("the desktop no longer passes on the keyboard key; trying again")
-        lost = self._key
-        timer = threading.Timer(_RETRY_SECONDS, lambda: self._lost and self._key == lost and self._use(lost, ask=False))
+        lost, wait = self._key, _RETRY_SECONDS * 2 ** (self._failed - 1)
+        timer = threading.Timer(wait, lambda: self._lost and self._key == lost and self._use(lost, ask=False))
         timer.daemon = True
         timer.start()
