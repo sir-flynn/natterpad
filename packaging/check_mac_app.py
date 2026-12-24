@@ -21,9 +21,10 @@ import sounddevice as sd
 from Foundation import NSDistributedNotificationCenter
 
 from tests.mac_desktop import TextBoxes, click, create_au05, press, pump
-from natterpad.desktop.clicks import HEIGHT, WIDTH
-from natterpad.desktop.settings_image import ADVANCED
+from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
+from natterpad.desktop.pages import draw_page
 from natterpad.macos.key_codes import CODES
+from natterpad.macos.stats_window import FONTS
 
 APP = Path("/Applications/Natterpad.app")
 COMMAND = APP / "Contents/MacOS/natterpad-command"
@@ -303,7 +304,8 @@ def use_menu() -> None:
     screenshot("settings")
     windows = run("osascript", "-e", 'tell application "System Events" to get name of windows of process "Natterpad"')
     check(windows == "Natterpad" and not run("pgrep", "-x", "Terminal"), "Settings opens the window")
-    click_in_window(ADVANCED)
+    click_in_window(next(click.area for click in draw_page(Page.SETTINGS, FONTS, 1.0).clicks
+                         if click.action == ("open", "settings")))
     pump(5)
     screenshot("advanced-settings")
     check(run("pgrep", "-x", "Terminal"), "Advanced settings opens a terminal")
