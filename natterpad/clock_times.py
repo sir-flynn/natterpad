@@ -29,52 +29,65 @@ _TIME = rf"(?:{_PLAIN}|(?:0?[1-9]|1\d|2[0-3])\.[0-5]\d)"  # never 0.25
 _HALF_DAY = r"(?:1[0-2]|0?[1-9])\.?[0-5]\d"  # 6.49, before p.m.
 _YEARS = rf"(?!(?:19|20)\d\d {_AND} (?:19|20)\d\d)"
 
+_STARTS = (r"(?:starts|started|begins|began|ends|ended|finishes|finished|leaves|left|departs|departed|arrives|arrived|"
+           r"lands|landed)")
+_AND_ENDS = rf",? (?:and(?: then)?|then) (?:it )?{_STARTS}"  # its time is written with the one before it, or neither is
+_AMOUNT_AFTER_TO = (
+    r"(?:\d|(?:the|its|date|an?|about|around|nearly|almost|over|under|zero|noon|midnight|half|one|two|three|four|five|"
+    rf"six|seven|eight|nine|ten|eleven|twelve|\w+teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|{_WHEN})\b)")
+
 # What may come next. Any other word could be what the number counts, as in "at 1849 prices".
-_NEXT = (rf"\s+(?:(?:on )?(?:the )?{_WHEN}\b(?!['’])|in the {_PART}|(?:GMT|BST|UTC)\b|(?:and|or) (?!\w+ing\b|\d)\w+|"
-         r"(?:please|sharp|for|with|so|but|because|when|if|then|i|we|you|he|she|it|they|the|there|is)\b)")
-_END = r"(?:\s*$|[.,?!;:)]+(?:\s*$|\s+(?!\d)))"
-_ADDRESS = (r"(?!\W+(?:\w+ ){1,3}(?:street|road|avenue|lane|drive|close|way|place|square|court|crescent|terrace|"
-            r"boulevard|broadway)\b)")
+_NEXT = (rf"\s+(?:(?:on )?(?:the )?{_WHEN}\b(?!['’])|in the {_PART}|(?:GMT|BST|UTC)\b|"
+         rf"(?:and(?: then)?|or|then) (?!(?:then|it|{_STARTS}|\w+ing)\b|\d)\w+|to (?!{_AMOUNT_AFTER_TO})\w+|"
+         r"(?:please|sharp|for|with|so|but|because|when|if|i|we|you|he|she|it|they|the|there|is)\b)")
+_NEXT_AFTER_EVENT = rf"\s+(?:on my\b|by the (?!end\b|close\b)\w+|from (?!{_WHEN}\b)(?-i:[A-Z]))"
+_NEXT_AFTER_PM = rf"{_NEXT}|\s+(?:and|or|then|at|in|on|by|from) (?!\d)\w"  # not "at 200 pm tablets"
+_ADDRESS = (r"(?:\w+ ){1,3}(?:street|road|avenue|lane|drive|close|way|place|square|court|crescent|terrace|boulevard|"
+            r"broadway)\b")
+_END = rf"(?:\s*$|[.,?!;:)]+(?:\s*$|\s+(?!\d|{_ADDRESS})))"
 
 _EVENT = (r"(?:(?:meeting|appointment|interview|stand-?up)|(?:the|a|my|our|your|his|her|their|this|next|last|first) "
-          r"(?:train|flight))(?: (?:is|was|will be|starts|started|begins|began|ends|ended|finishes|finished|leaves|"
-          r"left|departs|departed|arrives|arrived|lands|landed))?")
+          rf"(?:train|flight))(?: (?:is|was|will be|{_STARTS}))?")
 _MEAL = r"(?:breakfast|lunch|dinner)(?: (?:is|was|will be|starts))?"
 _ASK = (r"(?:remind me|wake me(?: up)?|call me|see you|let['’]s meet|meet (?:me|us|you|them)|pick (?:me|us|you) up|"
         r"be there)")
 _FREE = r"(?:i['’]m|i am|we['’]re|we are) (?:free|busy|away|out|available)"
 
-# These are at a number on some day, which is then no time.
+# After one of these, a number on some day is no time. Words that come later can't take back a time already shown.
 _AMOUNT = re.compile(
-    r"[£$€]|\b(?:pric(?:e|es|ed)|costs?|fares?|rates?|shares?|stocks?|index|sell|sold|buy|bought|trad(?:e|ed|ing)|"
-    r"bids?|balance|budget|limit|queue|count|scores?|scored|temperature|level|port|code|pin|dose|insulin|blood sugar|"
-    r"calories|weight)\b", re.IGNORECASE)
+    r"[£$€]|\b(?:(?:price|cost|fare|rate|share|stock|index|bid|balance|budget|limit|queue|count|score|temperature|"
+    r"level|port|passcode|password|code|pin|dose|insulin|glucose|potassium|blood sugar|pressure|calorie|weight|"
+    r"inflation|interest|rent|deposit|version|release|timeout|threshold|batch|memory|user|signup|follower|step|quote|"
+    r"invoice|bill|gold|bitcoin)(?:e?s)?|memories|priced|scored|sells?|sold|buys?|bought|trad(?:es?|ed|ing))\b",
+    re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.?!])(?=\s)")
 _LOOSE_COMMA = re.compile(rf"(\b(?:{_NTH}(?: of)? {_MONTH}|{_MONTH} {_NTH})) ,(?= \d{{4}}\b)", re.IGNORECASE)
 
 
-def _rules(after: str, after_half: str) -> tuple[re.Pattern[str], ...]:
+def _rules(after: str, after_pm: str) -> tuple[re.Pattern[str], ...]:
     """Each names the time it finds t, or t and u if there are two."""
-    after = rf"{_ADDRESS}(?=(?: hours)?(?:{after}))"
+    after_event = rf"(?!{_AND_ENDS})(?=(?: hours)?(?:{after}|{_NEXT_AFTER_EVENT}))"
+    after, after_pm = rf"(?!{_AND_ENDS})(?=(?: hours)?(?:{after}))", rf"(?={_AM_PM}(?:{after_pm}))"
     to_time = rf"(?P<t>{_YEARS}{_TIME}) (?:to|until|till|and) (?P<u>{_TIME}){after}"
     return tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+        rf"\b(?:{_DATE},?|{_DAY},?|{_EVENT}) at (?P<t>{_TIME}){_AND_ENDS} at (?P<u>{_TIME}){after}",
         rf"\b{_DATE},? at (?P<t>{_TIME}){after}",  # the 11th of December 2026 at 18.49
         rf"\b{_DAY},? at (?P<t>{_PLAIN}){after}",  # tomorrow at 1849
-        rf"\b(?:{_EVENT}|{_ASK}) at (?P<t>{_TIME}){after}",  # the train leaves at 09.15
+        rf"\b(?:{_EVENT}|{_ASK}) at (?P<t>{_TIME}){after_event}",  # the train leaves at 09.15
+        rf"\b(?:{_EVENT}|{_ASK}) (?:on )?{_WHEN},? at (?P<t>{_PLAIN}){after_event}",
         rf"\b{_MEAL} at (?P<t>{_PLAIN}){after}",  # lunch at 1230, but not at 12.50 a head
         rf"\bbe there by (?P<t>{_PLAIN}){after}",
         rf"\b{_EVENT} for (?P<t>{_TIME})(?= (?:on )?(?:the )?{_WHEN}\b(?!['’]))",  # the meeting for 1315 on Friday
         rf"\b(?:{_EVENT}|{_FREE}) (?:from|between) {to_time}",  # the meeting is from 1000 to 1130
         rf"\b(?:from|between) (?P<t>{_HALF_DAY}){_AM_PM}? (?:to|until|till|and) (?P<u>{_HALF_DAY})"
-        rf"(?={_AM_PM}{after_half})",  # from 9.30 to 10.30 a.m.
-        rf"\b(?:at (?P<t>{_HALF_DAY})|"  # of these, only "at" goes with 649. "Before 200 pm tablets" is no time
-        rf"(?:by|from|until|till|before|after|{_WHEN},?) (?P<u>(?:1[0-2]|0?[1-9])\.[0-5]\d))"
-        rf"(?={_AM_PM}(?!\s+{_AND}(?:\s*$|\s+\d)){after_half})",  # at 6.49 p.m.
+        rf"{after_pm}",  # from 9.30 to 10.30 a.m.
+        rf"\b(?:at (?P<t>{_HALF_DAY})|"  # of these, only "at" goes with 649. "Before 200 pm" is no time
+        rf"(?:by|from|until|till|before|after|{_WHEN},?) (?P<u>(?:1[0-2]|0?[1-9])\.[0-5]\d)){after_pm}",  # at 6.49 p.m.
     ))
 
 
-_HEARD_ALL = _rules(f"{_END}|{_NEXT}", "")
-_HEARD_SO_FAR = _rules(_NEXT, r"\s+\w")
+_HEARD_ALL = _rules(f"{_END}|{_NEXT}", f"{_END}|{_NEXT_AFTER_PM}")
+_HEARD_SO_FAR = _rules(_NEXT, _NEXT_AFTER_PM)
 
 
 def write_times(text: str, more: bool = False) -> str:
@@ -86,9 +99,10 @@ def write_times(text: str, more: bool = False) -> str:
 
 
 def _change(rules: tuple[re.Pattern[str], ...], sentence: str) -> str:
-    if not _AMOUNT.search(sentence):
-        for rule in rules:
-            sentence = rule.sub(_write, sentence)
+    for rule in rules:
+        amount = _AMOUNT.search(sentence)
+        until = amount.start() if amount else len(sentence)
+        sentence = rule.sub(lambda found, until=until: _write(found) if found.start() < until else found[0], sentence)
     return sentence
 
 

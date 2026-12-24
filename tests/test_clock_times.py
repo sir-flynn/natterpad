@@ -4,15 +4,10 @@ import re
 import time
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
-import numpy as np
-
-from natterpad import worker
 from natterpad.cleanup import append_words
 from natterpad.clock_times import write_times
-from natterpad.config import SAMPLE_RATE
 from natterpad.transcriber import phrase_from_words
 
 from tests.number_traps import NUMBERS, REPORTED, lines
@@ -49,6 +44,16 @@ _TIMES = {
     "Lunch at 1230?": "Lunch at 12:30?",
     "Be there by 1430.": "Be there by 14:30.",
     "On December 3 10.30 am is fine.": "On December 3 10:30 am is fine.",
+    "The meeting is at 1500 and the port is open.": "The meeting is at 15:00 and the port is open.",
+    "Remind me tomorrow at 0900 to call Sam.": "Remind me tomorrow at 09:00 to call Sam.",
+    "The train leaves at 0900 to Leeds.": "The train leaves at 09:00 to Leeds.",
+    "The train arrives at 10.15 from Leeds.": "The train arrives at 10:15 from Leeds.",
+    "Call me tomorrow at 0900 on my phone.": "Call me tomorrow at 09:00 on my phone.",
+    "Meet me at 1500 by the door.": "Meet me at 15:00 by the door.",
+    "The meeting starts at 1330 and ends at 1430.": "The meeting starts at 13:30 and ends at 14:30.",
+    "The meeting starts tomorrow at 1330, and then it ends at 1430.":
+        "The meeting starts tomorrow at 13:30, and then it ends at 14:30.",
+    "See you at 6.49 pm in the bar.": "See you at 6:49 pm in the bar.",
     "the 11th December , 2026": "the 11th December, 2026",
 }
 # These are times, but nothing right beside the number says so.
@@ -67,6 +72,17 @@ The meeting with the team is at 1500.
 The budget meeting is tomorrow at 1500.
 The meeting is at 18:49 tomorrow.
 See you at half past six.
+The meeting starts at 1330 and ends late.
+The meeting starts at 1330 and ends at 1430 people.
+Yesterday at 1200 to 1500.
+Yesterday at 1200 to fifteen hundred.
+Yesterday at 1200 to about 1500.
+Yesterday at 1200 to the dollar.
+On Tuesday at 1200 to date.
+On Monday at 1849 from Asia.
+Yesterday at 1200 by the pump.
+At 230 PM Johnson spoke.
+At 200 pm tablets are given.
 """.strip().splitlines()
 
 
@@ -100,7 +116,7 @@ class ClockTimesTest(unittest.TestCase):
         """Its readme and tests hold many versions, amounts, keys and years."""
         folder = Path(__file__).parent
         for path in (folder.parent / "README.md", *folder.glob("test_*.py")):
-            if path.name not in (Path(__file__).name, "number_traps.py"):
+            if path.name not in (Path(__file__).name, "test_live_times.py"):
                 for line in path.read_text(encoding="utf-8").splitlines():
                     self.assertEqual(write_times(line), line, path.name)
 
@@ -124,16 +140,13 @@ class ClockTimesTest(unittest.TestCase):
                 self.assertEqual([":" in screen for screen in screens], sorted(":" in screen for screen in screens))
                 self.assertEqual(":" in screens[-1], bool(shown))
 
-    def test_the_time_at_the_end_is_written_without_a_correction(self):
-        live = _live("see you tomorrow at 1849.")[-1]
-        self.assertEqual(live, "See you tomorrow at 1849.")
-        rec = SimpleNamespace(aborted=False, released=True, pressed_at=0.0, released_at=0.0, text=live, screen="",
-                              samples=lambda: np.zeros(SAMPLE_RATE, dtype=np.float32), stop=lambda: None)
-        transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0))
-        session = mock.Mock(stale=lambda _rec: False)
-        with mock.patch.object(worker, "is_on", return_value=False), self.assertLogs("natterpad.worker", "INFO"):
-            worker.stream_utterance(rec, session, transcriber, mock.Mock(), mock.Mock())
-        self.assertEqual(session.settle.call_args.args[1], "See you tomorrow at 18:49.")
+    def test_an_amount_before_the_number(self):
+        for word in ("passcode", "passwords", "codes", "PINs", "port", "doses", "glucose", "potassium", "pressure",
+                     "inflation", "interest", "rent", "deposit", "versions", "release", "timeouts", "threshold",
+                     "batches", "memory", "users", "signups", "followers", "steps", "quote", "invoices", "bills",
+                     "gold", "bitcoin"):
+            text = f"The {word} on Monday at 1500."
+            self.assertEqual(write_times(text), text)
 
     def test_it_can_be_turned_off(self):
         with mock.patch.dict(os.environ, NATTERPAD_TIMES="off"):

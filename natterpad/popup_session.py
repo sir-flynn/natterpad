@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from .changes import count_changed, mark_changes
 from .cleanup import append_words, drop_last_word
+from .clock_times import write_times
 from .config import RESUME_POLL, RESUME_SECONDS
 from .consent import shorten
 from .cuts import add_cut, remove_cuts
@@ -168,6 +169,8 @@ class PopupDictation(Dictation):
                 log.warning("review finished too late; keeping the live text")
             elif shown := self._typer.typeable(reviewed).strip():
                 final = remove_cuts(shown, live, rec.cuts)
+            else:
+                final = write_times(live)
             rec.cuts = []
             rec.text = rec.fallback = final + " " if final else ""
             rec.retyped = count_changed(live, final)

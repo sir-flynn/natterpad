@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from .cleanup import append_words, drop_last_word
+from .clock_times import write_times
 from .config import RESUME_DELAY, RESUME_POLL, RESUME_SECONDS
 from .cuts import add_cut, remove_cuts
 from .email_layout import lay_out
@@ -233,7 +234,7 @@ class Dictation:
                 rec.text = live
             else:
                 shown = self._typer.typeable(reviewed).strip()
-                shown = remove_cuts(shown, rec.text, rec.cuts) if shown else live.strip()
+                shown = remove_cuts(shown, rec.text, rec.cuts) if shown else write_times(live.strip())
                 rec.text = self._lay_out_email(rec, shown + " " if shown else "")
             rec.fallback = live if live.startswith(rec.screen) else rec.fallback.rstrip() + " "
             rec.cuts = []
