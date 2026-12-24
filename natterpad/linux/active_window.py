@@ -1,6 +1,6 @@
 """Answers each line of input with the active window: a JSON list of its application name,
-its identity, the seconds since any key or mouse was used (null when unknown), and its title
-if the line says "title".
+its identity, the seconds since any key or mouse was used, and its title if the line says "title".
+What the desktop can't tell is null.
 
 Run as a script by the system Python, which has the AT-SPI bindings that the
 virtual environment lacks.
@@ -48,22 +48,25 @@ def idle_seconds(bus: Gio.DBusConnection) -> float | None:
     return reply.unpack()[0] / 1000
 
 
-def check_accessibility(bus: Gio.DBusConnection) -> None:
-    """Raises GLib.Error if the desktop can't be asked. Atspi itself would then crash, which takes a second."""
-    name = "org.a11y.Bus"
-    reply = bus.call_sync(name, "/org/a11y/bus", name, "GetAddress", None, None, Gio.DBusCallFlags.NONE, 500, None)
-    flags = Gio.DBusConnectionFlags
-    Gio.DBusConnection.new_for_address_sync(reply.unpack()[0], flags.AUTHENTICATION_CLIENT
-                                            | flags.MESSAGE_BUS_CONNECTION, None, None).close_sync(None)
+def accessibility_works(bus: Gio.DBusConnection) -> bool:
+    """Whether the desktop can be asked about its windows. If not, Atspi itself would crash, which takes a second."""
+    name, flags = "org.a11y.Bus", Gio.DBusConnectionFlags
+    try:
+        address = bus.call_sync(name, "/org/a11y/bus", name, "GetAddress", None, None, Gio.DBusCallFlags.NONE,
+                                500, None).unpack()[0]
+        Gio.DBusConnection.new_for_address_sync(
+            address, flags.AUTHENTICATION_CLIENT | flags.MESSAGE_BUS_CONNECTION, None, None).close_sync(None)
+    except GLib.Error:
+        return False
+    return True
 
 
 if __name__ == "__main__":
     session_bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    try:
-        check_accessibility(session_bus)
-    except GLib.Error:
-        sys.exit("the desktop's accessibility service can't be reached")
-    Atspi.init()
+    started = False
     for request in sys.stdin:
-        name, identity, window_title = active_window(request.strip() == "title")
-        print(json.dumps([name, identity, idle_seconds(session_bus), window_title]), flush=True)
+        if not started and accessibility_works(session_bus):
+            Atspi.init()
+            started = True
+        window = active_window(request.strip() == "title") if started else (None, None, "")
+        print(json.dumps([*window[:2], idle_seconds(session_bus), window[2]]), flush=True)

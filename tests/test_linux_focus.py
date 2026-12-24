@@ -53,7 +53,7 @@ class LookupTest(unittest.TestCase):
     def test_a_desktop_that_never_answers_is_asked_less_and_less(self):
         with self.answers(*[TimeoutError("no answer")] * 4, ("code", "2:b", None)) as exchange, \
                 self.assertLogs("natterpad.linux.focus", "WARNING"):
-            for pause in (0, 2, 4, 8):
+            for pause in (0, 2, 4, 5):
                 self.assertIsNone(self.desktop.window())
                 asked = exchange.call_count
                 if pause:
@@ -65,11 +65,11 @@ class LookupTest(unittest.TestCase):
             self.assertEqual(self.desktop.window(), "2:b")
 
     @unittest.skipUnless(shutil.which("dbus-daemon"), "needs dbus-daemon")
-    def test_without_the_accessibility_service_the_helper_ends_instead_of_crashing(self):
+    def test_without_the_accessibility_service_the_helper_says_so_and_stays(self):
         environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": start_bus(self)}
-        ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\n", env=environment,
+        ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\ntitle\n", env=environment,
                                capture_output=True, text=True, timeout=20)
-        self.assertEqual((ended.returncode, ended.stdout), (1, ""))
+        self.assertEqual((ended.returncode, ended.stdout), (0, '[null, null, null, ""]\n' * 2))
 
 
 if __name__ == "__main__":

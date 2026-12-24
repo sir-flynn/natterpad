@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 _SYSTEM_PYTHON = "/usr/bin/python3"
 _LOOKUP = Path(__file__).with_name("active_window.py")
 _LOOKUP_SECONDS = 1.0
-_LONGEST_PAUSE = 60.0  # seconds without asking, while the desktop never answers
+_LONGEST_PAUSE = 5.0  # seconds without asking, while the desktop never answers. Meanwhile no window is known
 _SAME_MOMENT = 0.01  # questions asked together share one lookup, as each word needs more than one answer
 
 # AT-SPI application names that translate Ctrl+Backspace into a single
@@ -69,7 +69,7 @@ class _Helper:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
-        self._answer: tuple[str, str, float | None] | None = None
+        self._answer: tuple[str | None, str | None, float | None] | None = None
         self._answered_at = 0.0
         self._failures = 0  # one after the other
         self._ask_again_at = 0.0
@@ -99,7 +99,7 @@ class _Helper:
             except (OSError, ValueError) as err:
                 self._give_up(err)
                 return False
-        return is_email(name, title)
+        return bool(name) and is_email(name, title)
 
     def _give_up(self, err: Exception) -> None:
         """Every word needs an answer, and waiting for one that never comes takes a second, so ask less and less."""
@@ -111,7 +111,7 @@ class _Helper:
         self._stop()
         self._answer = None
 
-    def _exchange(self) -> tuple[str, str, float | None]:
+    def _exchange(self) -> tuple[str | None, str | None, float | None]:
         name, identity, idle, _ = self._request("")
         return name, identity, None if idle is None else time.monotonic() - idle
 
