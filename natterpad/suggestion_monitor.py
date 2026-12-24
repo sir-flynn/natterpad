@@ -42,5 +42,7 @@ class SuggestionMonitor:
             self._show_count(self._count)
         if numbers - self._told:
             self._wait_until_idle()
-            self._told |= numbers
-            self._tell(_NEWS)
+            news = {suggestion.id for suggestion in waiting()} - self._told  # the user may have answered meanwhile
+            self._told |= news
+            if news:
+                self._tell(_NEWS)

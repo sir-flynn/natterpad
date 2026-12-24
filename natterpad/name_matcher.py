@@ -1,19 +1,17 @@
 """Finds the names in a text, also where they are split up or misheard, and writes them as the user wants them."""
-import itertools
 import re
 from functools import lru_cache
 from typing import NamedTuple
 
 from .folding import fold
 from .names import Name, load
-from .spelling import both_ways
+from .spelling import every_spelling
 
 _SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
 # The speech model doesn't know this word, and writes "Nutterpad", "natapad", "Natto Pad" or "Netopad". In two words,
 # it needs both of the letters t, as "Nate" and "NATO" can come before "pad".
 _HEARD_AS = {"Natterpad": r"n[aeu](?:tt?(?:er|or|[aeo]h?)|tt(?:er|or|[ao]h?)[ -])pad"}
 _SHARED = {"Natterpad": "pad"}  # what all of those have in common
-_NO_LETTERS = re.compile(r"([^A-Za-z]+)")
 
 
 class _Form(NamedTuple):
@@ -36,7 +34,7 @@ def _forms(entries: tuple[Name, ...]) -> list[_Form]:
     found = [(len(entry.name), _Form(_SHARED.get(entry.name) or fold(entry.name), _spelling_pattern(entry.name),
                                      entry.name)) for entry in entries]
     found += [(len(form), _Form(fold(form), _heard_pattern(form), entry.name))
-              for entry in entries for heard in entry.heard for form in _spellings(heard)]
+              for entry in entries for heard in entry.heard for form in every_spelling(heard)]
     return [form for _, form in sorted(found, key=lambda item: -item[0])]
 
 
@@ -44,12 +42,6 @@ def _forms(entries: tuple[Name, ...]) -> list[_Form]:
 def _pattern(forms: tuple[_Form, ...]) -> re.Pattern[str]:
     """One for all of them, so that no name is changed again by what another is heard as."""
     return re.compile("|".join(f"({form.pattern})" for form in forms), re.IGNORECASE)
-
-
-def _spellings(heard: str) -> list[str]:
-    """As the speech model writes it, and as the user then sees it: "color way" and "colour way"."""
-    parts = [sorted(both_ways(part)) if part.isalpha() else [part] for part in _NO_LETTERS.split(heard)]
-    return ["".join(choice) for choice in itertools.product(*parts)]
 
 
 def _spelling_pattern(name: str) -> str:

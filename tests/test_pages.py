@@ -225,7 +225,7 @@ class PagesTest(unittest.TestCase):
         area = next(click.area for click in watch.draw().clicks if click.action[0] == "set")
         with self.assertLogs(level="WARNING") as logs:
             watch.click(area[0] + 1, area[1] + 1)
-        self.assertIn("damaged", logs.output[-1])
+        self.assertIn("ValueError", logs.output[-1])
         self.assertEqual(self.path.read_text(), "{")
         self.assertIsNone(watch.newer())
         watch._drawing.join(10)

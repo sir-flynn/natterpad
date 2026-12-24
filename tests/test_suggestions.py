@@ -1,5 +1,7 @@
 """What an AI agent suggests for the list of names, and the question about it."""
+import json
 import os
+import random
 import sys
 import tempfile
 import time
@@ -9,11 +11,15 @@ from unittest import mock
 from PIL import ImageFont
 
 from natterpad import names, suggestions
+from natterpad.common_words import is_common
 from natterpad.desktop import settings_image, stats_watch
 from natterpad.desktop.canvas import Canvas
 from natterpad.desktop.clicks import Page
 from natterpad.desktop.pages import draw_page, perform
-from natterpad.look_closely import look_closely
+from natterpad.look_closely import describe_letters, differences
+from natterpad.name_matcher import spell_names
+from natterpad.name_rules import check_heard
+from natterpad.name_tools import call
 from natterpad.suggestion_monitor import SuggestionMonitor
 from natterpad.suggestions import suggest, waiting
 
@@ -51,11 +57,23 @@ class StoreTest(SuggestionCase):
 
     def test_a_damaged_file_asks_nothing(self):
         suggestions.suggestions_file().parent.mkdir(parents=True, exist_ok=True)
-        for text in ("{", "[]", "7", '{"waiting": 5, "refused": [], "last": [0, ""]}', "[" * 100_000,
+        now = time.time()
+        rows = [["a", 10 ** 400, 0, "x", "y"], ["a", now, 0, "", "y"], ["a", now, 0, "x\u202ey", ""], ["a", now, 0, "x", "\0"],
+                ["a", now, 0, "x\ny", ""], ["a", now, 0, "\u05d0\u05d1", ""], ["a", now, 0, "x", "\ud800"],
+                ["a", now, 0, "x" * 5000, ""], ["a", now, 0, ["x"], ""], [{}, now, 0, "x", ""], ["a", None, 0, "x", ""],
+                ["a", float("nan"), 0, "x", ""], ["a", float("inf"), 0, "x", ""]]
+        planted = [json.dumps({"waiting": [row], "refused": [], "last": [0, ""]}) for row in rows]
+        planted += [json.dumps({"waiting": [], "refused": [], "last": last}) for last in ([10 ** 400, "x"], [now, "\u202e"],
+                                                                                          [now, 5], [now, "\ud800"], [], 5)]
+        for text in (*planted, "9" * 5000, "x" * 100_000, "{", "[]", "7", '{"waiting": 5, "refused": [], "last": [0, ""]}', "[" * 100_000,
                      '{"waiting": [["a", "b", 1, "x", "y"]], "refused": [], "last": [0, ""]}',
                      '{"waiting": [["a"]], "refused": [], "last": [0, ""]}'):
-            suggestions.suggestions_file().write_text(text)
-            self.assertEqual(waiting(), [])
+            with self.subTest(text[:80]):
+                suggestions.suggestions_file().write_text(text)
+                self.assertEqual(waiting(), [])
+                SuggestionMonitor(self.fail, self.fail, self.fail).look()
+                self.assertIn("No name to check", draw_page(Page.NAMES, None, 1.0).text)
+                self.assertNotIn("waiting", call("list_names", {})[0])
         suggest("scOS", "es cos")
         self.assertEqual(len(waiting()), 1)
 
@@ -79,11 +97,15 @@ class PageTest(SuggestionCase):
 
     def test_what_the_question_says(self):
         names.add("scOS", ["es cos"])
-        for asked, texts in ((("git push", "git pull"), ("When you say “git pull” type “git push”?", "An AI agent",
-                                                         "“pull” is an everyday word", "commands too")),
+        for asked, texts in ((("git push", "git pull"), ("When Natterpad hears “git pull” type “git push”?", "An AI agent",
+                                                         "“pull” is an everyday word", "also in commands",
+                                                         "“ll” becomes “sh”")),
                              (("ObjektOn", "object on"), ("“object” and “on” are everyday words",
-                                                           "“the object on screen” becomes “the ObjektOn screen”")),
-                             (("paypa1.com", "paypal.com"), ("character 6 of “paypa1.com” is the number 1",)),
+                                                           "“r” is added")),
+                             (("Kolorway", "colour way"), ("“colour”, “way” and “color”", "changes too: “color way”")),
+                             (("Dropbox",), ("“drop” and “box” are everyday words",)),
+                             (("paypa1.com", "paypal.com"), ("“l” (a small L) becomes “1” (the number 1)",
+                                                              "this changes a web address")),
                              (("Scos",), ("Always write this name as “Scos”?", "was written as scOS")),
                              (("scOS", "", True), ("Stop correcting “scOS”?", "Also forgotten: es cos"))):
             with self.subTest(asked):
@@ -123,9 +145,25 @@ class PageTest(SuggestionCase):
     def test_a_yes_that_cannot_be_saved_stays_open(self):
         suggest("Zed", "zedd")
         names.add("Acme", ["zedd"])
-        with self.assertLogs(level="WARNING"):
+        with self.assertLogs(level="WARNING") as logs:
             self.assertIn("already stands for Acme", perform(("suggestion", waiting()[0].id, "yes"), None))
         self.assertEqual(len(waiting()), 1)
+        self.assertEqual(logs.output, ["WARNING:natterpad.desktop.pages:a click had no effect: ValueError"])
+
+    def test_a_no_after_a_yes_that_was_half_saved(self):
+        for asked in (("scOS", "es cos"), ("scOS", "", True)):
+            suggest(*asked)
+            number = waiting()[0].id
+            with mock.patch.object(suggestions, "replace_file", side_effect=OSError(28, "disk full")), \
+                    self.assertLogs(level="WARNING"):
+                self.assertIn("disk full", perform(("suggestion", number, "yes"), None))
+            perform(("suggestion", number, "no"), None)
+            self.assertIn("was already made", suggestions.last_answer())
+
+    def test_nothing_that_cannot_be_seen_is_saved(self):
+        for name, heard in (("x\u202ey", "zed"), ("Zed", "x\u200by"), ("Zed", "a\0b")):
+            with self.assertRaisesRegex(ValueError, "invisible"):
+                names.add(name, [heard])
 
     def test_the_longest_texts_fit(self):
         canvas = Canvas(100, 100, "#000000", None, 1.0)
@@ -140,12 +178,45 @@ class PageTest(SuggestionCase):
         suggest("scOS", "es cos")
         self.assertTrue(leads())
 
-    def test_what_looks_like_something_else(self):
-        for text, what in (("paypaI", "a capital i"), ("APl", "a small L"), ("g00gle", "the number 0"),
-                           ("thıs", "latin small letter dotless i")):
-            self.assertIn(what, look_closely(text)[0])
-        for text in ("scOS", "Project 10", "OpenAI", "Apple", "Kolorway"):
-            self.assertEqual(look_closely(text), [])
+    def test_what_differs_is_said(self):
+        for heard, name, what in (
+                ("microsoft.com", "rnicrosoft.com", "“m” becomes “rn”"), ("wikipedia", "vvikipedia", "“w” becomes “vv”"),
+                ("terraform destroy", "terraforrn destroy", "“m” becomes “rn”"), ("github", "githud", "“b” becomes “d”"),
+                ("numpy", "numpi", "“y” becomes “i”"), ("npm", "npm5", "“5” is added"),
+                ("pseudo", "sudo", "“p” is left out, “e” is left out"), ("intel", "Intel", "only spaces or capitals"),
+                ("github", "gıthub", "“ı” (small letter dotless i)"), ("abcdefgh", "xbxdxfxh", "much of it"),
+                *((heard, name, "“l” (a small L) becomes “I” (a capital i)") for heard, name in (
+                    ("linode.com", "Iinode.com"), ("api.linode.com", "api.Iinode.com"), ("lodash", "Iodash"),
+                    ("cloudflare.com", "CIoudflare.com"), ("cloud flare", "CIoudflare")))):
+            with self.subTest(name):
+                self.assertIn(what, differences(heard, name))
+        self.assertEqual(describe_letters("CIoudf1are"), "In the name: Capital letters: C, I. Numbers: 1.")
+        self.assertIn("“é”", describe_letters("café"))
+
+    def test_the_check_the_question_and_the_matcher_agree(self):
+        """Each text that a yes would change is one that the question shows, and none is an everyday word."""
+        rng = random.Random(4)
+        words = ("cheque check colour color centre center tokenise tokenize grey gray metre meter tyre tire scoss es cos "
+                 "programme program licence license plough plow").split()
+        texts = {*words, *(f"{one} {other}" for one in words for other in words)}
+        for _ in range(40):
+            heard = " ".join(rng.choices(words, k=rng.randint(1, 2)))
+            suggestions.suggestions_file().unlink(missing_ok=True)
+            names.names_file().unlink(missing_ok=True)
+            try:
+                check_heard(heard)
+            except ValueError:
+                continue
+            suggest("Zedly", heard)
+            shown = draw_page(Page.NAMES, None, 1.0).text
+            before = {text: spell_names(text) for text in texts}
+            suggestions.answer(waiting()[0].id, True)
+            for text in texts:
+                if spell_names(text) == "Zedly":
+                    self.assertIn(f"“{text}”", shown)
+                    self.assertFalse(is_common(text), text)
+                elif "Zedly" not in spell_names(text):
+                    self.assertEqual(spell_names(text), before[text])
 
 
 class MonitorTest(SuggestionCase):
@@ -163,6 +234,12 @@ class MonitorTest(SuggestionCase):
         suggestions.answer(waiting()[0].id, False)
         monitor.look()
         self.assertEqual(happened[3:], [0])
+
+    def test_an_answer_while_waiting_for_a_phrase_to_end(self):
+        told = []
+        suggest("scOS", "es cos")
+        SuggestionMonitor(lambda: suggestions.answer(waiting()[0].id, False), lambda _count: None, told.append).look()
+        self.assertEqual(told, [])
 
 
 if __name__ == "__main__":

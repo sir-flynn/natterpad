@@ -85,6 +85,8 @@ def plan(name: str, heard: Iterable[str] = ()) -> Change:
     if not name or name.startswith("#") or not any(map(str.isalnum, name)) or _HEARD.search(name):
         raise ValueError("a name needs at least one letter or number, and can't start with # or contain ' = '")
     forms = [_checked(form) for form in heard]
+    if not all(map(str.isprintable, (name, *forms))):
+        raise ValueError("a name can't hold characters that are invisible or turn the text around")
     entries = read()
     before = find(entries, name)
     _refuse_clashes(name, forms, [entry for entry in entries if not _same_name(entry.name, name)])

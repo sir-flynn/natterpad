@@ -11,7 +11,7 @@ from unittest import mock
 from natterpad.cleanup import append_words
 from natterpad.name_matcher import spell_names
 from natterpad.names import DEFAULT_NAMES, Name, add, load_names, names_file, read, remove
-from natterpad.spelling import respell
+from natterpad.spelling import every_spelling, respell
 
 
 class NamesTest(unittest.TestCase):
@@ -92,6 +92,14 @@ class NamesTest(unittest.TestCase):
                     self.assertEqual(respell(spell_names(text)), "Kolorway", "the review")
                     self.assertEqual(append_words("", respell(text)), "Kolorway", "the live words")
         self.assertEqual(spell_names("tokenise lee, meter lee"), "Tokenly, Meterly")
+
+    def test_many_words_with_two_spellings(self):
+        self.assertEqual(every_spelling("colour way"), ["colour way", "color way"])
+        self.assertEqual(len(every_spelling("colour " * 16)), 2)
+        self.write(("Zed = " + "colour " * 16).encode())
+        self.assertEqual([spell_names(" ".join([word] * 16)) for word in ("colour", "color")], ["Zed", "Zed"])
+        for word in ("enterprise", "promise", "raise", "praise", "noise"):
+            self.assertEqual(every_spelling(word), [word])
 
     def test_a_long_list_is_fast(self):
         rows = [f"Name{number} = " + ", ".join(f"n{number} form{form}" for form in range(8)) for number in range(200)]

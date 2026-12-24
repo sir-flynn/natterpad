@@ -48,37 +48,41 @@ wheel when where whether which while white who whole whom whose why wide wife wi
 within without woman women wonder wood word work world worry worse worst would write wrong wrote yard yeah year yellow
 yep yes yesterday yet you young your yours yourself zero
 
-aint cant im shant wont
+aint cant cloud im object shant wont
 """.split())
-_IN_PHRASES = frozenset(("cloud", "object"))  # everyday words that are also parts of what some names are heard as
-_ENDINGS = ("s", "es", "d", "ed", "r", "er", "ing", "ly", "ll", "re", "ve", "nt")
+_NOT = frozenset(("not", "cannot", "aint", "cant", "shant", "wont"))
+_ENDINGS = ("s", "es", "ed", "er", "ing", "ly", "ll", "re", "ve", "nt")
 
 
 def is_common(word: str) -> bool:
     return not _stems(word).isdisjoint(_WORDS)
 
 
-def is_everyday(word: str) -> bool:
-    """Also the few that a name can be heard as together with others: "cloud code", but not "cloud"."""
-    return is_common(word) or not _stems(word).isdisjoint(_IN_PHRASES)
+def is_negation(word: str) -> bool:
+    """Without it, a sentence says the opposite."""
+    word = fold(word)
+    return word in _NOT or word.endswith("nt") and word.removesuffix("nt") in _WORDS
 
 
-def is_joined(text: str) -> bool:
-    """Whether it is one or more everyday words, as in "Donot". A name's letters can also be found with spaces between.
+def split_words(text: str) -> list[str]:
+    """The everyday words that a name is made of, as in Dropbox, as its letters are also found with spaces between.
+    Nothing if there is anything else in it, and else as few as possible.
 
     A single letter only counts at an end, as in "have a", so that Notion isn't taken for "not I on".
     """
     letters = fold(text)
-    ends = {0}  # where a word can begin
+    found: dict[int, list[str]] = {0: []}  # the words up to each place where one can end
     for end in range(1, len(letters) + 1):
-        if any(is_common(letters[start:end]) and (end - start > 1 or start == 0 or end == len(letters))
-               for start in ends):
-            ends.add(end)
-    return len(letters) in ends
+        ways = [[*words, letters[start:end]] for start, words in found.items()
+                if is_common(letters[start:end]) and (end - start > 1 or start == 0 or end == len(letters))]
+        if ways:
+            found[end] = min(ways, key=len)
+    return found.get(len(letters), [])
 
 
 def _stems(word: str) -> set[str]:
     word = fold(word)
-    stems = {word, *(word.removesuffix(ending) for ending in _ENDINGS)}
+    stems = {word, *(word.removesuffix(ending) for ending in _ENDINGS),
+             *(word[:-1] for ending in ("ed", "er") if word.endswith(ending))}  # "used" and "maker"
     stems |= {stem + "e" for stem in stems if word == stem + "ing"}  # "making"
     return stems | {stem[:-1] for stem in stems if len(stem) > 2 and stem[-1] == stem[-2]}  # "running"

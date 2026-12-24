@@ -6,6 +6,7 @@ first, so that another question never takes the place of the one that they are r
 import json
 import secrets
 import time
+import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
@@ -13,12 +14,16 @@ from filelock import FileLock
 
 from . import names, settings
 from .files import replace_file
+from .folding import fold
+from .spelling import every_spelling
 
 MOST_WAITING = 5
 _KEPT = 24 * 3600.0  # seconds that a question waits, and that a no counts for
 _SHOWN = 60.0  # seconds that the window can still say what the last answer did
 _LOCK_SECONDS = 5
-_NOT_ANSWERED = "Nothing was changed."
+_UNCHANGED = "Nothing was changed."
+_ALREADY = "This change was already made, and it stays."  # by the user, or by a yes after which the disk was full
+_LONGEST_FILE, _LONGEST_TEXT = 64 * 1024, 400  # characters; what Natterpad writes is far shorter
 
 
 class Suggestion(NamedTuple):
@@ -29,15 +34,19 @@ class Suggestion(NamedTuple):
     name: str
     heard: str
 
-    @property
-    def wish(self) -> tuple[bool, str, str]:
-        return self.forget, self.name, self.heard.casefold()
+    def is_like(self, other: "Suggestion") -> bool:
+        """Whether it would change the same words to the same letters, whatever the capitals and signs."""
+        one, two = (set(map(fold, every_spelling(suggestion.heard))) for suggestion in (self, other))
+        return self.forget == other.forget and fold(self.name) == fold(other.name) and not one.isdisjoint(two)
 
 
 class _Saved(NamedTuple):
     waiting: list[Suggestion]
     refused: list[Suggestion]
     last: tuple[float, str]  # what the last answer did, and when
+
+
+_NOTHING = _Saved([], [], (0.0, ""))
 
 
 def suggestions_file() -> Path:
@@ -59,10 +68,12 @@ def suggest(name: str, heard: str = "", forget: bool = False) -> None:
     new = Suggestion(secrets.token_hex(8), time.time(), forget, name, heard)
     with _lock():
         saved = _load()
-        if any(new.wish == refused.wish for refused in saved.refused):
+        if any(map(new.is_like, saved.refused)):
             raise ValueError("the user has said no to this. Don't ask again")
-        if any(new.wish == other.wish for other in saved.waiting):
+        if any((name, heard) == (other.name, other.heard) and new.is_like(other) for other in saved.waiting):
             return
+        if any(map(new.is_like, saved.waiting)):
+            raise ValueError("almost the same already waits for the user's answer")
         if len(saved.waiting) >= MOST_WAITING:
             raise ValueError(f"{MOST_WAITING} suggestions already wait for the user's answer")
         _save(saved._replace(waiting=[*saved.waiting, new]))
@@ -75,7 +86,7 @@ def answer(number: str, yes: bool) -> None:
         asked = next((other for other in saved.waiting if other.id == number), None)
         if not asked:
             return
-        done = _carry_out(asked) if yes else _NOT_ANSWERED
+        done = _carry_out(asked) if yes else _ALREADY if _is_in_use(asked) else _UNCHANGED
         refused = [*saved.refused, *([] if yes else [asked._replace(at=time.time())])]
         _save(_Saved([other for other in saved.waiting if other is not asked], refused, (time.time(), done)))
 
@@ -96,21 +107,42 @@ def _carry_out(asked: Suggestion) -> str:
     return f"From your next phrase, the name is written as {asked.name}."
 
 
-def _load() -> _Saved:
-    """Without what is too old. Nothing if it is damaged, so that nothing is asked or answered either."""
+def _is_in_use(asked: Suggestion) -> bool:
     try:
-        data = json.loads(suggestions_file().read_text(encoding="utf-8"))
+        if asked.forget:
+            return names.find(names.read(), asked.name) is None
+        before, after = names.plan(asked.name, [asked.heard] if asked.heard else [])
+        return before == after
+    except (OSError, ValueError):
+        return False
+
+
+def _load() -> _Saved:
+    """Without what is too old. Nothing if it is damaged, so that nothing is asked or answered either.
+
+    Another program could write anything here. That must not stop the app, or show something else than a yes saves.
+    """
+    try:
+        path = suggestions_file()
+        if not path.is_file() or path.stat().st_size > _LONGEST_FILE:
+            return _NOTHING
+        data = json.loads(path.read_text(encoding="utf-8"))
         at, done = data["last"]
         return _Saved(*(_recent(data[part]) for part in ("waiting", "refused")),
-                      (at, str(done)) if 0 <= time.time() - at < _SHOWN else (0.0, ""))
-    except (OSError, ValueError, TypeError, LookupError, RecursionError):
-        return _Saved([], [], (0.0, ""))
+                      (at, done) if 0 <= time.time() - at < _SHOWN and _can_be_shown(done) else _NOTHING.last)
+    except (OSError, ValueError, TypeError, LookupError, ArithmeticError, RecursionError):
+        return _NOTHING
 
 
 def _recent(rows: list) -> list[Suggestion]:
-    found = [Suggestion(str(id), float(at), bool(forget), str(name), str(heard))
-             for id, at, forget, name, heard in rows]
-    return [one for one in found if 0 <= time.time() - one.at < _KEPT]
+    found = [Suggestion(id, float(at), bool(forget), name, heard) for id, at, forget, name, heard in rows]
+    return [one for one in found if 0 <= time.time() - one.at < _KEPT and one.name
+            and all(map(_can_be_shown, (one.id, one.name, one.heard)))]
+
+
+def _can_be_shown(text: object) -> bool:
+    return (isinstance(text, str) and len(text) <= _LONGEST_TEXT and text.isprintable()
+            and not any(unicodedata.bidirectional(char) in ("R", "AL", "AN") for char in text))
 
 
 def _save(saved: _Saved) -> None:

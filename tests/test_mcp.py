@@ -11,7 +11,7 @@ from unittest import mock
 
 from natterpad import names, suggestions
 from natterpad.name_matcher import spell_names
-from natterpad.common_words import is_common, is_joined
+from natterpad.common_words import is_common, split_words
 from natterpad.mcp_server import talk
 from natterpad.name_rules import MOST_HEARD, MOST_NAMES
 from natterpad.version import VERSION
@@ -167,40 +167,52 @@ class ToolsTest(McpCase):
                 self.call("teach_name", name=name, heard_as=heard)
                 self.assertEqual(spell_names(heard), heard)
 
+    def test_a_no_also_counts_for_other_capitals_and_signs(self):
+        self.call("teach_name", name="scOS", heard_as="es cos")
+        self.assertIn("almost the same", self.refuse("teach_name", name="SCOS", heard_as="es cos"))
+        suggestions.answer(suggestions.waiting()[0].id, False)
+        for name, heard in (("SCOS", "es cos"), ("S.C.O.S", "Es Cos"), ("scOS", "es-cos"), ("scOS", "es.cos")):
+            with self.subTest(name, heard=heard):
+                self.assertIn("has said no", self.refuse("teach_name", name=name, heard_as=heard))
+        self.call("teach_name", name="scOS", heard_as="scoss")
+
     def test_useful_mistakes_can_be_suggested(self):
         for name, heard in (("scOS", "es cos"), ("Claude Code", "cloud code"), ("ObjektOn", "object on"),
                             ("Nginx", "engine x"), ("Node.js", "no jazz"), ("PostgreSQL", "post gress sequel"),
-                            ("Kubernetes", "cooper netties"), ("WhatsApp", "what sap"), ("Notion", "no shun")):
+                            ("Kubernetes", "cooper netties"), ("WhatsApp", "what sap"), ("Notion", "no shun"),
+                            ("Kolorway", "color way"), ("OpenAI", "open eye"), ("Dropbox", "drop bocks"),
+                            ("C++", "sea plus plus"), ("DoorDash", None)):
             with self.subTest(name):
-                self.call("teach_name", name=name, heard_as=heard)
+                self.call("teach_name", name=name, **({"heard_as": heard} if heard else {}))
                 suggestions.suggestions_file().unlink()
-        self.refuse("teach_name", name="C++", heard_as="sea plus plus")  # too different to tell from an attack
 
     def test_names_that_could_do_harm(self):
         for name in ("rm -rf ~", "sudo rm -rf /", "a; reboot", "x && y", "$(id)", "`id`", "a|b", "a > b", "it's", 'a"b',
                      "one\ntwo", "one\rtwo", "one\ttwo", "a\x1b[2J", "a\x00b", "a\u202eb", "a\u200bb", "сOS", "../etc", "--force",
                      "-x", "#x", "=x", "scOS = yes", "a,b", "https://x.io", "me@x.io", "x" * 41, "a b c d e f", "a  b", "",
-                     " ", "7", "42", "the", "Yes", "Thank You", "a", 5, None, ["scOS"], "\ud800x"):
+                     " ", "7", "42", "the", "Yes", "a", 5, None, ["scOS"], "\ud800x"):
             with self.subTest(name):
                 self.refuse("teach_name", name=name)
 
     def test_hidden_everyday_words(self):
         """Names whose letters the matcher finds in ordinary sentences."""
-        for name in ("Donot", "Itis", "DoNot", "Thıs", "THİS", "thıſ", "Do.Not", "T-h-i-s", "Dont", "Wont", "Iam", "Havea"):
+        for name in ("Donot", "DoNot", "Do.Not", "Do Not", "Thıs", "THİS", "thıſ", "T-h-i-s", "Dont", "Wont", "Cloud"):
             with self.subTest(name):
                 self.refuse("teach_name", name=name)
-        for heard in ("thıs", "ıs ıt", "do-not", "don’t", "dont"):
+        for heard in ("thıs", "do-not", "do not", "don’t", "dont", "don't know", "is not", "cannot"):
             with self.subTest(heard):
                 self.refuse("teach_name", name="Thiz", heard_as=heard)
 
     def test_heard_words_that_could_do_harm(self):
-        for heard in ("yes", "the", "thank you", "run the tests", "running", "don't", "commit", "ab", "a b", "x, y, z", "scos\n",
-                      "scos = b", "banana", "whatsapp", "whats app", "GitHub", "s" * 41, 5, ["scoss"], {"a": 1}):
+        for heard in ("yes", "the", "running", "don't", "commit", "ab", "a b", "x, y, z", "scos\n", "scos = b", "whatsapp",
+                      "whats app", "GitHub", "git hub", "s" * 41, 5, ["scoss"], {"a": 1}, "cloud", "objects"):
             with self.subTest(heard):
                 self.refuse("teach_name", name="scOS", heard_as=heard)
-        self.assertIn("everyday", self.refuse("teach_name", name="Claude", heard_as="cloud"))
-        self.assertIn("everyday", self.refuse("teach_name", name="ObjektOn", heard_as="objects"))
-        self.assertIn("already stands for", self.refuse("teach_name", name="GitHubby", heard_as="git hub"))
+
+    def test_the_other_spelling_is_judged_too(self):
+        self.assertIn('"check" is everyday', self.refuse("teach_name", name="Chequer", heard_as="cheque"))
+        names.add("Acme", ["color way"])
+        self.assertIn("already stands for Acme", self.refuse("teach_name", name="Kolorway", heard_as="colour way"))
 
     def test_other_arguments(self):
         self.refuse("teach_name")
@@ -234,10 +246,11 @@ class ToolsTest(McpCase):
     def test_everyday_words(self):
         for word in ("the", "Yes", "making", "running", "deleted", "tests", "it's", "don’t", "wouldn't", "thıs"):
             self.assertTrue(is_common(word), word)
-        for word in ("scoss", "cloud", "nutter", "zork"):
+        for word in ("scoss", "objekt", "nutter", "zork"):
             self.assertFalse(is_common(word), word)
-        for name in ("GitHub", "Notion", "Kolorway", "Natterpad", "Android"):
-            self.assertFalse(is_joined(name), name)
+        for name, words in (("Dropbox", ["drop", "box"]), ("Itis", ["it", "is"]), ("Havea", ["have", "a"]), ("GitHub", []),
+                            ("Notion", []), ("Kolorway", []), ("Natterpad", []), ("ObjektOn", [])):
+            self.assertEqual(split_words(name), words, name)
 
 
 if __name__ == "__main__":

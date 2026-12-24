@@ -4,6 +4,7 @@ from typing import NamedTuple
 
 from . import names, suggestions
 from .name_rules import LONGEST, check_heard, check_name, check_room
+from .spelling import every_spelling
 
 INSTRUCTIONS = ("Natterpad types what the user says. Use these tools when it writes the name of a project, product or "
                 "person wrongly. You can only suggest a change: Natterpad asks the user, and changes nothing until they "
@@ -36,8 +37,9 @@ def teach_name(name: object = None, heard_as: object = None) -> str:
     entries = names.read()
     if not isinstance(name, str) or name not in {entry.name for entry in entries} or len(name) > LONGEST:
         name = check_name(name)  # the user has already chosen the others
-    heard = "" if heard_as is None else check_heard(heard_as, name)
+    heard = "" if heard_as is None else check_heard(heard_as)
     before, after = names.plan(name, [heard] if heard else [])
+    names.plan(name, every_spelling(heard) if heard else [])  # raises if one of them already stands for another name
     if before == after:
         return "Nothing to suggest: the list already has this."
     check_room(entries, new_name=before is None)

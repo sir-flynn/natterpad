@@ -192,7 +192,7 @@ class StatsWindowTest(unittest.TestCase):
             for name, heard in (("scOS", "es cos"), ("git push", "git pull")):
                 suggestions.suggest(name, heard)
             handle = self.open(Page.NAMES)
-            self.wait(lambda: "When you say “es cos” type “scOS”?" in self.text())
+            self.wait(lambda: "When Natterpad hears “es cos” type “scOS”?" in self.text())
             for key in (VK_RETURN, VK_BACK, 0x20, 0x59):
                 user32.PostMessageW(handle, WM_KEYDOWN, key, 0)
             time.sleep(1)

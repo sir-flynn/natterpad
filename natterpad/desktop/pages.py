@@ -68,13 +68,13 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
             case "open", what:
                 open_file(what)
     except ValueError as err:
-        log.warning("a click had no effect: %s", err)
+        log.warning("a click had no effect: %s", type(err).__name__)
         if action[0] == "suggestion":
             return f"That didn't work: {err}"[:_LONGEST]
         if action[0] in ("typing", "feel"):
             return "The stats file is damaged. To start again, run natterpad stats --reset in a terminal."
         return "The settings file is damaged. To start again, run natterpad settings reset in a terminal."
     except OSError as err:
-        log.warning("a click had no effect: %s", err)
+        log.warning("a click had no effect: %s", type(err).__name__)
         return f"That didn't work: {err.strerror or err}"[:_LONGEST]
     return ""

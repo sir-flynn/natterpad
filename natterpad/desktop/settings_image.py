@@ -187,8 +187,8 @@ def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bo
     advanced = (right - 130, top + 182, right, top + 210)  # opens a terminal, for all of the settings
     canvas.text(right, top + 196, "Advanced settings", 13, QUIET, align="r")
     if count := len(suggestions.waiting()):
-        check = (names[2] + 10, top + 182, names[2] + 122, top + 210)
+        check = (names[2] + 6, top + 182, names[2] + 138, top + 210)
         canvas.box(*check, STRIPE, 14)
-        canvas.text((check[0] + check[2]) / 2, top + 196, f"Check a name ({count})", 11, POND, bold=True, align="m")
+        canvas.text((check[0] + check[2]) / 2, top + 196, f"Check a name ({count})", 13, POND, bold=True, align="m")
         clicks.append(Click(check, ("page", "names")))
     return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]

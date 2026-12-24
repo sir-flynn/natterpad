@@ -1,12 +1,12 @@
 """Draws the question whether to use what an AI agent suggested for the list of names, and what the answer did."""
-import re
 
 from PIL import Image
 
 from .. import names, suggestions
-from ..common_words import is_everyday
-from ..look_closely import look_closely
+from ..look_closely import describe_letters, differences, is_address
+from ..name_rules import everyday_words
 from ..palette import POND, REED, STRIPE, THROAT
+from ..spelling import every_spelling
 from ..suggestions import Suggestion
 from .artwork import toad
 from .canvas import Canvas, Fonts
@@ -43,9 +43,9 @@ def _ask(canvas: Canvas, asked: Suggestion, more: int, problem: str) -> tuple[st
     if asked.forget:
         parts, end = (("Stop correcting", name),), "It is then typed as the speech model writes it."
     elif heard:
-        parts, end = (("When you say", heard), ("type", name)), ""
+        parts, end = (("When Natterpad hears", heard), ("type", name)), "Everywhere, also in commands."
     else:
-        parts, end = (("Always write this name as", name),), "Also in the middle of a sentence or a command."
+        parts, end = (("Always write this name as", name),), "Everywhere, also in commands."
     canvas.text(WIDTH / 2, 92, _WHO + (f" ({more} more after this)" if more else ""), 15, THROAT, align="m")
     top = 130 if len(parts) > 1 else 180
     for number, (words, text) in enumerate(parts):
@@ -53,10 +53,12 @@ def _ask(canvas: Canvas, asked: Suggestion, more: int, problem: str) -> tuple[st
     clicks = draw_answers(canvas, _ANSWERS, "Yes", ("suggestion", asked.id), advised=False)
     warnings = [*([problem] if problem else []), *_warnings(name, heard, asked.forget)]
     draw_lines(canvas, _LINES, warnings, STRIPE)
-    lines = [line for line in (end, *_effects(asked), _CALM) if line]
-    draw_lines(canvas, _LINES + LINE * len(warnings), lines)
+    difference = [differences(heard, name)] if heard else []
+    draw_lines(canvas, _LINES + LINE * len(warnings), difference, THROAT)
+    lines = [end, *_effects(asked), _CALM]
+    draw_lines(canvas, _LINES + LINE * len(warnings + difference), lines)
     question = " ".join(f"{words} “{text}”" for words, text in parts)
-    return "\n".join([_WHO, f"{question}?", *warnings, *lines]), clicks
+    return "\n".join([_WHO, f"{question}?", *warnings, *difference, *lines]), clicks
 
 
 def _show_text(canvas: Canvas, top: float, words: str, text: str) -> None:
@@ -69,11 +71,14 @@ def _show_text(canvas: Canvas, top: float, words: str, text: str) -> None:
 def _warnings(name: str, heard: str, forget: bool) -> list[str]:
     if forget:
         return []
-    everyday = [word for word in re.split("[ .-]", heard or name) if is_everyday(word)]
-    are = "is an everyday word" if len(everyday) == 1 else "are everyday words"
-    words = " and ".join(f"“{word}”" for word in everyday)
-    warnings = [f"Take care: {words} {are}, so ordinary sentences change too."] if everyday else []
-    return [*warnings, *look_closely(heard), *look_closely(name)]
+    warnings = []
+    if everyday := everyday_words(name, heard):
+        words = " and ".join(filter(None, (", ".join(f"“{word}”" for word in everyday[:-1]), f"“{everyday[-1]}”")))
+        warnings.append(f"Take care: {words} {'is an everyday word' if len(everyday) == 1 else 'are everyday words'}, "
+                        "so ordinary sentences change too.")
+    if is_address(name) or is_address(heard):
+        warnings.append("Take care: this changes a web address.")
+    return warnings
 
 
 def _effects(asked: Suggestion) -> list[str]:
@@ -82,11 +87,11 @@ def _effects(asked: Suggestion) -> list[str]:
         also = ", ".join(before.heard) if before else ""
         return [_plain(f"Also forgotten: {also}"[:_LONGEST] + ("…" if len(also) > _LONGEST else ""))] if also else []
     effects = []
-    if asked.heard:
-        effects.append(f"Everywhere, in commands too: “the {asked.heard} screen” becomes “the {asked.name} screen”.")
+    if others := every_spelling(asked.heard)[1:]:
+        effects.append(f"Its other spelling changes too: {', '.join(f'“{other}”' for other in others)}.")
     if before and before.name != asked.name:
         effects.append(f"Until now, this name was written as {_plain(before.name)[:_LONGEST]}.")
-    return effects
+    return [*effects, describe_letters(asked.name)]
 
 
 def _plain(text: str) -> str:
