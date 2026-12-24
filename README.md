@@ -157,7 +157,7 @@ Dictation is in English only.
 
 If you closed the question or chose No, open **Settings** from the toad's menu and choose a key beside **Hold to talk on my keyboard**. For other keys than F8, F9 and F10, use the command, such as `natterpad settings set keyboard-key F7`. Choose one that you don't need in other apps, as they no longer get it.
 
-Natterpad listens to the microphone chosen in your computer's sound settings, and [tells you when that changes](#privacy-and-security). A recording ends after 3 minutes.
+Natterpad listens to the microphone chosen in your computer's sound settings, and [tells you when that changes](#privacy-and-security). To always use the same one, choose it beside **Its microphone** in the settings. A recording ends after 3 minutes.
 
 **Tried so far:** on Linux, holding F9 was noticed correctly on GNOME 50 (Ubuntu 26.04), but nobody has dictated this way yet. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
 
@@ -587,7 +587,7 @@ Another microphone, yes: [choose a key on your keyboard](#start-without-a-vibe-k
 
 ### Which microphone does Natterpad listen to?
 
-The Vibe Key's button always means the Vibe Key. The key on your keyboard always means the microphone in your computer's sound settings. Its name is in the toad's text and in the pop-up while you talk.
+The Vibe Key's button always means the Vibe Key. The key on your keyboard means the microphone that you choose beside **Its microphone** in the settings, or else the one in your computer's sound settings. Its name is in the toad's text and in the pop-up while you talk.
 
 ### Can I drop a phrase without a Cancel key?
 
@@ -604,7 +604,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - Audio is held in memory while a phrase is transcribed and is never saved to a file. The microphone closes a quarter of a second after you release the key. If a key sticks, it closes after 10 minutes with the Vibe Key, and after 3 minutes with another microphone.
 - Unplugging the Vibe Key never switches to another microphone, and an update never turns one on.
 - A microphone in the room also hears other people who are talking there, so tell them, or use one that is close to you. To go back to the Vibe Key only, choose **Off** beside **Hold to talk on my keyboard** in the settings. That also ends a recording that is still running.
-- If you turn another microphone on, Natterpad uses the one chosen in your computer's sound settings. When that changes, it says **Now using** and the name, and records nothing until you hold the key again. The name is saved in `microphone.json` next to your [settings](#settings), which on Linux and the Mac only you can read, because it can hold a person's name. It is never written to the log, and turning the key off deletes it.
+- If you turn another microphone on, Natterpad uses the one you choose in its settings. If that is unplugged, it says so and records nothing. Without a choice, it uses the one in your computer's sound settings. When that changes, it says **Now using** and the name, and records nothing until you hold the key again. The name is saved in `microphone.json` next to your [settings](#settings), which on Linux and the Mac only you can read, because it can hold a person's name. It is never written to the log, and turning the key off deletes it.
 - Windows and the Mac tell Natterpad only the names of microphones. If one is swapped for another with the same name, it doesn't notice.
 - On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep, as long as your system reports that through logind, which is part of systemd.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.

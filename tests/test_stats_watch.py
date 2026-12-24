@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
-from natterpad import stats
+from natterpad import microphones, stats
 from natterpad.desktop import stats_watch
 from natterpad.desktop.clicks import Page
 from natterpad.live_count import LiveCount
@@ -57,6 +57,16 @@ class StatsWatchTest(unittest.TestCase):
         for number, text in ((2, "hello"), (3, "hello there"), (4, "hello there Sam")):
             live.update("phrase", text, 1.0, 1.0)
             self.assertEqual(self.next(), f"drawing {number}")
+
+    def test_a_microphone_that_is_plugged_in_is_drawn(self):
+        there = ["Yeti"]
+        self.addCleanup(microphones.provide, list)
+        microphones.provide(lambda: list(there))
+        self.watch._page = Page.MICROPHONES
+        self.watch.draw()
+        self.assertIsNone(self.watch.newer())
+        there.append("Headset")
+        self.assertEqual(self.next(), "drawing 3")
 
     def test_nothing_is_drawn_without_a_change(self):
         for _ in range(5):

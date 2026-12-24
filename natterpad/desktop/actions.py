@@ -11,4 +11,5 @@ class Action(Enum):
     KEYBOARD_RELEASE = auto()
     CANCEL = auto()
     CONFIRM = auto()  # Enter, kept from the window
+    LOOK = auto()  # for the microphones that are connected now
     OTHER = auto()

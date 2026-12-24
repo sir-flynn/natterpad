@@ -11,7 +11,7 @@ import sounddevice as sd
 from .. import consent
 from ..config import SAMPLE_RATE, TAIL_SECONDS
 from ..recording import Recording
-from .devices import MICROPHONE, find_default, find_input
+from .devices import MICROPHONE, find_all, find_default, find_input
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +61,7 @@ class Microphone:
         self._system = system
         self._pattern = pattern
         self._source: PortAudioSource | None = None
+        self.listed: list[consent.Microphone] = []  # when they were last looked for. Replaced, never changed.
         self.other_name = ""  # of the last one used, if it wasn't the AU05. Only to show: it can hold a person's name.
 
     def prepare(self) -> None:
@@ -68,16 +69,21 @@ class Microphone:
         self._refresh()
 
     def start_other_recording(self) -> Recording | None:
-        """From the microphone chosen in the system's settings now, so the list of them must be fresh.
+        """From the one that the user chose, or else the one in the system's settings, so their list must be fresh.
 
-        Raises NewMicrophone, and opens nothing, if the user doesn't know yet that it is this one.
+        Raises NotOpened if the chosen one is missing, or the user doesn't know yet that it is this one.
         """
         began = time.monotonic()
         if self._source and not self._source.closed.wait(0 if self.other_name else _CLOSING_SECONDS):
             log.info("the last phrase is still ending, so the microphones are not listed again")
         else:
             self._refresh()
-        device = self._find_default()
+        if wanted := consent.chosen():
+            device = self._find_all().get(wanted.id)
+            if device is None:
+                raise consent.MissingMicrophone(wanted)
+        else:
+            device = self._find_default()
         if device is None:
             log.warning("no other microphone available; not recording")
             return None
@@ -140,9 +146,16 @@ class Microphone:
                 return find_default(sd.query_devices(), api)
         return None
 
+    def _find_all(self) -> dict[str, int]:
+        for index, api in enumerate(sd.query_hostapis()):
+            if api["name"] == self._system.name:
+                return find_all(sd.query_devices(), index)
+        return {}
+
     def _refresh(self) -> None:
         """PortAudio lists devices only when it starts, so restart it to see a replugged dongle."""
         if self._source:
             self._source.close()
         sd._terminate()
         sd._initialize()
+        self.listed = [consent.Microphone(name, name) for name in sorted(self._find_all(), key=str.casefold)]

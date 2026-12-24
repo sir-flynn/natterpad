@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from faster_whisper import WhisperModel
 
-from .. import consent
+from .. import consent, microphones
 from ..config import STALE_SECONDS
 from ..dictation import Dictation
 from ..recording import Recording
@@ -62,6 +62,7 @@ class Engine(ABC):
         self._pointer = pointer
         self._held_at = 0.0
         self._talk_keys = TalkKeys()
+        microphones.provide(lambda: microphone.listed, lambda: self._actions.put(Action.LOOK))
 
     @abstractmethod
     def _load_model(self, report: Report) -> Loaded: ...
@@ -219,6 +220,9 @@ class Engine(ABC):
                 window = self._focus.window()
                 if not self._session.confirm():  # nothing is on its way to this window
                     self._pass_on_enter(window)
+            case Action.LOOK:
+                if not self._session.busy:  # and otherwise they were listed just now
+                    self._microphone.prepare()
             case Action.OTHER:
                 self._disturb()
 
@@ -239,9 +243,9 @@ class Engine(ABC):
             return None
         try:
             recording = self._microphone.start_recording() if keypad else self._microphone.start_other_recording()
-        except consent.NewMicrophone as new:
-            self._status.show(Look.PROBLEM, str(new))
-            self._status.tell(str(new))
+        except consent.NotOpened as why:
+            self._status.show(Look.PROBLEM, str(why))
+            self._status.tell(str(why))
             return None
         if recording:
             if keypad:

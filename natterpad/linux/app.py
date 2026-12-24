@@ -68,9 +68,9 @@ def record(tray: HelperTray, talk_keys: TalkKeys, tell: Callable[[str], None]) -
         return None
     try:
         recording = start_recording() if keypad else start_other_recording()
-    except consent.NewMicrophone as new:
-        tray.change(problem=str(new))
-        tell(str(new))
+    except consent.NotOpened as why:
+        tray.change(problem=str(why))
+        tell(str(why))
         return None
     if recording:
         tray.change(listening=True, microphone=consent.shorten(recording.other_microphone), problem="")

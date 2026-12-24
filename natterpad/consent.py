@@ -27,8 +27,20 @@ class Microphone(NamedTuple):
     name: str  # what people call it
 
 
-class NewMicrophone(Exception):
-    """The user didn't know yet that this one would be used, so it was not opened. The text is for them."""
+class NotOpened(Exception):
+    """No microphone was opened. The text says why, and is for the user."""
+
+
+class NewMicrophone(NotOpened):
+    """The user didn't know yet that this one would be used."""
+
+
+class MissingMicrophone(NotOpened):
+    """The one that the user chose is not there. Another one is never taken instead."""
+
+    def __init__(self, microphone: Microphone) -> None:
+        super().__init__(f"{shorten(microphone.name)} is not connected. "
+                         "Plug it in, or choose another microphone in the settings.")
 
 
 def microphone_file() -> Path:
@@ -53,6 +65,16 @@ def check(microphone: Microphone) -> None:
 
 def agreed() -> Microphone | None:
     return _microphone("agreed")
+
+
+def chosen() -> Microphone | None:
+    """The only one that the user wants, or None for the one in the system's sound settings."""
+    return _microphone("chosen")
+
+
+def choose(microphone: Microphone | None) -> None:
+    """Raises OSError if that can't be saved. Whoever picks one knows that it will be used."""
+    _change(chosen=microphone, **({"agreed": microphone} if microphone else {}))
 
 
 def offered() -> Microphone | None:
@@ -115,8 +137,8 @@ def forget_shortcut() -> None:
 
 def forget() -> None:
     """No key uses another microphone any more, so its name is not kept."""
-    if any(_load().get(name) for name in ("agreed", "offered", "shortcut")):
-        _try_change(agreed=None, offered=None, shortcut=None)
+    if any(_load().get(name) for name in ("agreed", "chosen", "offered", "shortcut")):
+        _try_change(agreed=None, chosen=None, offered=None, shortcut=None)
 
 
 def _used_before() -> bool:

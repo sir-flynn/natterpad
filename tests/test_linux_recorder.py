@@ -125,6 +125,26 @@ class RecorderTest(unittest.TestCase):
         self.assertEqual(rec.other_microphone, _NAME)
         self.assertEqual(rec._limit.interval, OTHER_MAX_RECORDING_SECONDS)
 
+    def test_the_chosen_microphone_or_none(self):
+        self.install(_dump(_MIC), "pw-dump")
+        self.assertEqual(default_microphone.find_all(), [(_MIC, _NAME)])
+        self.agree()
+        with mock.patch.object(recorder, "Recording") as opened, mock.patch.object(recorder, "find_default") as system:
+            consent.choose(consent.Microphone(_MIC, _NAME))
+            with self.assertLogs(recorder.log, "INFO"):
+                self.assertIs(recorder.start_other_recording(), opened.return_value)
+            consent.choose(consent.Microphone("yeti", "Yeti"))
+            with self.assertRaises(consent.MissingMicrophone) as why:
+                recorder.start_other_recording()
+        self.assertIn("Yeti is not connected", str(why.exception))
+        system.assert_not_called()
+        opened.assert_called_once()
+
+    def test_without_an_answer_there_are_no_microphones(self):
+        for script in ("#!/bin/sh\n", "#!/bin/sh\necho oops\n"):
+            self.install(script, "pw-dump")
+            self.assertEqual(default_microphone.find_all(), [])
+
     def test_the_keypad_key_never_opens_another_microphone(self):
         self.install(_dump(_MIC), "pw-dump")
         self.install("#!/bin/sh\necho 'node.name = \"alsa_input.headset\"'\n", "pw-cli")

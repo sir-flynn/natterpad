@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from natterpad import consent
+from natterpad import consent, microphones
 from natterpad.config import OTHER_MAX_RECORDING_SECONDS
 from natterpad.talk_keys import TalkKey, TalkKeys
 
@@ -132,6 +132,29 @@ class EngineTest(unittest.TestCase):
         self.recordings.append(self.engine._microphone.start_other_recording())
         self.addCleanup(self.recordings[-1].abort)
         self.assertEqual(self.recordings[-1]._limit.interval, OTHER_MAX_RECORDING_SECONDS)
+
+    def test_the_chosen_microphone_or_none(self):
+        _SOUND.names = [_HEADSET, "Yeti"]
+        self.engine._act(Action.LOOK)
+        self.assertEqual([there.name for there in microphones.present()], [_HEADSET, "Yeti"])
+        consent.choose(consent.Microphone("Yeti", "Yeti"))
+        with self.assertLogs("natterpad.desktop.microphone", "INFO"):
+            self.engine._act(Action.KEYBOARD_PRESS)
+            self.engine._act(Action.KEYBOARD_RELEASE)
+        self.assertEqual(self.opened(), ["Yeti"])
+        _SOUND.names = [_HEADSET]
+        self.engine._act(Action.KEYBOARD_PRESS)
+        _SOUND.RawInputStream.assert_called_once()
+        self.assertIn("Yeti is not connected", self.status.tell.call_args.args[0])
+
+    def test_the_page_asks_the_thread_that_records(self):
+        """PortAudio must not be used on another one."""
+        microphones.look()
+        self.assertIs(self.engine._actions.get_nowait(), Action.LOOK)
+        self.session.listening = self.session.busy = True
+        with mock.patch.object(self.engine._microphone, "prepare") as prepare:
+            self.engine._act(Action.LOOK)
+        prepare.assert_not_called()
 
     def test_a_very_long_name_still_fits_the_icon(self):
         _SOUND.names = ["Headset " * 40]

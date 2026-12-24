@@ -5,9 +5,10 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import consent, settings, stats, suggestions
+from .. import consent, microphones, settings, stats, suggestions
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
+from .microphone_image import draw_microphones
 from .question_image import draw_question
 from .settings_image import draw_settings
 from .stats_screen import draw_mind_saved, draw_saved
@@ -38,6 +39,7 @@ def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "", typed: 
         picture, text, clicks = (draw_mind_saved(fonts, scale, problem) if page is Page.MIND
                                  else draw_question(fonts, scale, problem) if page is Page.QUESTION
                                  else draw_suggestion(fonts, scale, problem) if page is Page.NAMES
+                                 else draw_microphones(fonts, scale, problem) if page is Page.MICROPHONES
                                  else draw_settings(fonts, scale, problem, typed))
         tips = []
     canvas = Canvas(WIDTH, HEIGHT, None, fonts, scale)
@@ -61,6 +63,13 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
                 consent.accept()
             case "answer", _:
                 consent.decline()
+            case "microphone", "":
+                consent.choose(None)
+            case "microphone", id:
+                microphone = next((there for there in microphones.present() if there.id == id), None)
+                if not microphone:
+                    return "That microphone is no longer connected."
+                consent.choose(microphone)
             case "suggestion", "next":
                 suggestions.go_on()
             case "suggestion", number, answer:

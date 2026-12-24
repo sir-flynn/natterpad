@@ -17,11 +17,13 @@ import sys
 
 from PIL import Image
 
+from .. import microphones
 from ..desktop.canvas import Fonts
 from ..desktop.clicks import HEIGHT, WIDTH, Page
 from ..desktop.pages import draw_page, perform
 from ..desktop.stats_watch import saved_state, watched_files
 from ..names import create_names_file
+from .default_microphone import find_all
 from .programs import open_command, open_file
 
 _FAMILIES = "Noto Sans,Liberation Sans,sans-serif"  # the first that is there; wider ones hardly fit
@@ -46,6 +48,7 @@ def _match(weight: str) -> tuple[str, int]:
 def main() -> None:
     scale, width, height = map(float, sys.argv[1:4])
     page = Page(sys.argv[4])
+    microphones.provide(find_all)
     problems = [perform(tuple(json.loads(action)), _open) for action in sys.argv[5:]]
     scale_down = min(1, width / WIDTH, height / HEIGHT)
     state = saved_state(page)

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
+from .. import microphones
 from ..config import LIVE_FILE, STATS_FILE
 from ..consent import microphone_file
 from ..settings import settings_file
@@ -54,7 +55,7 @@ class StatsWatch:
         self._drawn: Screen | None = None
 
     def draw(self) -> Screen:
-        self._seen = saved_state(self._page)  # first, so that a phrase saved during the drawing is noticed afterwards
+        self._seen = self._state()  # first, so that a phrase saved during the drawing is noticed afterwards
         screen = draw_page(self._page, self._fonts, self._scale, self._problem, self._typed)
         self._shown = self._shown or screen
         return screen
@@ -73,6 +74,8 @@ class StatsWatch:
                 return
         if kind == "page":
             self._page, self._problem = Page(rest[0]), ""
+            if self._page is Page.MICROPHONES:
+                microphones.look()
         elif kind == "ask":
             self._typed, self._problem = "", ""
         else:
@@ -100,10 +103,13 @@ class StatsWatch:
             return None
         drawn, self._drawn = self._drawn, None
         self._shown = drawn or self._shown
-        if not drawn and saved_state(self._page) != self._seen:
+        if not drawn and self._state() != self._seen:
             self._drawing = threading.Thread(target=self._draw_again, name="stats-drawing", daemon=True)
             self._drawing.start()
         return drawn
+
+    def _state(self) -> list:
+        return [*saved_state(self._page), *(microphones.present() if self._page is Page.MICROPHONES else ())]
 
     def _draw_again(self) -> None:
         """Tried twice, as Windows says for a moment that a file which is being replaced is in use."""

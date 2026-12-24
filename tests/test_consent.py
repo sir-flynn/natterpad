@@ -32,6 +32,20 @@ class ConsentTest(unittest.TestCase):
             self.assertEqual(str(news.exception), f"Now using {microphone.name}. Hold again to talk.")
             consent.check(microphone)
 
+    def test_the_chosen_one_is_used_without_being_told_of(self):
+        consent.choose(_YETI)
+        self.assertEqual(consent.chosen(), _YETI)
+        consent.check(_YETI)
+        consent.choose(None)
+        self.assertIsNone(consent.chosen())
+        with self.assertRaises(consent.NewMicrophone):
+            consent.check(_HEADSET)
+
+    def test_turning_the_key_off_also_forgets_the_chosen_one(self):
+        consent.choose(_YETI)
+        consent.forget()
+        self.assertNotIn("Yeti", consent.microphone_file().read_text())
+
     @unittest.skipIf(sys.platform == "win32", "Windows has no such rights")
     def test_only_this_user_can_read_its_name(self):
         self.home.mkdir()

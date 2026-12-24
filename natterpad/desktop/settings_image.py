@@ -16,12 +16,13 @@ from .pills import Pill, draw_pills
 from .typing_speed import draw_typing_speed, typing_speed
 
 _EDGE, _GAP, _PAD = 22, 14, 18
+_MORE = 230  # the height of the last panel
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
 _TOP, _HEAD, _ROW = 120, 44, 44
 _TYPING = "My own typing speed"
 _KEYPAD, _RIGHT_COLUMN = "Keypad", "Natterpad"  # the second is the first panel there
 _NO_KEYPAD = "no keypad connected"
-_LONGEST = 30  # characters of a microphone's name that fit under its key
+_LONGEST = 34  # characters of a microphone's name that fit beside its label
 
 
 class Row(NamedTuple):
@@ -59,6 +60,7 @@ _PANELS = (
         Row("tray", "Toad in the top bar", "this icon", _SWITCH),
     )),
 )
+_MICROPHONE = "Its microphone"
 _KEYBOARD = Row("keyboard-key", "Hold to talk on my keyboard", "to use another microphone",
                 ((NO_KEY, "Off"), ("F8", "F8"), ("F9", "F9"), ("F10", "F10")))
 
@@ -110,6 +112,7 @@ def _as_text(keypad: bool) -> str:
     keyboard, count = get(_KEYBOARD.setting), len(suggestions.waiting())
     return "\n".join([title, *([] if keypad else [_NO_KEYPAD.capitalize()]), *lines,
                       f"{_KEYBOARD.label}: {dict(_KEYBOARD.choices).get(keyboard, keyboard)}, {_keyboard_hint(False)}",
+                      f"{_MICROPHONE}: {_microphone()}",
                       f"{_TYPING}: {typing_speed()}",
                       *([f"Check a name: {count} suggested by AI agents"] if count else [])])
 
@@ -151,44 +154,57 @@ def _keyboard_hint(fixed: bool) -> str:
         return _hint(_KEYBOARD, fixed)
     if asked and asked[1] and asked[0] == key != asked[1]:  # another one was picked in the desktop's own window
         return f"your desktop uses {asked[1]}"[:_LONGEST + 10]
-    if microphone := consent.agreed():
-        name = microphone.name
-        return f"hears {name if len(name) <= _LONGEST else name[:_LONGEST - 1] + '…'}"
-    return "hold it once to see which microphone"
+    return "hold it while you talk" if key in dict(_KEYBOARD.choices) else f"now set to {key}"
+
+
+def _microphone() -> str:
+    if get(_KEYBOARD.setting) == NO_KEY:
+        return "choose a key first"
+    if not (microphone := consent.chosen() or consent.agreed()):
+        return "as in your sound settings"
+    name = microphone.name
+    return name if len(name) <= _LONGEST else name[:_LONGEST - 1] + "…"
 
 
 def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bool) -> list[Click]:
     """The keys, and what else is changed in a way of its own."""
     right = left + _PANEL - _PAD
-    canvas.box(left, top, left + _PANEL, top + 220, REED, 12)
+    canvas.box(left, top, left + _PANEL, top + _MORE, REED, 12)
     canvas.text(left + _PAD, top + 24, "More", 15, THROAT, bold=True)
     for number, (label, key, keypad_only) in enumerate((
             ("Hold to talk on the keypad", "talk-key", True),
             ("Delete the last word", "cancel-key", not (WINDOWS or MACOS)))):  # those can't tell keyboards apart
-        middle = top + 58 + number * 28
-        canvas.line(left + _PAD, right, middle - 14, GRASS)
+        middle = top + 54 + number * 26
+        canvas.line(left + _PAD, right, middle - 13, GRASS)
         canvas.text(left + _PAD, middle, label, 14, THROAT)
         missing = keypad_only and not keypad
         canvas.text(right, middle, f"{_NO_KEYPAD}, {get(key)}" if missing else get(key), 12 if missing else 14,
                     STRIPE if missing else THROAT, bold=not missing, align="r")
-    middle, fixed = top + 122, overridden(_KEYBOARD.setting)
-    canvas.line(left + _PAD, right, middle - 22, GRASS)
+    middle, fixed = top + 114, overridden(_KEYBOARD.setting)
+    canvas.line(left + _PAD, right, middle - 21, GRASS)
     canvas.text(left + _PAD, middle - 9, _KEYBOARD.label, 14, THROAT)
     canvas.text(left + _PAD, middle + 10, _keyboard_hint(fixed), 12, QUIET)
     free = tuple(choice for choice in _KEYBOARD.choices if choice[0] not in (get("talk-key"), get("cancel-key")))
     clicks = _choices(canvas, right, middle, _KEYBOARD._replace(choices=free), fixed)
-    middle = top + 160
-    canvas.line(left + _PAD, right, middle - 16, GRASS)
+    middle, off = top + 149, get(_KEYBOARD.setting) == NO_KEY
+    canvas.line(left + _PAD, right, middle - 14, GRASS)
+    canvas.text(left + _PAD, middle, _MICROPHONE, 14, THROAT)
+    canvas.text(right, middle, _microphone() if off else f"{_microphone()}  ›", 13, QUIET if off else STRIPE,
+                bold=not off, align="r")
+    if not off:
+        clicks.append(Click((left + _PAD, middle - 13, right, middle + 13), ("page", "microphones")))
+    middle = top + 178
+    canvas.line(left + _PAD, right, middle - 15, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
     clicks += draw_typing_speed(canvas, right, middle, typed)
-    names = (left + _PAD, top + 182, left + _PAD + 134, top + 210)
+    names = (left + _PAD, top + 194, left + _PAD + 134, top + 222)
     canvas.box(*names, GRASS, 14)
-    canvas.text((names[0] + names[2]) / 2, top + 196, "Edit my names", 13, THROAT, bold=True, align="m")
-    advanced = (right - 130, top + 182, right, top + 210)  # opens a terminal, for all of the settings
-    canvas.text(right, top + 196, "Advanced settings", 13, QUIET, align="r")
+    canvas.text((names[0] + names[2]) / 2, top + 208, "Edit my names", 13, THROAT, bold=True, align="m")
+    advanced = (right - 130, top + 194, right, top + 222)  # opens a terminal, for all of the settings
+    canvas.text(right, top + 208, "Advanced settings", 13, QUIET, align="r")
     if count := len(suggestions.waiting()):
-        check = (names[2] + 6, top + 182, names[2] + 138, top + 210)
+        check = (names[2] + 6, top + 194, names[2] + 138, top + 222)
         canvas.box(*check, STRIPE, 14)
-        canvas.text((check[0] + check[2]) / 2, top + 196, f"Check a name ({count})", 13, POND, bold=True, align="m")
+        canvas.text((check[0] + check[2]) / 2, top + 208, f"Check a name ({count})", 13, POND, bold=True, align="m")
         clicks.append(Click(check, ("page", "names")))
     return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]

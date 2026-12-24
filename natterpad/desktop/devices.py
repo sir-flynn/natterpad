@@ -1,4 +1,4 @@
-"""Finds the AU05, or the computer's own microphone, among the audio devices.
+"""Finds the AU05, or another microphone, among the audio devices.
 
 Holds no audio calls, so it can be tested anywhere.
 """
@@ -19,6 +19,16 @@ def find_input(devices: Iterable[Mapping], host_api: int, pattern: str) -> int |
                 and re.search(pattern, device["name"]) and "loopback" not in device["name"].lower()):
             return device["index"]
     return None
+
+
+def find_all(devices: Iterable[Mapping], host_api: int) -> dict[str, int]:
+    """The index of each microphone by its name. Of two with the same name it is the first."""
+    found: dict[str, int] = {}
+    for device in devices:
+        if (device["hostapi"] == host_api and device["max_input_channels"] > 0
+                and not _PLAYBACK.search(device["name"])):
+            found.setdefault(device["name"], device["index"])
+    return found
 
 
 def find_default(devices: Iterable[Mapping], host_api: Mapping) -> int | None:

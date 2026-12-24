@@ -8,7 +8,7 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import consent, settings, stats
+from natterpad import consent, microphones, settings, stats
 from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
@@ -52,6 +52,25 @@ class PagesTest(unittest.TestCase):
                     self.assertTrue(0 <= left < right <= WIDTH * scale and 0 <= top < bottom <= HEIGHT * scale)
                     for other in areas[number + 1:]:
                         self.assertFalse(left < other[2] and other[0] < right and top < other[3] and other[1] < bottom)
+
+    def test_a_microphone_is_chosen_once_there_is_a_key_for_it(self):
+        there = [consent.Microphone(f"id {number}", f"Microphone {number} " * 9) for number in range(12)]
+        self.addCleanup(microphones.provide, list)
+        microphones.provide(lambda: there)
+        self.assertEqual({action[0] for action in self.actions(Page.MICROPHONES)}, {"page"})
+        self.assertNotIn(("page", "microphones"), self.actions(Page.SETTINGS))
+        settings.change("keyboard-key", "F9")
+        self.assertIn(("page", "microphones"), self.actions(Page.SETTINGS))
+        self.assertIn("6 more", draw_page(Page.MICROPHONES, None, 1.0).text)
+        self.test_every_click_is_inside_the_page_and_apart_from_the_others()
+        self.assertEqual(perform(("microphone", "id 3"), None), "")
+        self.assertEqual(consent.chosen(), there[3])
+        self.assertNotIn(("microphone", "id 3"), self.actions(Page.MICROPHONES))
+        there.clear()
+        self.assertIn("(not connected), chosen", draw_page(Page.MICROPHONES, None, 1.0).text)
+        self.assertEqual(perform(("microphone", "id 2"), None), "That microphone is no longer connected.")
+        self.assertEqual(perform(("microphone", ""), None), "")
+        self.assertIsNone(consent.chosen())
 
     def test_every_choice_can_be_saved_and_is_then_the_chosen_one(self):
         for _, name, value in [action for action in self.actions(Page.SETTINGS) if action[0] == "set"]:
@@ -193,10 +212,10 @@ class PagesTest(unittest.TestCase):
     def test_the_keyboard_key_says_what_it_hears(self):
         self.assertIn("Off, to use another microphone", self.text(Page.SETTINGS))
         settings.change("keyboard-key", "F7")
-        self.assertIn("F7, hold it once to see which microphone", self.text(Page.SETTINGS))
+        self.assertIn("F7, now set to F7", self.text(Page.SETTINGS))
         with self.assertRaises(consent.NewMicrophone):
             consent.check(consent.Microphone("yeti", "Yeti " * 20))
-        self.assertIn("F7, hears Yeti Yeti", self.text(Page.SETTINGS))
+        self.assertIn("Its microphone: Yeti Yeti", self.text(Page.SETTINGS))
         consent.note_shortcut("F7", "Ctrl+J")
         self.assertIn("F7, your desktop uses Ctrl+J", self.text(Page.SETTINGS))
 

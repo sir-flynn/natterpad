@@ -9,9 +9,9 @@ from collections.abc import Callable
 from functools import cache, partial
 
 from ..config import SAMPLE_RATE
-from ..consent import check
+from ..consent import MissingMicrophone, check, chosen
 from ..recording import Recording
-from .default_microphone import find_default
+from .default_microphone import find_all, find_default
 
 log = logging.getLogger(__name__)
 
@@ -75,11 +75,14 @@ class PipeWireSource:
 
 
 def start_other_recording() -> Recording | None:
-    """From the microphone in the desktop's settings. Its name can hold a person's, so it is never logged.
+    """From the one that the user chose, or else the one in the desktop's settings. Its name can hold a person's, so it
+    is never logged.
 
-    Raises NewMicrophone, and opens nothing, if the user doesn't know yet that it is this one.
+    Raises NotOpened if the chosen one is missing, or the user doesn't know yet that it is this one.
     """
-    microphone = find_default()
+    if (wanted := chosen()) and wanted.id not in (there.id for there in find_all()):
+        raise MissingMicrophone(wanted)
+    microphone = wanted or find_default()
     if not microphone:
         log.warning("no other microphone present; not recording")
         return None
