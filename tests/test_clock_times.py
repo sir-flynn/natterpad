@@ -19,6 +19,9 @@ _TIMES = {
     "The 11th of December, 2026 at 18.49.": "The 11th of December, 2026 at 18:49.",
     "Let's meet on the 11th of December, 2026 at 1849, please.":
         "Let's meet on the 11th of December, 2026 at 18:49, please.",
+    "Let's meet tomorrow at 18.49.": "Let's meet tomorrow at 18:49.",
+    "Let's meet on Friday at 18.49.": "Let's meet on Friday at 18:49.",
+    "I'll call him tomorrow at 9.30.": "I'll call him tomorrow at 9:30.",
     "The meeting is at 18.49 tomorrow.": "The meeting is at 18:49 tomorrow.",
     "Call me tomorrow at 1800.": "Call me tomorrow at 18:00.",
     "Call me tomorrow at eighteen hundred.": "Call me tomorrow at 18:00.",
@@ -69,7 +72,9 @@ It's open until 2200 hours.
 Be back by 1430 today.
 Restart it at 11.05 tonight.
 Deploy at 1500 tomorrow.
-Tomorrow at 18.49.
+Yesterday at 18.49.
+It closed on Friday at 18.49.
+The price is tomorrow at 18.49.
 Tomorrow at 1400 or 1500.
 It happened around 10.20 this morning.
 The meeting with the team is at 1500.

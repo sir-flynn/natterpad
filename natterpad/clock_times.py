@@ -22,6 +22,7 @@ _PART = r"(?:morning|afternoon|evening|night)"
 _DAY = (rf"(?:(?:today|tomorrow|tonight|yesterday|every day|this {_PART}|{_WEEKDAY})(?: {_PART})?"
         rf"(?:,? the {_NTH})?)")
 _WHEN = rf"(?:{_DATE}|{_DAY})"
+_DAY_AHEAD = rf"(?:(?:tomorrow|tonight)(?: {_PART})?|this {_PART})"
 _AM_PM = r"(?: ?[ap]\.m\.| ?pm\b| ?am\b(?! (?:i|not)\b))"  # not "room 215 am I right"
 _AND = r"(?:to|until|till|and|or)"
 
@@ -76,8 +77,9 @@ def _rules(after: str, after_pm: str) -> tuple[re.Pattern[str], ...]:
         rf"\b(?:{_DATE},?|{_DAY},?|{_EVENT}) at (?P<t>{_TIME}){_AND_ENDS} at (?P<u>{_TIME}){after}",
         rf"\b{_DATE},? at (?P<t>{_TIME}){after}",  # the 11th of December 2026 at 18.49
         rf"\b{_DAY},? at (?P<t>{_PLAIN}){after}",  # tomorrow at 1849
+        rf"\b{_DAY_AHEAD},? at (?P<t>{_TIME}){after}",  # tomorrow at 18.49. On a past day that is rather a price
         rf"\b(?:{_EVENT}|{_ASK}) at (?P<t>{_TIME}){after_event}",  # the train leaves at 09.15
-        rf"\b(?:{_EVENT}|{_ASK}) (?:on )?{_WHEN},? at (?P<t>{_PLAIN}){after_event}",
+        rf"\b(?:{_EVENT}|{_ASK}) (?:on )?{_WHEN},? at (?P<t>{_TIME}){after_event}",
         rf"\b{_MEAL} at (?P<t>{_PLAIN}){after}",  # lunch at 1230, but not at 12.50 a head
         rf"\bbe there by (?P<t>{_PLAIN}){after}",
         rf"\b{_EVENT} for (?P<t>{_TIME})(?= (?:on )?(?:the )?{_WHEN}\b(?!['’]))",  # the meeting for 1315 on Friday
