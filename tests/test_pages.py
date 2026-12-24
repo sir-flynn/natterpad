@@ -213,9 +213,10 @@ class PagesTest(unittest.TestCase):
         self.assertIn("Off, to use another microphone", self.text(Page.SETTINGS))
         settings.change("keyboard-key", "F7")
         self.assertIn("F7, now set to F7", self.text(Page.SETTINGS))
-        with self.assertRaises(consent.NewMicrophone):
-            consent.check(consent.Microphone("yeti", "Yeti " * 20))
+        consent.choose(consent.Microphone("yeti", "Yeti " * 20))
         self.assertIn("Its microphone: Yeti Yeti", self.text(Page.SETTINGS))
+        consent.choose(None)
+        self.assertIn("Its microphone: as in your sound settings", self.text(Page.SETTINGS))
         consent.note_shortcut("F7", "Ctrl+J")
         self.assertIn("F7, your desktop uses Ctrl+J", self.text(Page.SETTINGS))
 

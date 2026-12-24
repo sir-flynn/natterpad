@@ -50,19 +50,13 @@ class LookupTest(unittest.TestCase):
             self.assertIsNone(self.desktop.window())
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", None))
 
-    def test_a_desktop_that_never_answers_is_asked_less_and_less(self):
-        with self.answers(*[TimeoutError("no answer")] * 4, ("code", "2:b", None)) as exchange, \
-                self.assertLogs("natterpad.linux.focus", "WARNING"):
-            for pause in (0, 2, 4, 5):
-                self.assertIsNone(self.desktop.window())
-                asked = exchange.call_count
-                if pause:
-                    self.now += pause - 0.1
-                    self.assertIsNone(self.desktop.window())
-                    self.assertFalse(self.desktop.in_email())
-                    self.assertEqual(exchange.call_count, asked)
-                    self.now += 0.1
-            self.assertEqual(self.desktop.window(), "2:b")
+    def test_an_unknown_window_still_tells_when_a_key_was_used(self):
+        with mock.patch.object(self.helper, "_request", side_effect=[[None, None, 2, ""], [None, None, 2, ""],
+                                                                     ["code", "2:b", 0, ""]]):
+            self.assertEqual((self.desktop.window(), self.desktop.last_activity()), (None, 98.0))
+            self.assertFalse(self.desktop.in_email())
+            self.now += 1
+            self.assertEqual(self.desktop.window(), "2:b", "noticed at once when the desktop can tell again")
 
     @unittest.skipUnless(shutil.which("dbus-daemon"), "needs dbus-daemon")
     def test_without_the_accessibility_service_the_helper_says_so_and_stays(self):

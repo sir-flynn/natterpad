@@ -60,7 +60,8 @@ _FREE = r"(?:i['’]m|i am|we['’]re|we are) (?:free|busy|away|out|available)"
 # After one of these, a number on some day is no time. Words that come later can't take back a time already shown.
 _AMOUNT = re.compile(
     r"[£$€]|\b(?:(?:price|cost|fare|rate|share|stock|index|bid|balance|budget|limit|queue|count|score|temperature|"
-    r"level|port|passcode|password|code|pin|dose|insulin|glucose|potassium|blood sugar|pressure|calorie|weight|"
+    r"level|port|passcode|password|code|pin|dose|insulin|morphine|paracetamol|ibuprofen|upgrade|glucose|"
+    r"potassium|blood sugar|pressure|calorie|weight|"
     r"inflation|interest|rent|deposit|version|release|timeout|threshold|batch|memory|user|signup|follower|step|quote|"
     r"invoice|bill|gold|bitcoin)(?:e?s)?|memories|priced|scored|sells?|sold|buys?|bought|trad(?:es?|ed|ing))\b"
     r"(?! (?:review|meeting)\b)", re.IGNORECASE)  # a code review is an event

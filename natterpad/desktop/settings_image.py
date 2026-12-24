@@ -160,7 +160,7 @@ def _keyboard_hint(fixed: bool) -> str:
 def _microphone() -> str:
     if get(_KEYBOARD.setting) == NO_KEY:
         return "choose a key first"
-    if not (microphone := consent.chosen() or consent.agreed()):
+    if not (microphone := consent.chosen()):
         return "as in your sound settings"
     name = microphone.name
     return name if len(name) <= _LONGEST else name[:_LONGEST - 1] + "…"

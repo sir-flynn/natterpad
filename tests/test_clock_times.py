@@ -73,6 +73,8 @@ Be back by 1430 today.
 Restart it at 11.05 tonight.
 Deploy at 1500 tomorrow.
 Yesterday at 18.49.
+Give the morphine tonight at 10.50.
+Upgrade Python tomorrow at 3.12.
 It closed on Friday at 18.49.
 The price is tomorrow at 18.49.
 Tomorrow at 1400 or 1500.
