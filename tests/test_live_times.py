@@ -44,8 +44,8 @@ def _heard(said: str) -> list[str]:
 
 
 def _recording() -> SimpleNamespace:
-    return SimpleNamespace(text="", fallback="", opening="", screen="", cuts=[], window="first", unplaced=False,
-                           waiting=None, wait_reason=None, wait_began=0.0, disturbed=False, add_space=False,
+    return SimpleNamespace(other_microphone="", text="", fallback="", opening="", screen="", cuts=[], window="first",
+                           unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False, add_space=False,
                            confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
                            retyped=0, ready_at=0.0, expires_at=0.0, card=(), released=True, release=lambda: None,
                            released_at=time.monotonic())
