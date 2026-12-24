@@ -35,8 +35,10 @@ class NamesTest(unittest.TestCase):
 
     def test_unreadable_file_keeps_the_defaults(self):
         self.write(b"\xff\xfe\x00")
-        with self.assertLogs("natterpad.names", "WARNING"):
-            self.assertEqual(load_names(), DEFAULT_NAMES)
+        with self.assertLogs("natterpad.names", "WARNING") as logs:
+            for _ in range(3):
+                self.assertEqual(load_names(), DEFAULT_NAMES)
+        self.assertEqual(len(logs.output), 1)
 
     def test_backslash_in_a_name(self):
         self.write(rb"AC\DC")

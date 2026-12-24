@@ -52,8 +52,14 @@ def load() -> tuple[Name, ...]:
     try:
         return read()
     except (OSError, ValueError) as err:
-        log.warning("cannot read %s (%s); using the default names", names_file(), type(err).__name__)
+        _warn(names_file(), type(err).__name__)
         return tuple(map(Name, DEFAULT_NAMES))
+
+
+@lru_cache(maxsize=1)
+def _warn(file: Path, error: str) -> None:
+    """Once, as the names are read again for every word."""
+    log.warning("cannot read %s (%s); using the default names", file, error)
 
 
 def load_names() -> tuple[str, ...]:
