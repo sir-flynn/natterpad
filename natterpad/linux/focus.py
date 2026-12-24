@@ -104,7 +104,7 @@ class _Helper:
         name, identity, idle, _ = self._request("")
         if (can_tell := identity is not None) != self._can_tell:
             self._can_tell = can_tell
-            log.warning("the desktop can tell again which window is focused" if can_tell else
+            log.warning("the desktop answers again when asked about its windows" if can_tell else
                         "the desktop can't tell which window is focused, as its accessibility service is missing. "
                         "Logging out and in may help")
         return name, identity, None if idle is None else time.monotonic() - idle
