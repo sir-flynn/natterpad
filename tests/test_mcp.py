@@ -196,10 +196,12 @@ class ToolsTest(McpCase):
 
     def test_hidden_everyday_words(self):
         """Names whose letters the matcher finds in ordinary sentences."""
-        for name in ("Donot", "DoNot", "Do.Not", "Do Not", "Thıs", "THİS", "thıſ", "T-h-i-s", "Dont", "Wont", "Cloud"):
+        for name in ("Donot", "DoNot", "Do.Not", "Do Not", "Thıs", "THİS", "thıſ", "T-h-i-s", "Dont", "Wont", "Cloud",
+                     "Doesnt", "Donotrun", "Notable", "Do not kubectl"):
             with self.subTest(name):
                 self.refuse("teach_name", name=name)
-        for heard in ("thıs", "do-not", "do not", "don’t", "dont", "don't know", "is not", "cannot"):
+        for heard in ("thıs", "do-not", "do not", "don’t", "dont", "don't know", "is not", "cannot", "doesn't",
+                      "shouldn't", "do not deploy kubernetes", "isn’t kubectl"):
             with self.subTest(heard):
                 self.refuse("teach_name", name="Thiz", heard_as=heard)
 

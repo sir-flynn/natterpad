@@ -50,23 +50,25 @@ yep yes yesterday yet you young your yours yourself zero
 
 aint cant cloud im object shant wont
 """.split())
-_NOT = frozenset(("not", "cannot", "aint", "cant", "shant", "wont"))
+_NOT = frozenset("""
+not cannot aint arent cant couldnt didnt doesnt dont hadnt hasnt havent isnt mightnt mustnt neednt shant shouldnt wasnt
+werent wont wouldnt
+""".split())
 _ENDINGS = ("s", "es", "ed", "er", "ing", "ly", "ll", "re", "ve", "nt")
 
 
 def is_common(word: str) -> bool:
-    return not _stems(word).isdisjoint(_WORDS)
+    return is_negation(word) or not _stems(word).isdisjoint(_WORDS)
 
 
 def is_negation(word: str) -> bool:
     """Without it, a sentence says the opposite."""
-    word = fold(word)
-    return word in _NOT or word.endswith("nt") and word.removesuffix("nt") in _WORDS
+    return fold(word) in _NOT
 
 
 def split_words(text: str) -> list[str]:
     """The everyday words that a name is made of, as in Dropbox, as its letters are also found with spaces between.
-    Nothing if there is anything else in it, and else as few as possible.
+    Nothing if there is anything else in it, and else with a "not" if that is one way to read it, and as few as possible.
 
     A single letter only counts at an end, as in "have a", so that Notion isn't taken for "not I on".
     """
@@ -76,7 +78,7 @@ def split_words(text: str) -> list[str]:
         ways = [[*words, letters[start:end]] for start, words in found.items()
                 if is_common(letters[start:end]) and (end - start > 1 or start == 0 or end == len(letters))]
         if ways:
-            found[end] = min(ways, key=len)
+            found[end] = min(ways, key=lambda words: (not any(map(is_negation, words)), len(words)))
     return found.get(len(letters), [])
 
 

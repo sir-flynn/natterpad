@@ -27,7 +27,7 @@ def check_name(name: object) -> str:
                          "and hyphens between them, and needs a letter")
     if len(text) < 2:
         raise ValueError("a name needs at least two characters")
-    _check_words(text, split_words(text))
+    _check_words(text, split_words(text) or list(filter(is_negation, re.split("[ ._+-]", text))))
     return text
 
 
@@ -44,7 +44,7 @@ def check_heard(heard: object) -> str:
                          "and apostrophes between them, and needs at least 3 letters")
     for form in every_spelling(text):
         words = _BETWEEN.split(form)
-        _check_words(form, words if all(map(is_common, words)) else [])
+        _check_words(form, words if all(map(is_common, words)) else list(filter(is_negation, words)))
     return text
 
 
@@ -56,7 +56,7 @@ def everyday_words(name: str, heard: str) -> list[str]:
 
 
 def _check_words(text: str, everyday: list[str]) -> None:
-    """everyday is all of its words, or nothing if one of them is something else."""
+    """everyday is all of its words, or only those that mean "not" if one of them is something else."""
     if len(everyday) == 1 or any(map(is_negation, everyday)):
         raise ValueError(f'"{text}" is everyday English, so it would be changed whenever the user says it. {_SAFER}')
 
