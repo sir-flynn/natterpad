@@ -159,7 +159,7 @@ If you closed the question or chose No, open **Settings** from the toad's menu a
 
 Natterpad listens to the microphone chosen in your computer's sound settings, and [tells you when that changes](#privacy-and-security). To always use the same one, choose it beside **Its microphone** in the settings. A recording ends after 3 minutes.
 
-**Tried so far:** on Linux, one person has dictated with F9 and a webcam on GNOME 50 (Ubuntu 26.04), so far only a few phrases. That was with the microphone from the sound settings, not one chosen in Natterpad. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
+**Tried so far:** on Linux, one person has dictated with F9 and a webcam on GNOME 50 (Ubuntu 26.04): about 25 phrases, the longest just over a minute. That was with the microphone from the sound settings, not one chosen in Natterpad. KDE Plasma has the same feature but is untested. On Windows and the Mac it has only been tested automatically, not on a real computer.
 
 **If Linux says that the desktop can't pass a key on:** it lacks the GlobalShortcuts portal, so only a Vibe Key works there. Natterpad never reads your keyboard itself instead.
 
