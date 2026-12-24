@@ -41,6 +41,7 @@ class Desktop:
         self._bus = bus
         self._name = 0
         self._client = self._session = self._request = ""
+        self._known = True  # the app that registers
         self._state = {"LockedHint": False, "Active": True}
         for path, interface in ((_PATH, "org.freedesktop.host.portal.Registry"), (_PATH, _SHORTCUTS),
                                 ("/org/freedesktop/login1/user/self", f"{_LOGIN}.User"),
@@ -62,13 +63,18 @@ class Desktop:
         self._client, given = sender, arguments.unpack()
         if method in ("Register", "Close"):
             say(**{method: given[0] if given else interface.rpartition(".")[2]})
+            if method == "Register" and not self._known:
+                invocation.return_dbus_error("org.freedesktop.portal.Error.Failed", "App info not found")
+                return
             invocation.return_value(None)
             return
         options = given[-1]
         self._request = f"{_PATH}/request/{sender[1:].replace('.', '_')}/{options['handle_token']}"
         self._offer(self._request, "org.freedesktop.portal.Request")
         invocation.return_value(GLib.Variant("(o)", (self._request,)))
-        if method == "CreateSession":
+        if method == "CreateSession" and not self._known:
+            self._answer(2, {})
+        elif method == "CreateSession":
             self._session = f"{_PATH}/session/{sender[1:].replace('.', '_')}/{options['session_handle_token']}"
             self._offer(self._session, "org.freedesktop.portal.Session")
             self._answer(0, {"session_handle": GLib.Variant("s", self._session)})
@@ -90,6 +96,9 @@ class Desktop:
     def start(self) -> None:
         if not self._name:
             self._name = Gio.bus_own_name_on_connection(self._bus, _NAME, Gio.BusNameOwnerFlags.NONE, None, None)
+
+    def forget_app(self) -> None:
+        self._known = False
 
     def stop(self) -> None:
         Gio.bus_unown_name(self._name)

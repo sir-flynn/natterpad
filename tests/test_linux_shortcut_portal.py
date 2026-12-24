@@ -7,6 +7,7 @@ import select
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -15,6 +16,9 @@ _PYTHON = "/usr/bin/python3"
 _DESKTOP = Path(__file__).with_name("fake_portal.py")
 _HELPER = Path(__file__).parents[1] / "natterpad/linux/shortcut_portal.py"
 _APP = "io.github.natterpad.test"
+# Unlike the usual bus, it can't start programs, such as this computer's own portal.
+_BUS = """<busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen><policy context="default">
+<allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
 
 if sys.platform != "linux" or not shutil.which("dbus-daemon"):
     raise unittest.SkipTest("needs Linux and dbus-daemon")
@@ -24,8 +28,12 @@ if subprocess.run([_PYTHON, "-Ic", "from gi.repository import Gio"], stderr=subp
 
 class ShortcutPortalTest(unittest.TestCase):
     def setUp(self):
-        daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address"], text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        rules = tempfile.NamedTemporaryFile("w", suffix=".conf")
+        self.addCleanup(rules.close)
+        rules.write(_BUS)
+        rules.flush()
+        daemon = subprocess.Popen(["dbus-daemon", f"--config-file={rules.name}", "--nofork", "--print-address"],
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.addCleanup(daemon.communicate)
         self.addCleanup(daemon.terminate)
         address = daemon.stdout.readline().strip()
@@ -171,11 +179,22 @@ class ShortcutPortalTest(unittest.TestCase):
         """At login. A key that was agreed to before is there at once, so a desktop that says nothing is asking."""
         self.tell("start")
         self.ask(ask=False)
-        self.hear({"event": "closed", "key": "F9", "why": "unasked"})
+        self.hear({"event": "closed", "key": "F9", "why": "slow"})
         self.assertIn({"Close": "Request"}, [self.next_line(self.desktop) for _ in range(2)])
         self.ask(ask=False)
         self.tell("agree", "talk-F9", "Press F9")
         self.hear({"event": "key", "key": "F9", "name": "F9"})
+        self.ask(ask=False)
+        self.tell("refuse")
+        self.hear({"event": "closed", "key": "F9", "why": "unasked"})
+        self.assertEqual(len([news for news in self.asked if "Register" in news]), 1, "once per portal")
+
+    def test_a_desktop_that_does_not_know_the_app(self):
+        self.tell("start")
+        self.tell("forget_app")
+        self.send(self.helper, {"key": "F9", "ask": True})
+        self.hear({"event": "unregistered", "error": "org.freedesktop.portal.Error.Failed"},
+                  {"event": "closed", "key": "F9", "why": "unknown"})
 
     def test_the_names_of_keys_are_those_of_the_desktop(self):
         self.tell("start")

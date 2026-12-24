@@ -23,6 +23,8 @@ def add_entry() -> None:
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     entry, icon = data / f"applications/{APP_ID}.desktop", data / "natterpad/icon.png"
     if not _PLAIN.fullmatch(str(ROOT)):
+        log.warning("the desktop can't be told about Natterpad, as the path of its folder has spaces or symbols. "
+                    "A talk key on the keyboard may not work")
         return
     text = _entry(icon)
     try:

@@ -84,8 +84,16 @@ class HelperTrayTest(unittest.TestCase):
 
     def tray(self, *answers):
         tray = HelperTray(_READY, mock.Mock(), (sys.executable, "-c", _FAKE, str(self.path), *answers))
-        self.addCleanup(lambda: tray._proc and (tray._proc.kill(), tray._proc.wait()))
+        self.addCleanup(self.stop, tray)
         return tray
+
+    def stop(self, tray):
+        """Before its folder is deleted, also if it is only just starting."""
+        self.wait_until(tray._messages.empty)
+        with mock.patch.object(tray, "_launch", side_effect=OSError), tray._lock:
+            if tray._proc:
+                tray._proc.kill()
+                tray._proc.wait()
 
     def seen(self, count):
         deadline = time.monotonic() + 5

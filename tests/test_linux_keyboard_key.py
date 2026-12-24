@@ -122,6 +122,29 @@ class KeyboardKeyTest(unittest.TestCase):
         self.timer.call_args.args[1]()
         self.assertEqual(self.sent(), [], "it works again")
 
+    def test_a_slow_login_does_not_lose_the_key(self):
+        settings.change("keyboard-key", "F9")
+        consent.note_shortcut("F9", "F9")
+        self.key.start()
+        with self.assertLogs(keyboard_key.log, "WARNING"):
+            for _ in range(2):
+                self.hear("closed", key="F9", why="slow")
+                self.say.assert_not_called()
+                self.timer.call_args.args[1]()
+            self.hear("closed", key="F9", why="slow")
+        self.assertEqual((self.timer.call_count, len(self.sent())), (2, 3))
+        self.assertIn("didn't answer about F9", self.say.call_args.args[0])
+        self.assertEqual(consent.shortcut(), ("F9", "F9"), "for the next login")
+
+    def test_a_desktop_that_does_not_know_natterpad(self):
+        self.choose()
+        with self.assertLogs(keyboard_key.log, "WARNING") as logs:
+            self.hear("unregistered", error="Failed")
+            self.hear("closed", key="F9", why="unknown")
+        self.assertIn("Failed", logs.output[0])
+        self.assertIn("doesn't know Natterpad", self.say.call_args.args[0])
+        self.assertEqual(settings.keyboard_key(), "F9")
+
     def test_news_of_the_last_key_is_not_about_this_one(self):
         self.choose()
         self.choose("F8")

@@ -14,9 +14,15 @@ log = logging.getLogger(__name__)
 
 _SETTING = "keyboard-key"
 _RETRY_SECONDS = 10.0
+_MOST_SLOW = 3  # tries, as the desktop may show its window for a moment at each
 _MISSING = ("This desktop can't pass a talk key on to Natterpad, so only a Vibe Key works here. It needs the "
             "GlobalShortcuts portal, which GNOME 48 and KDE Plasma have, and the system package python3-gi.")
+_UNKNOWN = ("The desktop doesn't know Natterpad as an app, so it can't pass a talk key on. Restart Natterpad. If that "
+            "doesn't help, look in its log.")
 
+_SLOW = ("The desktop didn't answer about {key}. It may want to ask you about that key again. In Natterpad's settings, "
+         "choose Off and then your key.")
+_FAULTS = {"missing": _MISSING, "unknown": _UNKNOWN, "slow": _SLOW}
 
 class KeyboardKey:
     """Follows the setting. Losing the key for any reason ends the phrase that it started."""
@@ -28,6 +34,7 @@ class KeyboardKey:
         self._key = NO_KEY  # the one that is asked for
         self._asking = False  # the user has just chosen it, so the desktop may show its window
         self._lost = self._told = False
+        self._slow = 0  # times in a row that the desktop didn't answer
         self._helper = Helper("keyboard key", (*script("shortcut_portal.py"), APP_ID), self._hear, self._ended)
 
     def start(self) -> None:
@@ -75,12 +82,14 @@ class KeyboardKey:
                 self._on_release()
             case {"event": "key", "key": str(key), "name": str(name)} if key == self._key:
                 self._works(name)
+            case {"event": "unregistered", "error": str(error)}:
+                log.warning("the desktop doesn't know Natterpad as an app: %s", error)
             case {"event": "closed", "key": str(key), "why": str(why)} if key == self._key:
                 self._closed(why)
 
     def _works(self, name: str) -> None:
         """The desktop may know the key by another name, or the user may have picked another one there."""
-        self._lost = False
+        self._lost, self._slow = False, 0
         consent.note_shortcut(self._key, name)
         self._tray.change(keyboard_key=name)
         log.info("the desktop passes on the keyboard key")
@@ -93,19 +102,20 @@ class KeyboardKey:
         self._tray.change(keyboard_key="")
         if self._key == NO_KEY:
             return
-        if why == "lost" or (why == "missing" and self._agreed()):
+        self._slow = self._slow + 1 if why == "slow" else 0
+        if why == "lost" or (why in ("missing", "unknown", "slow") and self._agreed() and self._slow < _MOST_SLOW):
             self._try_again()
             return
         log.warning("the keyboard key can't be used: %s", why)
-        if settings.overridden(_SETTING) and why != "missing":
+        if why in _FAULTS:  # so the user hasn't said no, and what was agreed to is kept
+            self._tell(_FAULTS[why].format(key=self._key))
+        elif settings.overridden(_SETTING):
             consent.note_shortcut(self._key, "")  # so that it isn't asked for again at each start
             self._tell(f"The desktop was not allowed to pass {self._key} on. To be asked again, choose the key in "
                        f"Natterpad's settings instead of in {settings.Setting.variable(_SETTING)}.")
         elif why == "refused":
             settings.change(_SETTING, NO_KEY)
             self._tell(f"The desktop was not allowed to pass {self._key} on, so that key is off again.")
-        elif why == "missing":
-            self._tell(_MISSING)
         else:
             consent.forget_shortcut()
             self._tell(f"The desktop has to ask you about {self._key} again. In Natterpad's settings, choose Off "

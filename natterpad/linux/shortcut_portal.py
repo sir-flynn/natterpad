@@ -5,9 +5,11 @@ lets go of it. Without "ask", the desktop may not show its window, so only a key
 It prints {"event": "key", "key": "F9", "name": "F9"} once the key works, with the desktop's own name for it,
 {"event": "press"}, {"event": "release"}, and {"event": "closed", "key": "F9", "why": "..."} when it no longer works.
 Why is one of:
-missing: this desktop has no such portal, or it doesn't know the app
+missing: this desktop has no such portal
+unknown: it doesn't know the app
 refused: the user didn't agree
 unasked: the user would have had to be asked
+slow: it hasn't answered, as it is still starting or is asking the user
 lost: the desktop has ended it, for example as it is restarting
 
 The portal passes on this shortcut only. No other key is seen here, and no input device is ever opened.
@@ -26,7 +28,8 @@ _LOGIN = "org.freedesktop.login1"
 _DBUS, _DBUS_PATH = "org.freedesktop.DBus", "/org/freedesktop/DBus"
 _PROPERTIES = "org.freedesktop.DBus.Properties"
 _CALL_MS = 5000
-_UNASKED_SECONDS = 5  # a key that was agreed to is there at once, so after this the desktop must be asking
+_UNASKED_SECONDS = 5  # a key that was agreed to is there at once, unless the desktop is still starting
+_OLD = (Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.UNKNOWN_INTERFACE)
 _REPEAT_SECONDS = 2.0  # a held key repeats sooner than this, so a later press is a new one
 _TRIGGERS = {"ScrollLock": "Scroll_Lock"}  # the others have the same name there
 _DESCRIPTION = "Hold to dictate"
@@ -38,6 +41,8 @@ def say(event: str, **more: str) -> None:
 
 class Portal:
     """Everything is sent to, and accepted from, the program that owns the portal's name now, and no other."""
+
+    registered_with = ""
 
     def __init__(self, bus: Gio.DBusConnection, on_lost: Callable[[], None]) -> None:
         """Raises GLib.Error if there is no portal."""
@@ -57,12 +62,20 @@ class Portal:
         return self._bus.call_sync(_DBUS, _DBUS_PATH, _DBUS, method, arguments, None, Gio.DBusCallFlags.NONE, _CALL_MS,
                                    None).unpack()
 
-    def register(self, app: str) -> None:
-        """Tells it which app this is. Older portals can't be told, and work that out themselves."""
+    def register(self, app: str) -> str:
+        """Tells it which app this is. Older portals can't be told, and work that out themselves. Returns what is wrong.
+
+        A portal takes this once per connection.
+        """
+        if self._owner == Portal.registered_with:
+            return ""
         try:
             self.call("org.freedesktop.host.portal.Registry", "Register", GLib.Variant("(sa{sv})", (app, {})))
-        except GLib.Error:
-            pass
+        except GLib.Error as err:
+            if not any(err.matches(Gio.dbus_error_quark(), code) for code in _OLD):
+                return Gio.dbus_error_get_remote_error(err) or "no answer"
+        Portal.registered_with = self._owner
+        return ""
 
     def call(self, interface: str, method: str, arguments: GLib.Variant | None, path: str = _PATH) -> tuple:
         return self._bus.call_sync(self._owner, path, interface, method, arguments, None, Gio.DBusCallFlags.NONE,
@@ -137,6 +150,7 @@ class Shortcut:
         self._portal: Portal | None = None
         self._key = self._session = self._id = self._asking = ""
         self._timer = 0
+        self._no_session = "missing"  # why there is none, if the desktop refuses it
         self._down = False  # the desktop says that the key is held
         self._talking = False
         self._down_at = 0.0
@@ -148,19 +162,24 @@ class Shortcut:
             return
         # A new id for each key, as the desktop keeps what was agreed for the old one.
         self._key, self._id = key, f"talk-{key}"
+        self._no_session = "missing"
+        if not ask:
+            self._timer = GLib.timeout_add_seconds(_UNASKED_SECONDS, self._give_up)
         try:
             self._portal = Portal(self._bus, lambda: self._close("lost"))
-            self._portal.register(self._app)
+            if error := self._portal.register(self._app):
+                self._no_session = "unknown"
+                say("unregistered", error=error)
             self._portal.request("CreateSession", lambda token: GLib.Variant("(a{sv})", ({
                 "handle_token": GLib.Variant("s", token),
                 "session_handle_token": GLib.Variant("s", f"natterpad{secrets.token_hex(8)}")},)),
                 lambda code, results: self._bind(ask, code, results))
         except GLib.Error:
-            self._close("missing")
+            self._close(self._no_session)
 
     def _bind(self, ask: bool, code: int, results: dict) -> None:
         if code or not results.get("session_handle"):
-            self._close("missing")
+            self._close(self._no_session)
             return
         self._session = results["session_handle"]
         self._portal.watch("org.freedesktop.portal.Session", "Closed", self._session, lambda *_: self._close("lost"))
@@ -169,23 +188,22 @@ class Shortcut:
         self._portal.watch(_SHORTCUTS, "ShortcutsChanged", _PATH, self._changed)
         wanted = [(self._id, {"description": GLib.Variant("s", _DESCRIPTION),
                               "preferred_trigger": GLib.Variant("s", _TRIGGERS.get(self._key, self._key))})]
-        if not ask:
-            self._timer = GLib.timeout_add_seconds(_UNASKED_SECONDS, self._give_up)
         try:
             self._asking = self._portal.request("BindShortcuts", lambda token: GLib.Variant(
                 "(oa(sa{sv})sa{sv})", (self._session, wanted, "", {"handle_token": GLib.Variant("s", token)})),
                 lambda code, results: self._agreed(ask, code, results))
         except GLib.Error:
-            self._close("missing")
+            self._close(self._no_session)
 
     def _give_up(self) -> bool:
-        """The desktop is showing its window, which nobody asked for now. Take it away."""
+        """The desktop may be showing its window, which nobody asked for now. Take it away."""
         self._timer = 0
-        try:
-            self._portal.call("org.freedesktop.portal.Request", "Close", None, self._asking)
-        except GLib.Error:
-            pass
-        self._close("unasked")
+        if self._asking:
+            try:
+                self._portal.call("org.freedesktop.portal.Request", "Close", None, self._asking)
+            except GLib.Error:
+                pass
+        self._close("slow")
         return GLib.SOURCE_REMOVE
 
     def _agreed(self, ask: bool, code: int, results: dict) -> None:
@@ -243,7 +261,7 @@ class Shortcut:
         self._stop_talking()
         self._down = False
         portal, session = self._portal, self._session
-        self._portal, self._session = None, ""
+        self._portal, self._session, self._asking = None, "", ""
         if not portal:
             return
         portal.close()

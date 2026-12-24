@@ -57,7 +57,8 @@ class DesktopEntryTest(unittest.TestCase):
         self.assertIn("9.9.9", self.path.read_text())
 
     def test_a_folder_with_odd_characters_is_left_alone(self):
-        with mock.patch.object(desktop_entry, "ROOT", Path("/opt/my %f folder")):
+        with mock.patch.object(desktop_entry, "ROOT", Path("/opt/my %f folder")), \
+                self.assertLogs(desktop_entry.log, "WARNING"):
             desktop_entry.add_entry()
         self.assertFalse(self.data.exists())
 
