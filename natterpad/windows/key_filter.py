@@ -48,6 +48,9 @@ class _TalkKey:
     def surely_up(self, time_ms: int) -> bool:
         return self._key.surely_up(time_ms)
 
+    def held(self) -> bool:
+        return self._key.held
+
     def handle(self, down: bool, time_ms: int, ours: bool = True) -> bool:
         """Returns True when the event must not reach the focused window."""
         talking = self._key.held and self._ours
@@ -97,6 +100,15 @@ class KeyFilter:
         """The talk key and the cancel key. The keyboard key is not included."""
         talk, cancel, _keyboard = self.codes()
         return talk, cancel
+
+    def held(self, vk: int) -> bool:
+        """Whether the talk or cancel key is thought to be down."""
+        with self._lock:
+            if vk == self._talk_code:
+                return self._talk.held()
+            if vk == self._cancel_code:
+                return self._cancel.held
+            return False
 
     def _take_wanted(self) -> None:
         self._codes = self._talk_code, self._cancel_code, self._keyboard_code = self._wanted
