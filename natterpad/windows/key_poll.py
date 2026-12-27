@@ -16,6 +16,7 @@ from .key_filter import KeyFilter
 log = logging.getLogger(__name__)
 
 _POLL_SECONDS = 0.02
+_SETTLE_SECONDS = 0.01  # let the hook deliver the key, or mark one that Natterpad sent
 HOOK_RENEW_MS = 30_000  # gentle backstop; a healthy hook is left alone
 
 
@@ -44,16 +45,18 @@ class HookKeeper:
 class KeyPoll:
     def __init__(self, keys: KeyFilter, is_down: Callable[[int], bool], tick: Callable[[], int],
                  skip: Callable[[int], bool] = lambda _vk: False,
-                 on_missed: Callable[[], None] = lambda: None) -> None:
+                 on_missed: Callable[[], None] = lambda: None,
+                 settle: Callable[[], None] = lambda: time.sleep(_SETTLE_SECONDS)) -> None:
         self._keys = keys
         self._is_down = is_down
         self._tick = tick
         self._skip = skip
         self._on_missed = on_missed
+        self._settle = settle
         self._seen: dict[int, bool] = {}
 
     def look(self) -> None:
-        """Feed a change of the talk or cancel key into the filter. The first look only remembers."""
+        """Feed a change of the talk or cancel key into the filter."""
         time_ms = self._tick()
         watching = {vk for vk in self._keys.keypad_codes() if vk is not None}
         for vk in list(self._seen):
@@ -61,14 +64,26 @@ class KeyPoll:
                 del self._seen[vk]
         for vk in watching:
             if self._skip(vk):
-                self._seen.pop(vk, None)
-                continue
+                continue  # keep the last state, so a real press after it is still seen
             down = bool(self._is_down(vk))
             was = self._seen.get(vk)
-            self._seen[vk] = down
-            if was is None or was == down:
+            held = self._keys.held(vk)
+            if was is None:
+                self._seen[vk] = down
+                if held == down:
+                    continue
+            elif was == down and held == down:
                 continue
-            missed = self._keys.held(vk) != down
+            missed = held != down
+            if missed:
+                self._settle()  # the hook may still be noting or delivering this key
+                if self._skip(vk):
+                    continue
+                down = bool(self._is_down(vk))
+                missed = self._keys.held(vk) != down
+            self._seen[vk] = down
+            if was == down and not missed:
+                continue
             self._keys.handle(vk, down, time_ms)
             if missed:
                 self._on_missed()

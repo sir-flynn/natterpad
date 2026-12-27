@@ -18,7 +18,7 @@ class KeyPollTest(unittest.TestCase):
         self.missed = 0
         self.keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False)
         self.poll = KeyPoll(self.keys, self._is_down, lambda: self.time_ms, lambda vk: vk in self.skip,
-                            self._on_missed)
+                            self._on_missed, settle=lambda: None)
         self.poll.look()  # remembers that the keys are up
 
     def _is_down(self, vk):
@@ -69,10 +69,19 @@ class KeyPollTest(unittest.TestCase):
         self.assertEqual(self.seen, [])
         self.assertEqual(self.missed, 0)
 
+    def test_a_press_just_after_an_ignored_key_is_not_forgotten(self):
+        self.skip.add(VK_F13)
+        self.change(VK_F13, True, 20)
+        self.skip.discard(VK_F13)
+        self.time_ms = 30
+        self.poll.look()  # still down, and the hook never delivered it
+        self.assertEqual(self.seen, [Action.PRESS])
+        self.assertEqual(self.missed, 1)
+
     def test_the_keyboard_key_is_not_watched(self):
         keys = KeyFilter(self.seen.append, "F13", "F14", lambda: False, "F9")
         asked = []
-        poll = KeyPoll(keys, lambda vk: asked.append(vk) or False, lambda: 0)
+        poll = KeyPoll(keys, lambda vk: asked.append(vk) or False, lambda: 0, settle=lambda: None)
         poll.look()
         self.assertEqual(set(asked), {VK_F13, VK_F14})
         self.assertNotIn(0x78, asked)  # F9
