@@ -93,7 +93,7 @@ def _page(canvas: Canvas, readings: list[Reading], link: Insight | None, today: 
     canvas.picture(_EDGE, 26, draw_shapes(toad(), canvas.px(78)))
     canvas.text(_EDGE + 96, 53, heading, 34, THROAT, bold=True)
     canvas.text(_EDGE + 97, 88, below, 16, QUIET)
-    _panel(canvas, _EDGE, _TOP, _BOTTOM, "The shape of your day", "the ring is a usual day")
+    _panel(canvas, _EDGE, _TOP, _BOTTOM, "The shape of your day", "the ring is your usual day")
     draw_shape(canvas, (_EDGE, _TOP, _EDGE + _PANEL, _BOTTOM), newest)
     _panel(canvas, _RIGHT, _TOP, _LOWER - _GAP, "What stands out", "")
     for number, insight in enumerate(said):

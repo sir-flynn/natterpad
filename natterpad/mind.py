@@ -19,11 +19,12 @@ class Measure(NamedTuple):
     name: str
     unit: str
     more_is_flow: bool
+    least: float = 0.0  # the smallest spread that counts as one, in its own unit
 
 
 PACE, FLOW, HESITATION, VARIETY = MEASURES = (
     Measure("Pace", "{:.0f} words a minute", True), Measure("Flow", "{:.0f} words in one go", True),
-    Measure("Hesitation", "{:.0f}% silence in sentences", False),
+    Measure("Few pauses", "{:.0f}% silence in sentences", False, 3.0),  # a few seconds more in a day say little
     Measure("Variety", f"{{:.0f}} of {SPAN} words differ", True))
 
 
@@ -56,6 +57,8 @@ def _day(when: date, counts: dict, feeling: int) -> Day:
         return counts.get(name, 0)
     shares = {PACE: (60 * of("said"), of("talked")), FLOW: (of("typed"), of("phrases")),
               HESITATION: (100 * of("silent"), of("silent") + of("talked")), VARIETY: (of("different"), of("spans"))}
+    if of("said") < of("typed") / 2:  # only the end of the day was timed, as when this was turned on
+        shares = {FLOW: shares[FLOW]}
     values = {measure: per(*share) for measure, share in shares.items() if share[1]}
     if not all(map(isfinite, values.values())):
         raise ValueError("impossible figures")
@@ -74,7 +77,7 @@ def _read(day: Day, others: list[Day]) -> Reading:
         if len(known) < NEEDED - 1:
             continue
         usual[measure] = mean(known)
-        spread = max(pstdev(known), _LEAST_SPREAD * usual[measure]) or 1.0
+        spread = max(pstdev(known), _LEAST_SPREAD * usual[measure], measure.least) or 1.0
         away = (value - usual[measure]) / spread
         lean[measure] = max(-_MOST, min(_MOST, away if measure.more_is_flow else -away))
     return Reading(day, usual, lean, round(50 + _POINTS * (mean(lean.values()) if lean else 0)))

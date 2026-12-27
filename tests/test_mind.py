@@ -88,11 +88,22 @@ class MindTest(unittest.TestCase):
         self.assertEqual(set(newest.lean), {FLOW})
         self.assertEqual(set(newest.day.values), {PACE, FLOW, HESITATION, VARIETY})
 
+    def test_a_few_more_seconds_of_silence_say_little(self):
+        usual = [_counts(silent=share) for share in (3, 4, 3, 4)]
+        self.assertGreater(_readings(*usual, _counts(silent=6))[-1].lean[HESITATION], -1)
+        self.assertEqual(_readings(*usual, _counts(silent=12))[-1].lean[HESITATION], -2)
+
+    def test_a_day_that_was_only_timed_at_its_end_counts_for_its_flow(self):
+        part = _counts(silent=1) | {"said": 90, "talked": 40, "silent": 1}
+        days = _readings(part, *[_counts()] * 3)
+        self.assertEqual(set(days[0].day.values), {FLOW})
+        self.assertEqual(days[-1].usual[HESITATION], 20)
+
     def test_the_words_match_the_numbers(self):
         newest = _readings(*[_counts()] * 4, _counts(flow=30, silent=35))[-1]
         said = dict(mind_words.today_in_words(newest, 3))
         self.assertEqual(said, {"You said more in one go.": "30 words in one go, against 20 usually.",
-                                "You hesitated more.": "35% silence in sentences, against 20% usually."})
+                                "You paused more.": "35% silence in sentences, against 20% usually."})
         plain = _readings(*[_counts()] * 4)[-1]
         self.assertEqual(mind_words.today_in_words(plain, 3)[0][0], "Much like your other days.")
 
@@ -131,14 +142,14 @@ class FeelingTest(unittest.TestCase):
 
     def test_a_link_is_told_in_its_direction(self):
         feelings = [1, 2, 3, 2] * 5
-        for step, wanted in ((-5, "Sharp days have less hesitation."), (5, "Sharp days have more hesitation.")):
+        for step, wanted in ((-5, "Sharp days have less pausing."), (5, "Sharp days have more pausing.")):
             silent = [30 + step * felt + number % 3 for number, felt in enumerate(feelings)]
             self.assertEqual(self.words(feelings, silent)[0], wanted)
 
     def test_the_best_answer_that_was_given_is_named(self):
         feelings = [1, 2] * 8
         self.assertEqual(self.words(feelings, [30 - 5 * felt + number % 3 for number, felt in enumerate(feelings)])[0],
-                         "Normal days have less hesitation.")
+                         "Normal days have less pausing.")
 
     def test_somebody_who_rates_some_days_gets_there_too(self):
         self.assertEqual(self.words([2, 0, 0, 0] * 15, [20] * 60)[0], "No link with how you felt.")
