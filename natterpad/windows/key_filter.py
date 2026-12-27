@@ -1,5 +1,4 @@
 """Decides what each physical key event means. Holds no Win32 calls, so it can be tested anywhere."""
-import threading
 from collections.abc import Callable
 
 from ..desktop.actions import Action
@@ -48,9 +47,6 @@ class _TalkKey:
     def surely_up(self, time_ms: int) -> bool:
         return self._key.surely_up(time_ms)
 
-    def held(self) -> bool:
-        return self._key.held
-
     def handle(self, down: bool, time_ms: int, ours: bool = True) -> bool:
         """Returns True when the event must not reach the focused window."""
         talking = self._key.held and self._ours
@@ -82,33 +78,12 @@ class KeyFilter:
         self._holds_enter = holds_enter
         self._enter = _HeldKey()
         self._keeping_enter = False
-        self._lock = threading.Lock()  # the hook and the direct watch may both report a key
         self.use(talk_key, cancel_key, keyboard_key)
         self._take_wanted()
 
     def use(self, talk_key: str, cancel_key: str, keyboard_key: str = NO_KEY) -> None:
         """Change the keys, as soon as none of the old ones is held."""
-        with self._lock:
-            self._wanted = _CODES[talk_key], _CODES[cancel_key], _CODES[keyboard_key]
-
-    def codes(self) -> tuple[int | None, int | None, int | None]:
-        """The talk key, the cancel key and the keyboard key, as Windows numbers them."""
-        with self._lock:
-            return self._codes
-
-    def keypad_codes(self) -> tuple[int | None, int | None]:
-        """The talk key and the cancel key. The keyboard key is not included."""
-        talk, cancel, _keyboard = self.codes()
-        return talk, cancel
-
-    def held(self, vk: int) -> bool:
-        """Whether the talk or cancel key is thought to be down."""
-        with self._lock:
-            if vk == self._talk_code:
-                return self._talk.held()
-            if vk == self._cancel_code:
-                return self._cancel.held
-            return False
+        self._wanted = _CODES[talk_key], _CODES[cancel_key], _CODES[keyboard_key]
 
     def _take_wanted(self) -> None:
         self._codes = self._talk_code, self._cancel_code, self._keyboard_code = self._wanted
@@ -120,11 +95,6 @@ class KeyFilter:
     def handle(self, vk: int, down: bool, time_ms: int, alt: bool = False, win: bool = False,
                shift_or_ctrl: bool = False, faked: bool = False) -> bool:
         """Returns True when the event must not reach the focused window. faked means that a program sent it."""
-        with self._lock:
-            return self._handle(vk, down, time_ms, alt, win, shift_or_ctrl, faked)
-
-    def _handle(self, vk: int, down: bool, time_ms: int, alt: bool, win: bool,
-                shift_or_ctrl: bool, faked: bool) -> bool:
         if self._wanted != self._codes \
                 and all(key.surely_up(time_ms) for key in (self._talk, self._cancel, self._keyboard)):
             self._take_wanted()
@@ -136,9 +106,7 @@ class KeyFilter:
             return True  # with a modifier it is a shortcut, such as Alt+F4
         if vk == self._cancel_code:
             if not down:
-                was_held, self._cancel.held = self._cancel.held, False
-                if was_held:
-                    self._emit(Action.CANCEL_RELEASE)
+                self._cancel.held = False
             elif self._cancel.down(time_ms):
                 self._emit(Action.CANCEL)
             return True

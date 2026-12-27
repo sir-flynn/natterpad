@@ -19,7 +19,7 @@ from natterpad.windows.focus import MousePointer, WindowsFocus
 from natterpad.windows.key_filter import KeyFilter
 from natterpad.windows.keyboard_hook import KeyboardHook
 from natterpad.windows.typer import Typer, _key, _send, _tap
-from natterpad.windows.winapi import KEYEVENTF_KEYUP
+from natterpad.windows.winapi import KEYEVENTF_KEYUP, user32
 
 
 class TerminalFocus(WindowsFocus):
@@ -146,6 +146,30 @@ class HookTest(unittest.TestCase):
         self.assertTrue(seen.empty(), "our own F13 was ignored")
         _send([theirs[1]])
         self.assertEqual(seen.get(timeout=2), Action.RELEASE)
+
+    def test_a_held_key_is_one_press_and_one_release(self):
+        """Windows itself never sees the key as down, as Natterpad keeps it from the window."""
+        seen = queue.Queue()
+        KeyboardHook(KeyFilter(seen.put, "F13", "F14", lambda: False)).start()
+        down, up = _tap(0x7C, 0x64)
+        down.union.ki.dwExtraInfo = up.union.ki.dwExtraInfo = 0
+        for _repeat in range(10):
+            _send([down])
+            time.sleep(0.05)
+        _send([up])
+        time.sleep(0.2)
+        self.assertEqual([action for action in seen.queue if action is not Action.STILL_HELD],
+                         [Action.PRESS, Action.RELEASE])
+
+    def test_says_when_windows_had_removed_the_hook(self):
+        hook = KeyboardHook(KeyFilter(lambda _action: None, "F13", "F14", lambda: False))
+        hook._install()
+        with self.assertNoLogs("natterpad.windows.keyboard_hook"):
+            hook._install()
+        user32.UnhookWindowsHookEx(hook._hook)
+        with self.assertLogs("natterpad.windows.keyboard_hook", "WARNING"):
+            hook._install()
+        user32.UnhookWindowsHookEx(hook._hook)
 
 
 class ModelNamesTest(unittest.TestCase):
