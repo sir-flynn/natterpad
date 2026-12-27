@@ -32,7 +32,7 @@ def draw_shape(canvas: Canvas, panel: Area, reading: Reading) -> str:
                                                    (left + 18, bottom - 44, "l"), (left + 18, top + 84, "l"))):
         canvas.text(at, down, measure.name, 14, THROAT, bold=True, align=align)
         canvas.text(at, down + 18, _value(reading, measure), 12, QUIET, align=align)
-    return "\n".join([_MEANING, *(f"{measure.name}: {_value(reading, measure)}, {_side(reading, measure)}."
+    return "\n".join([_MEANING, *(f"{measure.name}: {_value(reading, measure)}{_side(reading, measure)}."
                                   for measure in _ROUND)])
 
 
@@ -42,8 +42,10 @@ def _value(reading: Reading, measure: Measure) -> str:
 
 
 def _side(reading: Reading, measure: Measure) -> str:
-    lean = reading.lean.get(measure, 0.0)
-    return "on the ring" if abs(lean) < _NEAR else "outside the ring" if lean > 0 else "inside the ring"
+    """Nothing while there is no usual day to compare it with."""
+    if (lean := reading.lean.get(measure)) is None:
+        return ""
+    return ", on the ring" if abs(lean) < _NEAR else ", outside the ring" if lean > 0 else ", inside the ring"
 
 
 def _place(x: float, y: float, angle: float, reach: float) -> tuple[float, float]:

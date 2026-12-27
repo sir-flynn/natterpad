@@ -215,6 +215,11 @@ class MindImageTest(unittest.TestCase):
         self.assertIn("How does your mind feel today? Sharp.", text)
         self.assertEqual(actions, [("feel", "1"), ("feel", "2"), ("feel", "0")])
 
+    def test_what_was_not_measured_has_no_place_on_the_ring(self):
+        old = {name: _counts()[name] for name in ("phrases", "typed")}
+        self.assertIn("Few pauses: not measured yet.", self.draw(_data(*[old] * 4))[0])
+        self.assertIn("Few pauses: 20% silence in sentences.", self.draw(_data(old, old, old, _counts()))[0])
+
     def test_too_few_days(self):
         self.assertIn("1 more day ", self.draw(_data(_counts(), _counts()))[0])
 
