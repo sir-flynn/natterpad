@@ -39,8 +39,8 @@ def _out_of_memory(err: Exception) -> bool:
 
 
 def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
-              committed_until: float, final: bool) -> float:
-    if session.stale(rec):
+              committed_until: float, final: bool, even_if_late: bool = False) -> float:
+    if session.stale(rec) and not even_if_late:
         log.warning("dropping transcript tail finished %.1fs after release", time.monotonic() - rec.released_at)
         session.lose_words(rec)
         return committed_until
@@ -50,19 +50,31 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
     return committed_until_next
 
 
+def _live_words_still_needed(rec: Recording, session: Dictation, review: Review) -> bool:
+    """True when settle may keep the live words, which still need the tail pump(True) would have typed."""
+    if not review.text or getattr(rec, "cuts", None) or getattr(rec, "away_at", 0):
+        return True
+    keeps = getattr(session, "keeps_live_text", None)
+    if callable(keeps):
+        kept = keeps(rec)
+        if kept is True or kept is False:
+            return kept
+    return bool(session.stale(rec) or getattr(rec, "disturbed", False))
+
+
 def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, live: LiveCount,
                      measure: Measure) -> None:
     """Type words as they stabilise, then correct them."""
     committed_until = 0.0
     seen = -1
 
-    def pump(final: bool) -> None:
+    def pump(final: bool, even_if_late: bool = False) -> None:
         nonlocal committed_until, seen
         count = len(rec.samples())
         if not final and count == seen:
             return
         seen = count
-        committed_until = _type_new(rec, session, transcriber, committed_until, final)
+        committed_until = _type_new(rec, session, transcriber, committed_until, final, even_if_late)
         live.update(rec, rec.text, count / SAMPLE_RATE, committed_until)
 
     while not rec.aborted:
@@ -83,9 +95,14 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
             session.revert(rec)
             live.drop(rec)
             return
-        pump(True)
+        correcting = is_on("correction")
+        if not correcting:
+            pump(True)
         samples = rec.samples()
-        review = transcriber.review(samples, rec.keypad) if is_on("correction") else Review("", 0, 0)
+        review = transcriber.review(samples, rec.keypad) if correcting else Review("", 0, 0)
+        if correcting and _live_words_still_needed(rec, session, review):
+            # The review is not going to replace the live words, so they still need their tail.
+            pump(True, even_if_late=True)
         rec.opening = review.opening
         seconds = len(samples) / SAMPLE_RATE
         if not (review.text or rec.text):

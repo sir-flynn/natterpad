@@ -264,6 +264,10 @@ class Dictation:
         since = max(rec.released_at, self._resumed_at)
         return bool(rec.released_at) and time.monotonic() - since > self.stale_seconds
 
+    def keeps_live_text(self, rec: Recording) -> bool:
+        """True when settle will keep the words heard live, rather than the review."""
+        return rec.disturbed or self.stale(rec) or self._touched(rec)
+
     def _phrases(self) -> list[Recording]:
         with self._lock:
             return list(self._live)

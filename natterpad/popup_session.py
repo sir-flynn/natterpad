@@ -160,6 +160,10 @@ class PopupDictation(Dictation):
             rec.card = plain(rec.text)
         self._show()
 
+    def keeps_live_text(self, rec: Recording) -> bool:
+        """The pop-up still uses the review after another key, as nothing has been typed yet."""
+        return self.stale(rec)
+
     def settle(self, rec: Recording, reviewed: str, on_typed: Callable[[], None]) -> None:
         """Show the corrected phrase, and leave it to be typed into the window where it was started."""
         with self._typing:
