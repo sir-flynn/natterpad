@@ -32,7 +32,7 @@ from .typer import RememberingTyper
 log = logging.getLogger(__name__)
 
 _ENTER_WAIT = 1.0
-_KEYBOARD = (Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE)
+_KEYBOARD = (Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE, Action.KEYBOARD_OFF)
 _LOGGED = {
     Action.PRESS: "the keypad's talk key went down",
     Action.RELEASE: "the keypad's talk key came up",
@@ -157,7 +157,7 @@ class Engine(ABC):
         """False during a phrase, so that it is tried again."""
         if self._session.busy:
             if keyboard_key() == NO_KEY:  # it may have been turned off to stop this very recording
-                self._actions.put(Action.KEYBOARD_RELEASE)
+                self._actions.put(Action.KEYBOARD_OFF)
             return False
         if keyboard_key() == NO_KEY:
             consent.forget()
@@ -219,7 +219,7 @@ class Engine(ABC):
             case Action.STILL_HELD | Action.KEYBOARD_STILL_HELD:
                 if key is self._talk_keys.used:
                     self._held_at = time.monotonic()
-            case Action.RELEASE | Action.KEYBOARD_RELEASE:
+            case Action.RELEASE | Action.KEYBOARD_RELEASE | Action.KEYBOARD_OFF:
                 if self._talk_keys.release(key, self._session):
                     self._status.finish_listening(self._ready_text)
             case Action.CANCEL:

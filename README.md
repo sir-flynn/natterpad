@@ -251,7 +251,7 @@ If the GPU doesn't work, Natterpad uses the CPU instead. Words then lag behind y
 
 **Nothing happens when you hold the Vibe Key's mic key:** choose **Open log** from the tray icon and look at its end.
 
-- No `talk key went down`: the key most likely didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
+- No `talk key went down`, which the log says from version 0.3.1: the key most likely didn't reach Natterpad. Check that the mic key is set to F13 in Ulanzi Studio and synced, then try with Ulanzi Studio closed.
 - `talk key went down`, but no `recording from`: the key works, but recording didn't start. The lines after it may say why.
 - `no words were heard`: the key works. At 0% of full volume the microphone was silent, so check the setting below.
 
