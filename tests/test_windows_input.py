@@ -161,7 +161,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual([action for action in seen.queue if action is not Action.STILL_HELD],
                          [Action.PRESS, Action.RELEASE])
 
-    def test_says_when_windows_had_removed_the_hook(self):
+    def test_says_when_the_hook_was_already_gone(self):
         hook = KeyboardHook(KeyFilter(lambda _action: None, "F13", "F14", lambda: False))
         hook._install()
         with self.assertNoLogs("natterpad.windows.keyboard_hook"):
