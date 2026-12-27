@@ -395,7 +395,7 @@ To keep something else, write it twice on a line of its own under **My names** i
 
 **Natterpad can notice them for you.** Turn on **Ask about my repeats** in the settings, or run `natterpad settings set learn on`. Once you have said the same word twice in a row in three phrases, or opened three with a doubled greeting, it asks if you want to keep that. It never asks about small words such as "I" and "the". Click the toad and choose **Answer a question** to say yes or no. This needs the `correction` setting to be on.
 
-The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer. It is deleted when you answer it, after a day, or if you turn the setting off, and at the next start if Natterpad isn't running then. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again. An AI agent can't see the question or your no.
+The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer. It is deleted when you answer it, after a day, or if you turn the setting off, and at the next start if Natterpad isn't running then. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again. An AI agent can see only how many questions wait, not what they ask or what you refused.
 
 ### The pop-up
 

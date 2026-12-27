@@ -95,10 +95,12 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         else:
             log.info("%.1fs of sound; its words were ready %.1fs after the key was let go", seconds,
                      time.monotonic() - rec.released_at)
+        cancelled = bool(rec.cuts)  # typing it clears them
         _settle(rec, session, live, review.text,
                 lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped,
                                       measure(rec.screen, review.timing)))
-        habits.notice(review.twice)
+        if not cancelled:
+            habits.notice(review.twice)
         return
     live.drop(rec)
 

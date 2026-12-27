@@ -10,7 +10,7 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import names, suggestions
+from natterpad import names, old_suggestions, suggestions
 from natterpad.common_words import is_common
 from natterpad.desktop import settings_image, stats_watch
 from natterpad.desktop.canvas import Canvas
@@ -244,7 +244,7 @@ class OwnQuestionTest(SuggestionCase):
 class MonitorTest(SuggestionCase):
     def look(self, later=0.0):
         now = time.time()
-        with mock.patch("natterpad.suggestions.time.time", return_value=now + later):
+        with mock.patch("time.time", return_value=now + later):
             SuggestionMonitor(lambda: None, lambda _count: None, lambda _news: None).look()
         return suggestions.suggestions_file().read_text(encoding="utf-8")
 
@@ -266,16 +266,34 @@ class MonitorTest(SuggestionCase):
         self.assertIn("ObjektOn", text)
 
     def test_only_the_newest_refusals_are_kept(self):
-        refused = [[str(number), 1.0, False, f"{'a' * (number + 2)} {'a' * (number + 2)}", ""] for number in range(20)]
+        with mock.patch.object(suggestions, "MOST_REFUSED", 2):
+            for name in ("Lovely lovely", "Perfect perfect", "Morning morning"):
+                suggest(name)
+                suggestions.answer(waiting()[0].id, False)
+        refused = json.loads(suggestions.suggestions_file().read_text(encoding="utf-8"))["refused"]
+        self.assertEqual([row[3] for row in refused], ["Perfect perfect", "Morning morning"])
+
+    def test_answers_are_never_lost_by_accident(self):
+        """By a damaged file, one that can't be read for a moment, or a clock that is wrong."""
+        suggest("Lovely lovely")
+        suggestions.answer(waiting()[0].id, False)
+        suggest("ObjektOn", "object on")
         path = suggestions.suggestions_file()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"waiting": [], "refused": refused, "last": [0, ""]}), encoding="utf-8")
-        with mock.patch.object(suggestions, "_MOST_REFUSED", 5):
-            self.assertEqual([row[0] for row in json.loads(self.look())["refused"]], ["15", "16", "17", "18", "19"])
+        whole = self.look(61)
+        self.assertIn("ovely", whole)
+        self.assertEqual(self.look(-3600), whole)
+        path.write_text(whole[:-1], encoding="utf-8")
+        self.assertEqual(self.look(25 * 3600), whole[:-1])
+        path.write_text(whole, encoding="utf-8")
+        with mock.patch("pathlib.Path.read_text", side_effect=PermissionError):
+            for change in (lambda: suggest("scOS", "es cos"), lambda: suggestions.answer("a", False), suggestions.go_on,
+                           old_suggestions.delete_old):
+                self.assertRaises(PermissionError, change)
+        self.assertEqual(path.read_text(encoding="utf-8"), whole)
 
     def test_a_file_that_cant_be_changed_is_logged_once(self):
         monitor = SuggestionMonitor(lambda: None, lambda _count: None, lambda _news: None)
-        with mock.patch("natterpad.suggestion_monitor.tidy", side_effect=PermissionError("lovely")), \
+        with mock.patch("natterpad.suggestion_monitor.delete_old", side_effect=PermissionError("lovely")), \
                 self.assertLogs("natterpad", "WARNING") as logs:
             monitor.look()
             monitor.look()

@@ -102,7 +102,7 @@ class WorkerThinkingTest(unittest.TestCase):
         for text in phrases:
             samples = np.zeros(2 * SAMPLE_RATE, dtype=np.float32)
             jobs.put(SimpleNamespace(aborted=text is None, released=True, pressed_at=0, released_at=1, text=text or "",
-                                     keypad=True, screen=text or "", retyped=0, samples=lambda s=samples: s,
+                                     keypad=True, cuts=[], screen=text or "", retyped=0, samples=lambda s=samples: s,
                                      stop=lambda: None))
 
         def settle(rec, _text, on_typed):

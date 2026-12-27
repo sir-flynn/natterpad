@@ -6,7 +6,8 @@ import threading
 import time
 from collections.abc import Callable
 
-from .suggestions import tidy, waiting
+from .old_suggestions import delete_old
+from .suggestions import waiting
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ class SuggestionMonitor:
         self._tell = tell
         self._told: set[str] = set()
         self._count = 0
-        self._can_tidy = True
+        self._can_delete = True
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="suggestions", daemon=True).start()
@@ -38,7 +39,7 @@ class SuggestionMonitor:
             time.sleep(_EVERY)
 
     def look(self) -> None:
-        self._tidy()
+        self._delete_old()
         numbers = {suggestion.id for suggestion in waiting()}
         if len(numbers) != self._count:
             self._count = len(numbers)
@@ -50,12 +51,12 @@ class SuggestionMonitor:
             if news:
                 self._tell(_OWN_NEWS if all(one.is_own for one in news) else _NEWS)
 
-    def _tidy(self) -> None:
+    def _delete_old(self) -> None:
         """What can't be deleted now is tried again each time, but logged once."""
         try:
-            tidy()
-            self._can_tidy = True
-        except (OSError, ValueError) as err:
-            if self._can_tidy:
+            delete_old()
+            self._can_delete = True
+        except OSError as err:
+            if self._can_delete:
                 log.warning("old suggestions could not be deleted: %s", type(err).__name__)
-            self._can_tidy = False
+            self._can_delete = False

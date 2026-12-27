@@ -202,7 +202,7 @@ class LiveCountTest(unittest.TestCase):
         """Until the worker is done with a phrase, which settle then may still have to type."""
         samples = np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
         rec = SimpleNamespace(aborted=False, released=False, pressed_at=0.0, released_at=0.0, text="", screen="",
-                              keypad=True, retyped=0, samples=lambda: samples, stop=lambda: None)
+                              keypad=True, cuts=[], retyped=0, samples=lambda: samples, stop=lambda: None)
 
         def let_go(_seconds):
             rec.released, rec.text = True, text

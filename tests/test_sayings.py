@@ -63,7 +63,8 @@ class OwnSayingTest(SayingsCase):
         add("Hello hello!")
         self.check({"Hello, hello, are you free?": "Hello hello! Are you free?", "Hello hello": "Hello hello!",
                     "Hello, hello, scOS is up": "Hello hello! scOS is up.",
-                    "Hello, hello, iPhone sales are up": "Hello hello! iPhone sales are up.", "Hello, hello Sam": "Hello, hello Sam.",
+                    "Hello, hello, iPhone sales are up": "Hello hello! iPhone sales are up.",
+                    "Hello, hello Sam": "Hello, hello Sam.",
                     "Hello, hello, Sam, are you free?": "Hello, hello, Sam, are you free?",
                     "Hello, hello, everyone.": "Hello, hello, everyone.",
                     "Hello, hello, I am here": "Hello hello! I am here.",

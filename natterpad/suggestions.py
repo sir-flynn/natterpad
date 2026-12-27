@@ -21,14 +21,14 @@ from .sayings import is_twice
 from .spelling import every_spelling
 
 MOST_WAITING = 5
-_KEPT = 24 * 3600.0  # seconds that a question waits, and that a no to an agent counts for
-_SHOWN = 60.0  # seconds that the window can still say what the last answer did
+KEPT = 24 * 3600.0  # seconds that a question waits, and that a no to an agent counts for
+SHOWN = 60.0  # seconds that the window can still say what the last answer did
 _LONGEST_SAYING = 60  # characters
-_MOST_REFUSED = 300  # that are remembered, the newest
+MOST_REFUSED = 300  # that are remembered, the newest
 _LOCK_SECONDS = 5
 _UNCHANGED = "Nothing was changed."
 _ALREADY = "This change was already made, and it stays."  # by the user, or by a yes after which the disk was full
-_LONGEST_FILE, _LONGEST_TEXT = 64 * 1024, 400  # characters; what Natterpad writes is far shorter
+LONGEST_FILE, _LONGEST_TEXT = 256 * 1024, 400  # characters; what Natterpad writes is far shorter
 
 
 class Suggestion(NamedTuple):
@@ -81,8 +81,8 @@ def last_answer() -> str:
 def suggest(name: str, heard: str = "", forget: bool = False) -> None:
     """Raises ValueError if the user can't be asked this now."""
     new = Suggestion(secrets.token_hex(8), time.time(), forget, name, heard)
-    with _lock():
-        saved = _load()
+    with lock():
+        saved = _load(to_change=True)
         if any(map(new.is_like, saved.refused)):
             raise ValueError("the user has said no to this. Don't ask again")
         if any((name, heard) == (other.name, other.heard) and new.is_like(other) for other in saved.waiting):
@@ -96,8 +96,8 @@ def suggest(name: str, heard: str = "", forget: bool = False) -> None:
 
 def answer(number: str, yes: bool) -> None:
     """Does nothing if this question is no longer open. Raises ValueError or OSError if a yes can't be carried out."""
-    with _lock():
-        saved = _load()
+    with lock():
+        saved = _load(to_change=True)
         asked = next((other for other in saved.waiting if other.id == number), None)
         if not asked:
             return
@@ -108,22 +108,8 @@ def answer(number: str, yes: bool) -> None:
 
 def go_on() -> None:
     """The user has seen what the last answer did."""
-    with _lock():
-        _save(_load()._replace(last=(0.0, "")))
-
-
-def tidy() -> None:
-    """Delete what is too old from the file as well, and Natterpad's own questions once they aren't wanted."""
-    path = suggestions_file()
-    if not path.is_file() or path.read_text(encoding="utf-8") == _as_text(_wanted(_load())):
-        return
-    with _lock():
-        _save(_wanted(_load()))
-
-
-def _wanted(saved: _Saved) -> _Saved:
-    return saved if settings.is_on("learn") else saved._replace(
-        waiting=[one for one in saved.waiting if not one.is_own])
+    with lock():
+        _save(_load(to_change=True)._replace(last=(0.0, "")))
 
 
 def _carry_out(asked: Suggestion) -> str:
@@ -148,27 +134,32 @@ def _is_in_use(asked: Suggestion) -> bool:
         return False
 
 
-def _load() -> _Saved:
+def _load(to_change: bool = False) -> _Saved:
     """Without what is too old. Nothing if it is damaged, so that nothing is asked or answered either.
+    Raises OSError if it can't be read now and is to be changed, as what is in it would be lost.
 
     Another program could write anything here. That must not stop the app, or show something else than a yes saves.
     """
     try:
         path = suggestions_file()
-        if not path.is_file() or path.stat().st_size > _LONGEST_FILE:
+        if not path.is_file() or path.stat().st_size > LONGEST_FILE:
             return _NOTHING
         data = json.loads(path.read_text(encoding="utf-8"))
         at, done = data["last"]
         return _Saved(_recent(data["waiting"]), _recent(data["refused"], refused=True),
-                      (at, done) if 0 <= time.time() - at < _SHOWN and _can_be_shown(done) else _NOTHING.last)
-    except (OSError, ValueError, TypeError, LookupError, ArithmeticError, RecursionError):
+                      (at, done) if 0 <= time.time() - at < SHOWN and _can_be_shown(done) else _NOTHING.last)
+    except OSError:
+        if to_change:
+            raise
+        return _NOTHING
+    except (ValueError, TypeError, LookupError, ArithmeticError, RecursionError):
         return _NOTHING
 
 
 def _recent(rows: list, refused: bool = False) -> list[Suggestion]:
     """A no to one of Natterpad's own questions counts for ever."""
     found = [Suggestion(id, float(at), bool(forget), name, heard) for id, at, forget, name, heard in rows]
-    return [one for one in found if one.name and (0 <= time.time() - one.at < _KEPT or refused and one.is_own)
+    return [one for one in found if one.name and (0 <= time.time() - one.at < KEPT or refused and one.is_own)
             and all(map(_can_be_shown, (one.id, one.name, one.heard))) and (one.forget or _is_allowed(one))]
 
 
@@ -190,14 +181,10 @@ def _can_be_shown(text: object) -> bool:
 
 
 def _save(saved: _Saved) -> None:
-    replace_file(suggestions_file(), _as_text(saved))
+    replace_file(suggestions_file(), json.dumps(saved._replace(refused=saved.refused[-MOST_REFUSED:])._asdict()))
 
 
-def _as_text(saved: _Saved) -> str:
-    return json.dumps(saved._replace(refused=saved.refused[-_MOST_REFUSED:])._asdict())
-
-
-def _lock() -> FileLock:
+def lock() -> FileLock:
     path = suggestions_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     return FileLock(path.with_suffix(".lock"), timeout=_LOCK_SECONDS)
