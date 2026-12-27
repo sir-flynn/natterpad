@@ -67,8 +67,8 @@ class KeyboardHook:
         hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, self._callback, kernel32.GetModuleHandleW(None), 0)
         if not hook:
             raise ctypes.WinError(ctypes.get_last_error())
-        if self._hook:
-            user32.UnhookWindowsHookEx(self._hook)
+        if self._hook and not user32.UnhookWindowsHookEx(self._hook):
+            log.warning("the keyboard hook was already gone, so keys may have been missed; it is back now")
         self._hook = hook
 
     def _on_event(self, code: int, message: int, address: int) -> int:

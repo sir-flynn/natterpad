@@ -113,6 +113,16 @@ class EngineTest(unittest.TestCase):
         """The name of each microphone that was opened."""
         return [_SOUND.names[call.kwargs["device"]] for call in _SOUND.RawInputStream.call_args_list]
 
+    def test_only_the_talk_keys_are_logged(self):
+        with mock.patch.multiple(self.engine, _talk_keys=mock.Mock(), _disturb=mock.Mock()), \
+                self.assertLogs("natterpad.desktop.engine", "INFO") as logs:
+            for action in (Action.PRESS, Action.STILL_HELD, Action.RELEASE, Action.OTHER, Action.KEYBOARD_OFF,
+                           Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE):
+                self.engine._act(action)
+        self.assertEqual([record.getMessage() for record in logs.records], [
+            "the keypad's talk key went down", "the keypad's talk key came up",
+            "the keyboard's talk key went down", "the keyboard's talk key came up"])
+
     def test_the_keypad_key_opens_nothing_without_the_au05(self):
         with self.assertLogs("natterpad.desktop.microphone", "WARNING"):
             self.engine._act(Action.PRESS)
