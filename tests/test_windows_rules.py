@@ -112,10 +112,17 @@ class KeyFilterTest(unittest.TestCase):
         self.keys.handle(VK_F13, True, 5000)
         self.assertEqual(self.seen, [Action.PRESS, Action.RELEASE, Action.PRESS])
 
+    def test_a_fresh_press_after_the_key_is_seen_up_starts_again(self):
+        """A missed key-up must not turn the next press into a repeat."""
+        self.keys.handle(VK_F13, True, 0)
+        self.keys.handle(VK_F13, False, 40)  # the release the hook missed, seen another way
+        self.keys.handle(VK_F13, True, 80)
+        self.assertEqual(self.seen, [Action.PRESS, Action.RELEASE, Action.PRESS])
+
     def test_cancel_once_per_press(self):
         for time_ms, down in ((0, True), (500, True), (600, False), (700, True)):
             self.assertTrue(self.keys.handle(VK_F14, down, time_ms))
-        self.assertEqual(self.seen, [Action.CANCEL, Action.CANCEL])
+        self.assertEqual(self.seen, [Action.CANCEL, Action.CANCEL_RELEASE, Action.CANCEL])
 
     def test_other_keys_are_noted_and_passed_on(self):
         self.assertFalse(self.keys.handle(0x41, True, 0))

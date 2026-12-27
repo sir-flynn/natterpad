@@ -49,6 +49,9 @@ class _Session:
     def release(self):
         self.listening = False
 
+    def cancel(self):
+        pass
+
 
 class _Engine(engine.Engine):
     def _load_model(self, report): ...
@@ -112,6 +115,24 @@ class EngineTest(unittest.TestCase):
     def opened(self):
         """The name of each microphone that was opened."""
         return [_SOUND.names[call.kwargs["device"]] for call in _SOUND.RawInputStream.call_args_list]
+
+    def test_only_the_talk_and_cancel_keys_are_logged(self):
+        _SOUND.names = [_AU05, _HEADSET]
+        with self.assertLogs("natterpad.desktop.engine", "INFO") as logs:
+            for action in (Action.PRESS, Action.STILL_HELD, Action.RELEASE, Action.CANCEL, Action.CANCEL_RELEASE,
+                           Action.KEYBOARD_PRESS, Action.KEYBOARD_RELEASE):
+                self.engine._act(action)
+        self.assertEqual(logs.output, [
+            "INFO:natterpad.desktop.engine:talk key down",
+            "INFO:natterpad.desktop.engine:talk key up",
+            "INFO:natterpad.desktop.engine:cancel key down",
+            "INFO:natterpad.desktop.engine:cancel key up",
+            "INFO:natterpad.desktop.engine:keyboard talk key down",
+            "INFO:natterpad.desktop.engine:keyboard talk key up",
+        ])
+        logged = "".join(logs.output)
+        for leaked in ("A", "F13", "F14", "0x41", "OTHER", "STILL_HELD"):
+            self.assertNotIn(leaked, logged)
 
     def test_the_keypad_key_opens_nothing_without_the_au05(self):
         with self.assertLogs("natterpad.desktop.microphone", "WARNING"):

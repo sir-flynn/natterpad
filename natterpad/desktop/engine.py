@@ -33,6 +33,14 @@ log = logging.getLogger(__name__)
 
 _ENTER_WAIT = 1.0
 _KEYBOARD = (Action.KEYBOARD_PRESS, Action.KEYBOARD_STILL_HELD, Action.KEYBOARD_RELEASE)
+_KEY_LOG = {
+    Action.PRESS: "talk key down",
+    Action.RELEASE: "talk key up",
+    Action.KEYBOARD_PRESS: "keyboard talk key down",
+    Action.KEYBOARD_RELEASE: "keyboard talk key up",
+    Action.CANCEL: "cancel key down",
+    Action.CANCEL_RELEASE: "cancel key up",
+}
 
 
 class StartError(Exception):
@@ -198,6 +206,8 @@ class Engine(ABC):
 
     def _act(self, action: Action) -> None:
         key = TalkKey.KEYBOARD if action in _KEYBOARD else TalkKey.KEYPAD
+        if said := _KEY_LOG.get(action):
+            log.info(said)
         match action:
             case Action.PRESS | Action.KEYBOARD_PRESS:
                 if not self._session.listening:
@@ -216,6 +226,8 @@ class Engine(ABC):
                     self._status.finish_listening(self._ready_text)
             case Action.CANCEL:
                 self._session.cancel()
+            case Action.CANCEL_RELEASE:
+                pass
             case Action.CONFIRM:
                 window = self._focus.window()
                 if not self._session.confirm():  # nothing is on its way to this window

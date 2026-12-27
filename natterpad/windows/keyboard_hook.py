@@ -2,6 +2,7 @@
 
 Every key press on the computer waits for the callback, so it only classifies the
 event. Windows silently removes a hook that is too slow, so it is renewed regularly.
+The talk and cancel keys are also watched directly, so a missed hook cannot hide them.
 
 Keys sent by other programs count for the keypad's keys, as Ulanzi Studio may send those itself while it is open. They
 never count for the key that uses another microphone, so that no other program can start it.
@@ -13,6 +14,7 @@ import threading
 from ctypes import wintypes
 
 from .key_filter import KeyFilter
+from .key_poll import KeyPoll
 from .winapi import (
     HOOKPROC, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_INJECTED, OWN_KEYS,
     THREAD_PRIORITY_TIME_CRITICAL, WH_KEYBOARD_LL, WM_KEYUP, WM_SYSKEYUP, WM_TIMER, kernel32, user32,
@@ -21,7 +23,7 @@ from .winapi import (
 log = logging.getLogger(__name__)
 
 _SWITCH_SECONDS = 0.0005  # the callback waits up to this long for busy Python threads, not 5 ms
-_RENEW_MS = 30_000
+_RENEW_MS = 1_000  # Windows gives no notice when it drops the hook
 _WINDOWS_KEYS = (0x5B, 0x5C)
 _SHIFT_AND_CTRL = (0x10, 0x11)
 _DOWN = 0x8000
@@ -36,6 +38,8 @@ class KeyboardHook:
         self._hook = None
         self._error: OSError | None = None
         self._ready = threading.Event()
+        self._own: set[int] = set()  # keys that Natterpad itself sent
+        self._own_lock = threading.Lock()
 
     def start(self) -> None:
         """Returns once keys are being watched. Raises OSError if Windows refuses."""
@@ -44,6 +48,17 @@ class KeyboardHook:
         self._ready.wait()
         if self._error:
             raise self._error
+        threading.Thread(target=self._poll, name="key-poll", daemon=True).start()
+
+    def _poll(self) -> None:
+        KeyPoll(self._keys, self._down, kernel32.GetTickCount, self._own_key).run()
+
+    def _down(self, vk: int) -> bool:
+        return bool(user32.GetAsyncKeyState(vk) & _DOWN)
+
+    def _own_key(self, vk: int) -> bool:
+        with self._own_lock:
+            return vk in self._own
 
     def _run(self) -> None:
         kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL)
@@ -67,18 +82,29 @@ class KeyboardHook:
         hook = user32.SetWindowsHookExW(WH_KEYBOARD_LL, self._callback, kernel32.GetModuleHandleW(None), 0)
         if not hook:
             raise ctypes.WinError(ctypes.get_last_error())
-        if self._hook:
-            user32.UnhookWindowsHookEx(self._hook)
+        if self._hook and not user32.UnhookWindowsHookEx(self._hook):
+            log.warning("the keyboard hook had stopped; watching keys again")
         self._hook = hook
 
     def _on_event(self, code: int, message: int, address: int) -> int:
         if code == 0:
             event = ctypes.cast(address, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
-            if event.dwExtraInfo != OWN_KEYS and self._keys.handle(
-                event.vkCode, message not in (WM_KEYUP, WM_SYSKEYUP), event.time,
+            down = message not in (WM_KEYUP, WM_SYSKEYUP)
+            if event.dwExtraInfo == OWN_KEYS:
+                self._note_own(event.vkCode, down)
+            elif self._keys.handle(
+                event.vkCode, down, event.time,
                 alt=bool(event.flags & LLKHF_ALTDOWN), win=any(map(user32.GetAsyncKeyState, _WINDOWS_KEYS)),
                 shift_or_ctrl=any(user32.GetAsyncKeyState(key) & _DOWN for key in _SHIFT_AND_CTRL),
                 faked=bool(event.flags & LLKHF_INJECTED) and not self._takes_faked,
             ):
                 return 1
         return user32.CallNextHookEx(None, code, message, address)
+
+    def _note_own(self, vk: int, down: bool) -> None:
+        """Keep the direct watch from treating Natterpad's own keys as a press."""
+        with self._own_lock:
+            if down:
+                self._own.add(vk)
+            else:
+                self._own.discard(vk)
