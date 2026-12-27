@@ -55,10 +55,10 @@ def measured_days(data: dict, today: date, window: int = _WINDOW) -> list[Day]:
 def _day(when: date, counts: dict, feeling: int) -> Day:
     def of(name: str) -> float:
         return counts.get(name, 0)
-    shares = {PACE: (60 * of("said"), of("talked")), FLOW: (of("typed"), of("phrases")),
-              HESITATION: (100 * of("silent"), of("silent") + of("talked")), VARIETY: (of("different"), of("spans"))}
-    if of("said") < of("typed") / 2:  # only the end of the day was timed, as when this was turned on
-        shares = {FLOW: shares[FLOW]}
+    shares = {FLOW: (of("typed"), of("phrases")), VARIETY: (of("different"), of("spans"))}
+    if of("said") >= of("typed") / 2:  # else too little of the day was timed, as when this was turned on at its end
+        shares |= {PACE: (60 * of("said"), of("talked")),
+                   HESITATION: (100 * of("silent"), of("silent") + of("talked"))}
     values = {measure: per(*share) for measure, share in shares.items() if share[1]}
     if not all(map(isfinite, values.values())):
         raise ValueError("impossible figures")

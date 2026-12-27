@@ -94,7 +94,7 @@ def _page(canvas: Canvas, readings: list[Reading], link: Insight | None, today: 
     canvas.text(_EDGE + 96, 53, heading, 34, THROAT, bold=True)
     canvas.text(_EDGE + 97, 88, below, 16, QUIET)
     _panel(canvas, _EDGE, _TOP, _BOTTOM, "The shape of your day", "the ring is your usual day")
-    draw_shape(canvas, (_EDGE, _TOP, _EDGE + _PANEL, _BOTTOM), newest)
+    shape = draw_shape(canvas, (_EDGE, _TOP, _EDGE + _PANEL, _BOTTOM), newest)
     _panel(canvas, _RIGHT, _TOP, _LOWER - _GAP, "What stands out", "")
     for number, insight in enumerate(said):
         _insight(canvas, _TOP + 58 + 52 * number, insight)
@@ -103,7 +103,7 @@ def _page(canvas: Canvas, readings: list[Reading], link: Insight | None, today: 
     _insight(canvas, _LOWER + 54, trend)
     _draw_days(canvas, readings, today)
     return "\n".join([f"{heading}: {newest.score}, where 50 is a usual day. {below}.",
-                      *(" ".join(insight) for insight in (*said, trend)), _CAVEAT])
+                      *(" ".join(insight) for insight in (*said, trend)), shape, _CAVEAT])
 
 
 def _since(readings: list[Reading]) -> str:

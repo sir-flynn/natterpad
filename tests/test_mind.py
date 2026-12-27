@@ -93,11 +93,17 @@ class MindTest(unittest.TestCase):
         self.assertGreater(_readings(*usual, _counts(silent=6))[-1].lean[HESITATION], -1)
         self.assertEqual(_readings(*usual, _counts(silent=12))[-1].lean[HESITATION], -2)
 
-    def test_a_day_that_was_only_timed_at_its_end_counts_for_its_flow(self):
+    def test_a_day_that_was_only_timed_at_its_end_has_no_pace_or_pauses(self):
         part = _counts(silent=1) | {"said": 90, "talked": 40, "silent": 1}
         days = _readings(part, *[_counts()] * 3)
-        self.assertEqual(set(days[0].day.values), {FLOW})
+        self.assertEqual(set(days[0].day.values), {FLOW, VARIETY})
         self.assertEqual(days[-1].usual[HESITATION], 20)
+
+    def test_variety_is_measured_without_correction(self):
+        untimed = {"said": 0, "talked": 0, "silent": 0}
+        newest = _readings(*[_counts() | untimed] * 4, _counts(variety=40) | untimed)[-1]
+        self.assertEqual(set(newest.lean), {FLOW, VARIETY})
+        self.assertGreater(newest.score, 50)
 
     def test_the_words_match_the_numbers(self):
         newest = _readings(*[_counts()] * 4, _counts(flow=30, silent=35))[-1]
@@ -217,6 +223,9 @@ class MindImageTest(unittest.TestCase):
         self.assertIn("where 50 is a usual day. Today, from 50 phrases.", text)
         self.assertIn("Rising by about", text)
         self.assertIn("It says nothing about your health.", text)
+        self.assertIn("Outside the ring is more flow than usual, inside is less.", text)
+        self.assertIn("Flow: 26 words in one go, outside the ring.", text)
+        self.assertIn("Few pauses: 20% silence in sentences, on the ring.", text)
         self.assertEqual(actions, [("feel", "1"), ("feel", "2"), ("feel", "3")])
         self.assertIn("Monday 21 December", self.draw(_data(*[_counts()] * 4, None))[0])
 
