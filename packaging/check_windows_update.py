@@ -112,16 +112,26 @@ def menu_items(popup: int) -> list[str]:
     return names
 
 
-def choose(letter: str) -> list[str]:
-    """Open the tray icon's menu and press the first letter of an item. Returns the names of every item."""
+def open_menu() -> tuple[int, list[str]]:
+    """The tray icon's menu and the names in it."""
     for window in tray_windows():
         user32.PostMessageW(window, _TRAY_MESSAGE, 0, _RIGHT_CLICK)
     check(wait_until(lambda: user32.FindWindowW("#32768", None), 20), "the menu opens")
     time.sleep(1)
     popup = user32.FindWindowW("#32768", None)
     names: list[str] = []
-    wait_until(lambda: names.extend(menu_items(popup)) or names, 10)
+    wait_until(lambda: names.extend(menu_items(popup)) or names, 3)
     print("menu:", names, flush=True)
+    return popup, names
+
+
+def choose(letter: str) -> list[str]:
+    """Press the first letter of an item in the tray icon's menu. Returns the names of every item.
+
+    The menu closes when the app changes it, as it does right after it becomes ready. A person would open it again.
+    """
+    popup, names = next((found for found in (open_menu() for _ in range(3)) if found[1]), (0, []))
+    check(names, "the menu has items")
     user32.PostMessageW(popup, _CHARACTER, ord(letter), 0)
     return names
 
