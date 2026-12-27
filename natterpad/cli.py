@@ -125,8 +125,8 @@ def _loading(name: str | None) -> str:
 def _show_names() -> None:
     print(*names.load(), sep="\n")
     if count := len(suggestions.waiting()):
-        print(f"\nNot in use: {count} suggested by an AI agent. To answer, choose Check a name in Natterpad's menu or "
-              "settings.")
+        print(f"\nNot in use: {count} waiting for your answer. For that, choose Answer a question in Natterpad's "
+              "menu or settings.")
         if sys.platform == "linux":
             print("If that opens a terminal, install gir1.2-gtk-4.0 first, as the question is asked in a window.")
 

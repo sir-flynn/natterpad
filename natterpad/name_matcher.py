@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 from .folding import fold
 from .names import Name, load
+from .sayings import is_saying
 from .spelling import every_spelling
 
 _SPELLED_OUT = 4  # letters; fewer could be a list, such as "A, B, C"
@@ -32,7 +33,7 @@ def spell_names(text: str) -> str:
 def _forms(entries: tuple[Name, ...]) -> list[_Form]:
     """The longest first, so that no name is taken for a part of another."""
     found = [(len(entry.name), _Form(_SHARED.get(entry.name) or fold(entry.name), _spelling_pattern(entry.name),
-                                     entry.name)) for entry in entries]
+                                     entry.name)) for entry in entries if not is_saying(entry.name)]
     found += [(len(form), _Form(fold(form), _heard_pattern(form), entry.name))
               for entry in entries for heard in entry.heard for form in every_spelling(heard)]
     return [form for _, form in sorted(found, key=lambda item: -item[0])]

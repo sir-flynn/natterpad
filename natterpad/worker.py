@@ -10,6 +10,7 @@ from .config import (
     MAX_FAILURES, MIN_RECORDING_SECONDS, PARTIAL_INTERVAL, SAMPLE_RATE, TAIL_SECONDS,
 )
 from .dictation import Dictation, NotResponding
+from .habits import Habits
 from .live_count import LiveCount
 from .recording import Recording
 from .settings import gpu_sleep_seconds, is_on
@@ -51,7 +52,7 @@ def _type_new(rec: Recording, session: Dictation, transcriber: Transcriber,
 
 
 def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcriber, live: LiveCount,
-                     measure: Measure) -> None:
+                     measure: Measure, habits: Habits) -> None:
     """Type words as they stabilise, then correct them."""
     committed_until = 0.0
     seen = -1
@@ -97,6 +98,7 @@ def stream_utterance(rec: Recording, session: Dictation, transcriber: Transcribe
         _settle(rec, session, live, review.text,
                 lambda: record_phrase(rec.screen, seconds, review.spoken, review.fillers, rec.retyped,
                                       measure(rec.screen, review.timing)))
+        habits.notice(review.twice)
         return
     live.drop(rec)
 
@@ -198,7 +200,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
     If room is found after all, on_room is called with None.
     """
     failures = 0
-    live, thinking = LiveCount(), Thinking()
+    live, thinking, habits = LiveCount(), Thinking(), Habits()
     live.clear()
     while True:
         rec = _next_phrase(jobs, transcriber)
@@ -207,7 +209,7 @@ def dictation_worker(jobs: queue.Queue, transcriber: Transcriber, sessions: Sess
         try:
             measure = _begin(thinking)
             _wake(rec, transcriber, on_room)
-            stream_utterance(rec, session, transcriber, live, measure)
+            stream_utterance(rec, session, transcriber, live, measure, habits)
             failures = 0
         except NotResponding:
             log.warning("a phrase was given up, as the program it was typed into did not respond")

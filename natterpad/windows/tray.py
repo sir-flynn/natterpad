@@ -44,7 +44,7 @@ class Tray:
             pystray.MenuItem(lambda _item: f"What's new in {self._update}",
                              lambda: os.startfile(notes_url(self._update)),
                              visible=lambda _item: self._update is not None),
-            pystray.MenuItem(lambda _item: f"Check a name ({self._suggestions})…",
+            pystray.MenuItem(lambda _item: f"Answer a question ({self._suggestions})…",
                              lambda: self._window.open(Page.NAMES), visible=lambda _item: self._suggestions > 0),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Stats", lambda: self._window.open(Page.STATS), default=True),

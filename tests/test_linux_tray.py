@@ -64,7 +64,7 @@ class StateTest(unittest.TestCase):
                                          "What's new in 1.2.3", "", "Stats", "Settings",
                                          "Quit"])
         self.assertIsNone(state._replace(checking=True).menu()[2].item)
-        self.assertEqual(labels(_READY._replace(suggestions=2))[2], "Check a name (2)…")
+        self.assertEqual(labels(_READY._replace(suggestions=2))[2], "Answer a question (2)…")
 
     def test_the_rows_keep_their_places(self):
         rows = [row.item for row in _READY.menu()]

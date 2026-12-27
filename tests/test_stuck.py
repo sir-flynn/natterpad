@@ -15,7 +15,7 @@ _STUCK = "I talk to" + " multiple sessions" * 6
 class StuckTest(unittest.TestCase):
     def test_words_that_come_again_and_again(self):
         for text in ("I talk to many agents" + " and multiple sessions" * 4 + ". A mental overload.",
-                     "Sessions, sessions. " * 4, "So " + "I think the biggest advantage is that " * 4):
+                     "Sessions, sessions. " * 4, "Hello, " * 8, "So " + "I think the biggest advantage is that " * 4):
             self.assertTrue(is_stuck(text), text)
 
     def test_what_people_do_say(self):

@@ -8,8 +8,10 @@ _TITLE = r"(?:Dr|Mr|Mrs|Ms|Prof)"
 _NAME = rf"(?!I\b)(?:{_TITLE}\.? )?[A-Z][\w'’-]*"
 _NAMES = rf"{_NAME}(?: (?:and |& )?{_NAME}){{0,3}}"
 _GROUP = r"(?i:all|both|everyone|everybody|folks|team|there|sir or madam|sir/madam|sir|madam)"
-_GREETING = re.compile(rf"((?:Hi|Hello|Hey|Dear|(?:Good )?(?i:morning|afternoon|evening))(?:,? (?:{_GROUP}|{_NAMES}))?)"
+_HELLO = r"(?:(?P<hello>Hi|Hello|Hey)(?:,? (?i:(?P=hello)))?|Dear|(?:Good )?(?i:morning|afternoon|evening))"
+_GREETING = re.compile(rf"({_HELLO}(?:,? (?:{_GROUP}|{_NAMES}))?)"
                        r"(?:[,.!:](?: +|$)|$)")
+_AGAIN = re.compile(r"(?:Hi|Hello|Hey)\b", re.IGNORECASE)  # "Hello, hello again"
 _ONLY_TITLE = re.compile(rf" {_TITLE}$")  # its full stop doesn't end the greeting
 _CLOSING = (r"(?i:(?:with )?(?:kind|best|warm|kindest|warmest)(?: and (?:kind|best|warm))? (?:regards|wishes)|regards"
             r"|yours (?:sincerely|faithfully|truly)|sincerely|all the best|many thanks)")
@@ -40,7 +42,7 @@ def lay_out(text: str, at_start: bool = True, follows: bool = False) -> str:
 
 
 def _greeting(text: str) -> tuple[str, str]:
-    if not (found := _GREETING.match(text)) or _ONLY_TITLE.search(found[1]):
+    if not (found := _GREETING.match(text)) or _ONLY_TITLE.search(found[1]) or _AGAIN.match(text, found.end()):
         return "", text
     return f"{found[1].replace(',', '')},", text[found.end():]
 

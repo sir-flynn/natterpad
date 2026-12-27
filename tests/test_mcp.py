@@ -203,6 +203,14 @@ class ToolsTest(McpCase):
             with self.subTest(name):
                 self.refuse("teach_name", name=name)
 
+    def test_a_word_said_twice_is_up_to_the_user(self):
+        for name in ("The The", "Hello hello", "Push push"):
+            self.refuse("teach_name", name=name)
+        self.refuse("teach_name", name="scOS", heard_as="hello hello")
+        names.add("Hello hello!")
+        self.refuse("teach_name", name="Hello hello!", heard_as="good morning")
+        self.assertEqual(suggestions.waiting(), [])
+
     def test_hidden_everyday_words(self):
         """Names whose letters the matcher finds in ordinary sentences."""
         for name in ("Donot", "DoNot", "Do.Not", "Do Not", "Thıs", "THİS", "thıſ", "T-h-i-s", "Dont", "Wont", "Cloud",

@@ -1,4 +1,5 @@
-"""Draws the question whether to use what an AI agent suggested for the list of names, and what the answer did."""
+"""Draws the question whether to change the list of names, as an AI agent suggested or as the user often says a word
+twice, and what the answer did."""
 
 from PIL import Image
 
@@ -14,7 +15,9 @@ from .clicks import HEIGHT, WIDTH, Click
 from .icon import draw_shapes
 from .question_parts import LINE, draw_answers, draw_button, draw_lines, draw_message
 
+_OFTEN = "You often say this twice in a row:"
 _WHO = "An AI agent on this computer suggests:"
+_FREE = "You can take it out again under My names in the settings. Closing this window changes nothing."
 _CALM = "If you didn't ask an agent for this, choose No. Closing this window changes nothing."
 _LINES, _ANSWERS, _NEXT = 362, 585, 420
 _LONGEST = 80  # characters of a list that fit
@@ -28,9 +31,9 @@ def draw_suggestion(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Ima
         return canvas.image, *_ask(canvas, waiting[0], len(waiting) - 1, problem)
     canvas.picture((WIDTH - 130) / 2, 70, draw_shapes(toad(), canvas.px(130)))
     if not done:
-        return canvas.image, draw_message(canvas, "No name to check", (
+        return canvas.image, draw_message(canvas, "No question for you", (
             "If you connect an AI agent, you can ask it to suggest names here.",
-            "To change them yourself, choose Edit my names in the settings.")), []
+            "To change them yourself, choose My names in the settings.")), []
     text = draw_message(canvas, "Thank you", (done, "You can change your names at any time in the settings."))
     if not waiting:
         return canvas.image, text, []
@@ -40,25 +43,35 @@ def draw_suggestion(fonts: Fonts, scale: float, problem: str) -> tuple[Image.Ima
 
 def _ask(canvas: Canvas, asked: Suggestion, more: int, problem: str) -> tuple[str, list[Click]]:
     name, heard = _plain(asked.name), _plain(asked.heard)
-    if asked.forget:
+    own = asked.is_own
+    who, calm = (_OFTEN, _FREE) if own else (_WHO, _CALM)
+    if own:
+        parts, end = (("Keep both words, and type", name),), _when_typed(name)
+    elif asked.forget:
         parts, end = (("Stop correcting", name),), "It is then typed as the speech model writes it."
     elif heard:
         parts, end = (("When Natterpad hears", heard), ("type", name)), "Everywhere, also in commands."
     else:
         parts, end = (("Always write this name as", name),), "Everywhere, also in commands."
-    canvas.text(WIDTH / 2, 92, _WHO + (f" ({more} more after this)" if more else ""), 15, THROAT, align="m")
+    canvas.text(WIDTH / 2, 92, who + (f" ({more} more after this)" if more else ""), 15, THROAT, align="m")
     top = 130 if len(parts) > 1 else 180
     for number, (words, text) in enumerate(parts):
         _show_text(canvas, top + 112 * number, words, text)
     clicks = draw_answers(canvas, _ANSWERS, "Yes", ("suggestion", asked.id), advised=False)
-    warnings = [*([problem] if problem else []), *_warnings(name, heard, asked.forget)]
+    warnings = [*([problem] if problem else []), *([] if own else _warnings(name, heard, asked.forget))]
     draw_lines(canvas, _LINES, warnings, STRIPE)
     difference = [differences(heard, name)] if heard else []
     draw_lines(canvas, _LINES + LINE * len(warnings), difference, THROAT)
-    lines = [end, *_effects(asked), _CALM]
+    lines = [end, *([] if own else _effects(asked)), calm]
     draw_lines(canvas, _LINES + LINE * len(warnings + difference), lines)
     question = " ".join(f"{words} “{text}”" for words, text in parts)
-    return "\n".join([_WHO, f"{question}?", *warnings, *difference, *lines]), clicks
+    return "\n".join([who, f"{question}?", *warnings, *difference, *lines]), clicks
+
+
+def _when_typed(saying: str) -> str:
+    if saying[-1].isalnum():
+        return "Without a yes, the second one is taken for a stutter and left out."
+    return f"Where it stands alone. Without a yes, it is typed as “{saying[:-1].replace(' ', ', ')}”."
 
 
 def _show_text(canvas: Canvas, top: float, words: str, text: str) -> None:

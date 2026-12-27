@@ -7,6 +7,7 @@ import unicodedata
 
 from .common_words import is_common, split_words, turns_around
 from .names import Name
+from .sayings import is_twice
 from .spelling import every_spelling
 
 MOST_NAMES = 200
@@ -27,6 +28,7 @@ def check_name(name: object) -> str:
                          "and hyphens between them, and needs a letter")
     if len(text) < 2:
         raise ValueError("a name needs at least two characters")
+    _refuse_twice(text)
     _check_words(text, split_words(text) or _opposites(re.split("[ ._+-]", text)))
     return text
 
@@ -42,6 +44,7 @@ def check_heard(heard: object) -> str:
     if not _HEARD.fullmatch(text) or sum(map(str.isalpha, text)) < 3:
         raise ValueError("what a name is heard as can only hold Latin letters, numbers and single spaces, dots, hyphens "
                          "and apostrophes between them, and needs at least 3 letters")
+    _refuse_twice(text)
     for form in every_spelling(text):
         words = _BETWEEN.split(form)
         _check_words(form, words if all(map(is_common, words)) else _opposites(words))
@@ -53,6 +56,11 @@ def everyday_words(name: str, heard: str) -> list[str]:
     forms = every_spelling(heard) if heard else []
     return list(dict.fromkeys([word for form in forms for word in _BETWEEN.split(form) if is_common(word)]
                               + split_words(name)))
+
+
+def _refuse_twice(text: str) -> None:
+    if is_twice(text):
+        raise ValueError(f"a word said twice would keep the user's stutters too. {_SAFER}")
 
 
 def _opposites(words: list[str]) -> list[str]:

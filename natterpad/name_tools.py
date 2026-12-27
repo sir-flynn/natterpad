@@ -4,6 +4,7 @@ from typing import NamedTuple
 
 from . import names, suggestions
 from .name_rules import LONGEST, check_heard, check_name, check_room
+from .sayings import is_twice
 from .spelling import every_spelling
 
 INSTRUCTIONS = ("Natterpad types what the user says. Use these tools when it writes the name of a project, product or "
@@ -12,7 +13,7 @@ INSTRUCTIONS = ("Natterpad types what the user says. Use these tools when it wri
                 "says.")
 _NAME = {"type": "string", "maxLength": LONGEST}
 _WAITS = ("This is only a suggestion, and it is not in use. The user has to say yes in Natterpad's own window, and you "
-          "can't do that for them. Tell them to click Natterpad's toad and choose Check a name, or to open its "
+          "can't do that for them. Tell them to click Natterpad's toad and choose Answer a question, or to open its "
           "settings. It expires after a day. list_names shows when it is in use.")
 
 
@@ -28,7 +29,8 @@ class Tool(NamedTuple):
 def list_names() -> str:
     entries = names.read()
     text = "The list is empty." if not entries else (
-        "In use now, one name per line. After = is what it is also heard as.\n" + "\n".join(map(str, entries)))
+        "In use now, one name per line. After = is what it is also heard as. A word that is there twice is kept when "
+        "the user says it twice.\n" + "\n".join(map(str, entries)))
     count = len(suggestions.waiting())
     return f"{text}\nNot in use: {count} waiting for the user's answer." if count else text
 
@@ -38,6 +40,8 @@ def teach_name(name: object = None, heard_as: object = None) -> str:
     if not isinstance(name, str) or name not in {entry.name for entry in entries} or len(name) > LONGEST:
         name = check_name(name)  # the user has already chosen the others
     heard = "" if heard_as is None else check_heard(heard_as)
+    if heard and is_twice(name):
+        raise ValueError("this is something that the user says twice, and not a name")
     before, after = names.plan(name, [heard] if heard else [])
     names.plan(name, every_spelling(heard) if heard else [])  # raises if one of them already stands for another name
     if before == after:

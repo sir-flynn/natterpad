@@ -16,7 +16,8 @@ from .settings import config_dir
 log = logging.getLogger(__name__)
 
 _HELP = ("# One name per line, written exactly as it should be typed. Changes are used from the next phrase.\n"
-         "# If a name is often misheard, say how after it: scOS = scoss, es cos")
+         "# If a name is often misheard, say how after it: scOS = scoss, es cos\n"
+         "# To keep a word that you say twice, write it twice: Hello hello!")
 DEFAULT_NAMES = ("scOS", "WhatsApp", "Natterpad", "GitHub", "YouTube")
 _HEARD = re.compile(r"\s+=(?:\s+|$)")  # with spaces, as a name can hold the sign itself
 _LOCK_SECONDS = 5
@@ -160,8 +161,8 @@ def _tidy(text: str) -> str:
 
 
 def _same_name(one: str, other: str) -> bool:
-    """A name is also found without its dots and spaces, or with others."""
-    return fold(one) == fold(other)
+    """A name is also found without its dots and spaces, or with others. A mark at its end makes no other name of it."""
+    return fold(one.rstrip("?!")) == fold(other.rstrip("?!"))
 
 
 def _same(one: str, other: str) -> bool:

@@ -2,7 +2,9 @@
 import re
 
 from .clock_times import write_times
+from .folding import plain_word
 from .name_matcher import spell_names
+from .sayings import is_said_twice
 
 Word = tuple[float, float, str]  # start, end, text
 
@@ -10,8 +12,14 @@ SENTENCE_MARKS = {".", "?", "!"}
 FALSE_STOP = 0.2  # a full stop with less silence than this is Whisper splitting one sentence
 _STUCK_ON = 8  # words at most, that Whisper repeats when it is stuck
 _FILLER = re.compile(r"u+m+|u+h+m*|e+r+m+|er", re.IGNORECASE)
-# Doubles that are usually meant: "had had", and digits read out one at a time.
-_MEANT_TWICE = {"had", "oh", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+GREETINGS = frozenset(("hello", "hi", "hey", "hiya"))
+# Digits are read out one at a time, and may come more often than twice.
+_DIGITS = frozenset("oh zero one two three four five six seven eight nine".split())
+_MEANT_TWICE = GREETINGS | _DIGITS | {"had", "bye", "very", "really"}
+# These are meant when something ends after them, as in "No, no, it's fine", but not in "there's no no question".
+ANSWERS = frozenset("no yes yeah yep nope okay ok right sure please sorry thanks wait stop wow exactly true".split())
+_AGAIN_AND_AGAIN = re.compile(rf"\b(?!(?:{'|'.join(_DIGITS)})\b)(([^\W\d_]+)(?:\W+\2\b){{2}})(?:\W+\2\b)+",
+                              re.IGNORECASE)
 
 
 def split_mark(text: str) -> tuple[str, str]:
@@ -84,7 +92,8 @@ def append_words(screen: str, text: str) -> str:
     if not shown:
         added = capitalize(added)
     separator = " " if screen and not screen.endswith(" ") else ""
-    return write_times(spell_names(screen + separator + added), more=True)
+    text = _AGAIN_AND_AGAIN.sub(r"\1", screen + separator + added)  # Whisper can get stuck, which the review notices
+    return write_times(spell_names(text), more=True)
 
 
 def drop_last_word(text: str) -> tuple[str, str]:
@@ -119,12 +128,13 @@ def is_repeat(previous: str, text: str, gap: float = FALSE_STOP) -> bool:
     mark = split_mark(previous)[1]
     if mark in SENTENCE_MARKS and not (mark == "." and gap < FALSE_STOP):
         return False
-    bare = _bare(text)
-    if not bare or bare != _bare(previous) or bare in _MEANT_TWICE:
+    bare = plain_word(text)
+    if not bare or bare != plain_word(previous) or bare in ANSWERS and split_mark(text)[1]:
         return False
     spelled_letter = len(bare) == 1 and bare not in {"a", "i"}
-    return not spelled_letter and not any(char.isdigit() for char in bare)
+    return not (spelled_letter or any(map(str.isdigit, bare)) or keeps_repeat(bare))
 
 
-def _bare(text: str) -> str:
-    return re.sub(r"[^a-z0-9']", "", text.lower().replace("’", "'"))
+def keeps_repeat(word: str) -> bool:
+    """Whether both stay wherever this word is said twice, for everybody or as the user has listed it."""
+    return word in _MEANT_TWICE or is_said_twice(word)

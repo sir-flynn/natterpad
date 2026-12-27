@@ -116,7 +116,7 @@ class LiveTimesTest(unittest.TestCase):
             session.add_words(rec, "a plan tomorrow at 1849")
             transcriber = SimpleNamespace(extend=lambda *_: ("", 0.0))
             with mock.patch.object(worker, "is_on", return_value=False), self.assertLogs("natterpad.worker", "INFO"):
-                worker.stream_utterance(rec, session, transcriber, mock.Mock(), mock.Mock())
+                worker.stream_utterance(rec, session, transcriber, mock.Mock(), mock.Mock(), mock.Mock())
             self.assertEqual(rec.text.strip(), "We had a plan tomorrow at 18:49")
 
     def test_the_time_at_the_end_needs_no_correction(self):

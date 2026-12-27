@@ -1,4 +1,5 @@
 """Which texts a name's pattern takes for the same, whatever their capitals and what is between the letters."""
+import re
 
 
 class _Folded(dict):
@@ -15,3 +16,8 @@ _FOLDED = _Folded(dict.fromkeys(map(ord, ".,'’ -")))  # these can be between t
 def fold(text: str) -> str:
     """Two texts that a name's pattern could take for the same give the same."""
     return text.translate(_FOLDED)
+
+
+def plain_word(text: str) -> str:
+    """To see if a word was said again, whatever its capitals and marks."""
+    return re.sub(r"[^a-z0-9']", "", text.lower().replace("’", "'"))

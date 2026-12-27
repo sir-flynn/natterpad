@@ -17,6 +17,7 @@ class LayOutTest(unittest.TestCase):
                                ("Good morning, everyone.", "Good morning everyone,"), ("Hey Jo!", "Hey Jo,"),
                                ("Good afternoon team.", "Good afternoon team,"), ("Hi Ann and Bob,", "Hi Ann and Bob,"),
                                ("Dear Sir or Madam,", "Dear Sir or Madam,"),
+                               ("Hello, hello Sam,", "Hello hello Sam,"), ("Hey hey!", "Hey hey,"),
                                ("Hi Mary-Ann O'Neill,", "Hi Mary-Ann O'Neill,")):
             with self.subTest(said):
                 self.assertEqual(lay_out(f"{said} the file is attached."), f"{greeting}\n\nThe file is attached.")

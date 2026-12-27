@@ -66,7 +66,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 
 - **Hears whispering.** Hold the microphone close and [whisper](#can-i-dictate-by-whispering).
 - **Punctuates from your pauses.** A short pause becomes a comma and a longer one a full stop. With correction on, a sentence gets a question mark if its words ask something, as in "Can you…", or if your voice clearly rises at the end. It gets an exclamation mark if you sound higher and louder than you usually do, once it has heard a few sentences. It remembers that after a restart.
-- **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped.
+- **Tidies as you talk.** Fillers such as "um" and stuttered words are dropped. What people usually mean to say twice stays, such as "hello, hello" or "very, very good", and you can [add your own](#keep-what-you-say-twice).
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
 - **Writes times as times.** Say "tomorrow at eighteen forty-nine" and you get 18:49. That needs a day before "at", an event such as a meeting or a train, or "p.m." after the time. Any other number is meant to stay as it was heard, as it could be a year or a price. To turn this off, run `natterpad settings set times off`.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent suggest it.
@@ -333,6 +333,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `language` | `english` | `english` for [British spelling](#which-languages-can-i-dictate-in), such as colour and organise, or `american` |
 | `email` | `on` | Put the greeting and sign-off of an [email](#emails) on lines of their own |
 | `times` | `on` | Write [times](#features) such as "tomorrow at 1849" as 18:49 |
+| `learn` | `off` | Ask about a word that you [often say twice](#keep-what-you-say-twice) |
 | `stats` | `on` | Count words and time |
 | `mind` | `off` | Also measure your [hesitation and word variety](#your-mind), which needs `stats` to be on |
 | `updates` | `on` | Ask GitHub about once a day if there is a [new version](#updates) |
@@ -347,7 +348,7 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `tray` | `on` | Linux only. Show the toad in the [top bar](#install-on-linux) |
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
-**Names** with symbols such as `&` are safer added with **Edit my names** in the settings window than from PowerShell.
+**Names** with symbols such as `&` are safer added with **My names** in the settings window than from PowerShell.
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio. `keyboard-key` can't be F13, F14, Escape or PrintScreen, or a key that already has another job. Settings that only matter with the keypad say **no keypad connected** while it is away.
 
@@ -359,7 +360,7 @@ If the command isn't found on Linux, add `~/.local/bin` to your `PATH`.
 
 ### Teach it your project names
 
-If Natterpad writes "es cos" when you say scOS, tell it once. Use the command above, or choose **Edit my names** in the settings window and write a line such as `scOS = scoss, es cos`. Only those whole words change, in any mix of capitals, from your next phrase.
+If Natterpad writes "es cos" when you say scOS, tell it once. Use the command above, or choose **My names** in the settings window and write a line such as `scOS = scoss, es cos`. Only those whole words change, in any mix of capitals, from your next phrase.
 
 **Let your AI agent do it.** Natterpad has a small [MCP](https://modelcontextprotocol.io) server that AI apps on your computer can start. Then you can say: "Natterpad wrote es cos, but I meant scOS. Teach it that." To set it up in Claude Code, run one of these:
 
@@ -380,11 +381,21 @@ Other apps usually take JSON such as this. Use the full path to the command, as 
 
 On Windows, write each `\` in the path twice. So far, connecting has been tried with Claude Code on Linux only. If you update Natterpad on Windows, the server stops, so reconnect it in your AI app.
 
-**You decide.** The agent can read your list of names and suggest a change, and nothing else. Nothing is used until you say yes in Natterpad's own window, so a web page that misleads the agent can't change what you type. Natterpad tells you when there is a suggestion, but opens no window by itself. Click the toad and choose **Check a name**, or use the yellow button in the settings. (On Linux this window needs `gir1.2-gtk-4.0`.) Then you see exactly what would be typed and for which words, the British and American spelling of them included. At most 5 suggestions wait, for a day each, and what you said no to isn't asked again that day.
+**You decide.** The agent can read your list of names and suggest a change, and nothing else. Nothing is used until you say yes in Natterpad's own window, so a web page that misleads the agent can't change what you type. Natterpad tells you when there is a suggestion, but opens no window by itself. Click the toad and choose **Answer a question**, or use the yellow button in the settings. (On Linux this window needs `gir1.2-gtk-4.0`.) Then you see exactly what would be typed and for which words, the British and American spelling of them included. At most 5 suggestions wait, for a day each, and what you said no to isn't asked again that day.
 
 A change works everywhere, also in the middle of a sentence or a command. If you say yes to typing ObjektOn for "object on", then "the object on screen" becomes "the ObjektOn screen". So look closely, above all at commands and web addresses. Natterpad says what differs between the two, points out everyday words and web addresses, and refuses single everyday words and "do not". You can still add those yourself with the command or in the file, without a question.
 
 This protects you from what an agent asks through Natterpad. An agent or program that may change your files or run commands could edit `names.txt` itself, so only allow that to those that you trust.
+
+### Keep what you say twice
+
+Natterpad takes most words that come twice in a row for a stutter, and types them once. Greetings, "bye bye", "very very" and "really really" stay, and so do answers such as "no, no" when a pause or the end follows.
+
+To keep something else, write it twice on a line of its own under **My names** in the settings, such as `Perfect perfect`. If the line ends in a mark, as in `Hello hello!`, it is also typed exactly like that wherever it opens a sentence and stands alone. Don't list small words such as "no no" or "the the", as your stutters would then stay too. To undo it, delete the line.
+
+**Natterpad can notice them for you.** Turn on **Ask about my repeats** in the settings, or run `natterpad settings set learn on`. Once you have said the same word twice in a row in three phrases, or opened three with a doubled greeting, it asks if you want to keep that. It never asks about small words such as "I" and "the". Click the toad and choose **Answer a question** to say yes or no. This needs the `correction` setting to be on.
+
+The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer for at most a day. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again.
 
 ### The pop-up
 
@@ -510,7 +521,7 @@ natterpad stats --json    # all that is saved, for scripts, with your answers on
 natterpad stats --reset   # delete them
 ```
 
-Only counts are kept, such as words per day and which hours you dictate in, and your answers if you tell [Mind](#your-mind) how your mind feels. What you said is never saved. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
+Only counts are kept, such as words per day and which hours you dictate in, and your answers if you tell [Mind](#your-mind) how your mind feels. What you said is never saved with them. They stay on your computer, in `~/.local/state/natterpad/stats.json`, `%APPDATA%\Natterpad\stats.json` or `~/Library/Application Support/Natterpad/stats.json`. While you talk, `talking.json` beside it holds only the counts of that phrase and how many words were in each second, and is emptied a few seconds later. If Natterpad quits or crashes before then, that happens at its next start. To stop counting, run `natterpad settings set stats off`.
 
 ### Your mind
 
@@ -611,6 +622,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.
+- With the `learn` setting on, which it isn't by default, Natterpad counts in memory which words you [say twice in a row](#keep-what-you-say-twice). It saves such a word only to ask you about it, and to remember your answer.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - With the `mind` setting on, which it isn't by default, [your hesitation and word variety](#your-mind) are measured, and you can say how your mind feels. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
 - The network is used only to download the speech model from Hugging Face and, on Windows with an NVIDIA GPU, NVIDIA's libraries from PyPI, and to look for [updates](#updates) on GitHub, which you can turn off. The default models and the libraries are pinned to one version.
@@ -622,7 +634,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - On a Mac, Natterpad takes only F13, F14 and the key on your keyboard if you chose one. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed. The log says when your talk key goes down and up.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
-- If you [connect an AI agent](#teach-it-your-project-names), it can read your list of names and suggest changes, which you accept or refuse in Natterpad's window, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
+- If you [connect an AI agent](#teach-it-your-project-names), it can read your list of names, with the words you keep twice, and suggest changes to the names, which you accept or refuse in Natterpad's window, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only asks it for the battery level and, unless `lights` is `unchanged`, reads and sets its lights.
 

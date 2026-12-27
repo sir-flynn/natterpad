@@ -1,5 +1,5 @@
-"""Tells the user that an AI agent has a question about a name. The window never opens by itself, as a key press or a
-click that was meant for something else could then land in it.
+"""Tells the user that there is a question about their names or repeats. The window never opens by itself, as a key
+press or a click that was meant for something else could then land in it.
 """
 import logging
 import threading
@@ -11,8 +11,9 @@ from .suggestions import waiting
 log = logging.getLogger(__name__)
 
 _EVERY = 1.0
-_NEWS = ("An AI agent suggests a change to your names. Nothing changes unless you say yes: choose Check a name in the "
-         "toad's menu, or in the settings.")
+_WHERE = "Nothing changes unless you say yes: choose Answer a question in the toad's menu, or in the settings."
+_NEWS = f"An AI agent suggests a change to your names. {_WHERE}"
+_OWN_NEWS = f"There is something that you often say twice in a row. Should Natterpad keep it? {_WHERE}"
 
 
 class SuggestionMonitor:
@@ -42,7 +43,7 @@ class SuggestionMonitor:
             self._show_count(self._count)
         if numbers - self._told:
             self._wait_until_idle()
-            news = {suggestion.id for suggestion in waiting()} - self._told  # the user may have answered meanwhile
-            self._told |= news
+            news = [one for one in waiting() if one.id not in self._told]  # the user may have answered meanwhile
+            self._told |= {one.id for one in news}
             if news:
-                self._tell(_NEWS)
+                self._tell(_OWN_NEWS if all(one.is_own for one in news) else _NEWS)

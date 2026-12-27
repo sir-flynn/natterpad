@@ -61,7 +61,7 @@ class State(NamedTuple):
             Row(f"Keypad battery: {self.battery}", visible=self.battery is not None),
             Row("Checking for updates…") if self.checking else Row(update, Item.UPDATE),
             Row(f"What's new in {self.update}", Item.NEWS, visible=self.update is not None),
-            Row(f"Check a name ({self.suggestions})…", Item.NAMES, visible=self.suggestions > 0),
+            Row(f"Answer a question ({self.suggestions})…", Item.NAMES, visible=self.suggestions > 0),
             Row(),
             Row("Stats", Item.STATS),
             Row("Settings", Item.SETTINGS),

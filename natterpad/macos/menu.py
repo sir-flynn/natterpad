@@ -111,7 +111,7 @@ class MenuBar:
         if version:
             self._add(menu, f"What's New in {version}", lambda: subprocess.run(["/usr/bin/open", notes_url(version)]))
         if self._suggestions:
-            self._add(menu, f"Check a Name ({self._suggestions})…",
+            self._add(menu, f"Answer a Question ({self._suggestions})…",
                       lambda: AppHelper.callAfter(self._window.open, Page.NAMES))
         menu.addItem_(NSMenuItem.separatorItem())
         self._add(menu, "Stats", lambda: AppHelper.callAfter(self._window.open, Page.STATS))

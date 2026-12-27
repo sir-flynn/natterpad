@@ -73,7 +73,7 @@ class StoreTest(SuggestionCase):
                 suggestions.suggestions_file().write_text(text)
                 self.assertEqual(waiting(), [])
                 SuggestionMonitor(self.fail, self.fail, self.fail).look()
-                self.assertIn("No name to check", draw_page(Page.NAMES, None, 1.0).text)
+                self.assertIn("No question for you", draw_page(Page.NAMES, None, 1.0).text)
                 self.assertNotIn("waiting", call("list_names", {})[0])
         suggest("scOS", "es cos")
         self.assertEqual(len(waiting()), 1)
@@ -116,7 +116,7 @@ class PageTest(SuggestionCase):
                     self.assertIn(wanted, text)
                 suggestions.answer(waiting()[0].id, False)
                 suggestions.go_on()
-        self.assertIn("No name to check", draw_page(Page.NAMES, None, 1.0).text)
+        self.assertIn("No question for you", draw_page(Page.NAMES, None, 1.0).text)
 
     def test_nothing_that_is_typed_answers(self):
         suggest("scOS", "es cos")
@@ -220,6 +220,19 @@ class PageTest(SuggestionCase):
                     self.assertEqual(spell_names(text), before[text])
 
 
+class OwnQuestionTest(SuggestionCase):
+    def test_what_it_says(self):
+        for saying, effect in (("Lovely lovely", "taken for a stutter"), ("Hello hello!", "typed as “Hello, hello”")):
+            suggest(saying)
+            text = draw_page(Page.NAMES, None, 1.0).text
+            self.assertIn(f"Keep both words, and type “{saying}”?", text)
+            self.assertIn(effect, text)
+            self.assertNotIn("agent", text)
+            suggestions.answer(waiting()[0].id, True)
+            self.assertIn(saying, names.load_names())
+            suggestions.go_on()
+
+
 class MonitorTest(SuggestionCase):
     def test_each_is_told_once_and_between_phrases(self):
         happened = []
@@ -235,6 +248,16 @@ class MonitorTest(SuggestionCase):
         suggestions.answer(waiting()[0].id, False)
         monitor.look()
         self.assertEqual(happened[3:], [0])
+
+    def test_its_own_question_is_told_apart_from_an_agents(self):
+        told = []
+        monitor = SuggestionMonitor(lambda: None, lambda _count: None, told.append)
+        suggest("Lovely lovely")
+        monitor.look()
+        suggest("ObjektOn", "object on")
+        monitor.look()
+        self.assertEqual(["agent" in text for text in told], [False, True])
+        self.assertNotIn("ovely", told[0], "the notice may be read by others")
 
     def test_an_answer_while_waiting_for_a_phrase_to_end(self):
         told = []

@@ -1,4 +1,5 @@
-"""What AI agents ask to change in the list of names. Nothing of it is used until the user says yes in the window.
+"""What AI agents ask to change in the list of names, and what Natterpad asks about words that are often said twice.
+Nothing of it is used until the user says yes in the window.
 
 An agent can only add a question here, and can't answer, change or withdraw one. The user is asked about the oldest
 first, so that another question never takes the place of the one that they are reading.
@@ -16,11 +17,13 @@ from . import names, settings
 from .files import replace_file
 from .folding import fold
 from .name_rules import check_heard, check_name
+from .sayings import is_twice
 from .spelling import every_spelling
 
 MOST_WAITING = 5
-_KEPT = 24 * 3600.0  # seconds that a question waits, and that a no counts for
+_KEPT = 24 * 3600.0  # seconds that a question waits, and that a no to an agent counts for
 _SHOWN = 60.0  # seconds that the window can still say what the last answer did
+_LONGEST_SAYING = 60  # characters
 _LOCK_SECONDS = 5
 _UNCHANGED = "Nothing was changed."
 _ALREADY = "This change was already made, and it stays."  # by the user, or by a yes after which the disk was full
@@ -34,6 +37,11 @@ class Suggestion(NamedTuple):
     forget: bool
     name: str
     heard: str
+
+    @property
+    def is_own(self) -> bool:
+        """Asked by Natterpad itself, as agents can't suggest a word that is said twice."""
+        return not self.forget and not self.heard and is_twice(self.name)
 
     def is_like(self, other: "Suggestion") -> bool:
         """Whether it would change the same words to the same letters, whatever the capitals and signs."""
@@ -103,6 +111,8 @@ def _carry_out(asked: Suggestion) -> str:
         names.remove(asked.name)
         return f"{asked.name} is no longer corrected."
     names.add(asked.name, [asked.heard] if asked.heard else [])
+    if asked.is_own:
+        return f"From your next phrase, “{asked.name}” is typed when you say it."
     if asked.heard:
         return f"From your next phrase, “{asked.heard}” is typed as {asked.name}."
     return f"From your next phrase, the name is written as {asked.name}."
@@ -129,21 +139,24 @@ def _load() -> _Saved:
             return _NOTHING
         data = json.loads(path.read_text(encoding="utf-8"))
         at, done = data["last"]
-        return _Saved(*(_recent(data[part]) for part in ("waiting", "refused")),
+        return _Saved(_recent(data["waiting"]), _recent(data["refused"], refused=True),
                       (at, done) if 0 <= time.time() - at < _SHOWN and _can_be_shown(done) else _NOTHING.last)
     except (OSError, ValueError, TypeError, LookupError, ArithmeticError, RecursionError):
         return _NOTHING
 
 
-def _recent(rows: list) -> list[Suggestion]:
+def _recent(rows: list, refused: bool = False) -> list[Suggestion]:
+    """A no to one of Natterpad's own questions counts for ever."""
     found = [Suggestion(id, float(at), bool(forget), name, heard) for id, at, forget, name, heard in rows]
-    return [one for one in found if 0 <= time.time() - one.at < _KEPT and one.name
+    return [one for one in found if one.name and (0 <= time.time() - one.at < _KEPT or refused and one.is_own)
             and all(map(_can_be_shown, (one.id, one.name, one.heard))) and (one.forget or _is_allowed(one))]
 
 
 def _is_allowed(one: Suggestion) -> bool:
     """By the rules for agents, which another program that writes to the file could go around. Names that the user has
     listed don't have to follow them, such as C#."""
+    if one.is_own:
+        return len(one.name) <= _LONGEST_SAYING
     try:
         return ((one.name in names.load_names() or check_name(one.name) == one.name)
                 and (not one.heard or check_heard(one.heard) == one.heard))

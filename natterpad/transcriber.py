@@ -15,9 +15,11 @@ from .clock_times import write_times
 from .config import (
     COMMIT_LAG, PARTIAL_CONTEXT, SAMPLE_RATE, WHISPER_LANGUAGE,
 )
+from .habits import said_twice
 from .name_matcher import spell_names
 from .names import load_names
 from .prosody import laugh_span
+from .sayings import write_sayings
 from .spelling import respell
 from .thinking import Timing, time_words
 from .tone import Voice
@@ -89,7 +91,7 @@ def phrase_from_words(words: list[tuple[float, float, str]], audio: np.ndarray |
             cap_next = True
         else:
             cap_next = False
-    return write_times(spell_names(" ".join(pieces)))
+    return write_times(spell_names(write_sayings(" ".join(pieces))))
 
 
 def _prepare(words: list[tuple[float, float, str]], audio: np.ndarray | None,
@@ -192,6 +194,7 @@ class Review(NamedTuple):
     fillers: int
     opening: str = ""  # its first word as written in the middle of a sentence, if that differs
     timing: Timing = Timing()
+    twice: frozenset[str] = frozenset()  # what was said twice in a row and could be meant
 
 
 class Transcriber:
@@ -262,7 +265,8 @@ class Transcriber:
 
         text = phrase_from_words(words, audio, end_mark=end_mark)
         first = opening(text, load_names(), self._model.hf_tokenizer.token_to_id)
-        return Review(respell(text), len(words), count_fillers(words), respell(first), time_words(words))
+        return Review(respell(text), len(words), count_fillers(words), respell(first), time_words(words),
+                      said_twice(words))
 
     def _hear(self, audio: np.ndarray, chance: float | tuple[float, ...]) -> list[Word]:
         segments, _ = self._model.transcribe(

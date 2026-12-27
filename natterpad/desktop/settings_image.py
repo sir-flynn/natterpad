@@ -18,7 +18,7 @@ from .typing_speed import draw_typing_speed, typing_speed
 _EDGE, _GAP, _PAD = 22, 14, 18
 _MORE = 230  # the height of the last panel
 _PANEL = (WIDTH - 2 * _EDGE - _GAP) / 2
-_TOP, _HEAD, _ROW = 120, 44, 44
+_TOP, _HEAD, _ROW = 120, 44, 39.5
 _TYPING = "My own typing speed"
 _KEYPAD, _RIGHT_COLUMN = "Keypad", "Natterpad"  # the second is the first panel there
 _NO_KEYPAD = "no keypad connected"
@@ -41,6 +41,7 @@ _PANELS = (
         Row("display", "Show my words", "first in the pop-up, or at once", (("popup", "Pop-up"),
                                                                              ("live", "As I talk"))),
         Row("correction", "Check each phrase again", "after you let go of the key", _SWITCH),
+        Row("learn", "Ask about my repeats", "if you often say a word twice", _SWITCH),
         Row("email", "Lay out emails", "greeting and sign-off on their own lines", _SWITCH),
         Row("typing-speed", "Typing speed", "fast may lose letters in slow apps", (("normal", "Normal"),
                                                                                      ("fast", "Fast"))),
@@ -114,7 +115,7 @@ def _as_text(keypad: bool) -> str:
                       f"{_KEYBOARD.label}: {dict(_KEYBOARD.choices).get(keyboard, keyboard)}, {_keyboard_hint(False)}",
                       f"{_MICROPHONE}: {_microphone()}",
                       f"{_TYPING}: {typing_speed()}",
-                      *([f"Check a name: {count} suggested by AI agents"] if count else [])])
+                      *([f"Answer a question: {count} waiting"] if count else [])])
 
 
 def _panel(canvas: Canvas, left: float, top: float, title: str, rows: list[Row], beside: str) -> list[Click]:
@@ -197,14 +198,15 @@ def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bo
     canvas.line(left + _PAD, right, middle - 15, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
     clicks += draw_typing_speed(canvas, right, middle, typed)
-    names = (left + _PAD, top + 194, left + _PAD + 134, top + 222)
+    names = (left + _PAD, top + 194, left + _PAD + 92, top + 222)
     canvas.box(*names, GRASS, 14)
-    canvas.text((names[0] + names[2]) / 2, top + 208, "Edit my names", 13, THROAT, bold=True, align="m")
-    advanced = (right - 130, top + 194, right, top + 222)  # opens a terminal, for all of the settings
-    canvas.text(right, top + 208, "Advanced settings", 13, QUIET, align="r")
+    canvas.text((names[0] + names[2]) / 2, top + 208, "My names", 13, THROAT, bold=True, align="m")
+    advanced = (right - 70, top + 194, right, top + 222)  # opens a terminal, for all of the settings
+    canvas.text(right, top + 208, "Advanced", 13, QUIET, align="r")
     if count := len(suggestions.waiting()):
-        check = (names[2] + 6, top + 194, names[2] + 138, top + 222)
+        check = (names[2] + 6, top + 194, names[2] + 184, top + 222)
         canvas.box(*check, STRIPE, 14)
-        canvas.text((check[0] + check[2]) / 2, top + 208, f"Check a name ({count})", 13, POND, bold=True, align="m")
+        canvas.text((check[0] + check[2]) / 2, top + 208, f"Answer a question ({count})", 13, POND, bold=True,
+                    align="m")
         clicks.append(Click(check, ("page", "names")))
     return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]
