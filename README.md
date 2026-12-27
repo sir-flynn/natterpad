@@ -18,6 +18,10 @@ Speech is turned into text on your own computer with [faster-whisper](https://gi
 
 Natterpad is an independent project, not affiliated with or endorsed by Ulanzi.
 
+[![Watch the Natterpad demo](https://img.youtube.com/vi/q_KQPLMfnRg/maxresdefault.jpg)](https://youtu.be/q_KQPLMfnRg)
+
+[Watch the official demo on YouTube](https://youtu.be/q_KQPLMfnRg)
+
 [Many AI agents](#working-with-many-ai-agents) · [Features](#features) · [Time saved](#how-much-time-can-dictation-save) · [Whispering](#can-i-dictate-by-whispering) · [Requirements](#requirements) · [Without a Vibe Key](#start-without-a-vibe-key) · [Vibe Key setup](#set-up-the-ulanzi-vibe-key) · [Linux](#install-on-linux) · [Windows](#install-on-windows) · [Mac](#install-on-a-mac) · [Settings](#settings) · [Stats](#your-stats) · [Mind](#your-mind) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Privacy](#privacy-and-security)
 
 Use it in a terminal, a code editor, a browser or a chat with an AI assistant. Your words appear in [a small box](#the-pop-up) while you hold the key. Let go and the phrase is checked once more, then typed. If you would rather have the words typed as you talk, choose [live typing](#live-typing), which is how it works on a Mac.
