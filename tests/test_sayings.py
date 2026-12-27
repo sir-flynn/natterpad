@@ -62,7 +62,8 @@ class OwnSayingTest(SayingsCase):
     def test_it_is_typed_as_listed_where_it_stands_alone(self):
         add("Hello hello!")
         self.check({"Hello, hello, are you free?": "Hello hello! Are you free?", "Hello hello": "Hello hello!",
-                    "Hello, hello, scOS is up": "Hello hello! scOS is up.", "Hello, hello Sam": "Hello, hello Sam.",
+                    "Hello, hello, scOS is up": "Hello hello! scOS is up.",
+                    "Hello, hello, iPhone sales are up": "Hello hello! iPhone sales are up.", "Hello, hello Sam": "Hello, hello Sam.",
                     "Hello, hello, Sam, are you free?": "Hello, hello, Sam, are you free?",
                     "Hello, hello, everyone.": "Hello, hello, everyone.",
                     "Hello, hello, I am here": "Hello hello! I am here.",
@@ -106,6 +107,14 @@ class HabitTest(SayingsCase):
             self.assertEqual(said_twice(_timed(text)), frozenset(), text)
         self.assertEqual(said_twice(_timed("I said hello hello")), frozenset(), "it doesn't open the phrase")
         self.assertEqual(said_twice(_timed("yes, yes, very very good")), frozenset(), "both stay already")
+
+    def test_two_sentences_are_no_repeat(self):
+        for text in ("All good. Good job", "It is in production. Production is down", "Is it ready? Ready or not"):
+            self.assertEqual(said_twice(_timed(text)), frozenset(), text)
+        self.assertEqual(said_twice(_timed("Hello. Hello! How are you?")), {"Hello hello!"})
+
+    def test_letters_with_accents_stay(self):
+        self.assertEqual(said_twice(_timed("café café")), {"Café café"})
 
     def test_yes_and_no(self):
         self.say("Lovely lovely", 3)

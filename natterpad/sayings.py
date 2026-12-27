@@ -42,6 +42,6 @@ def _patterns(entries: tuple[Name, ...]) -> list[tuple[str, re.Pattern[str]]]:
 
 
 def _pattern(word: str) -> re.Pattern[str]:
-    """Not if it is said a third time, or asked."""
+    """Not if it is said a third time, or asked. The next word gets a capital, unless it is one such as scOS."""
     return re.compile(rf"(?:^|(?<=[.?!] )){word}[,.?!]?[ -]{word}(?:[.!](?!\.)|,(?! (?:{_TO_SOMEBODY}))|$)"
-                      rf"(?! {word}\b)((?: \w)?)", re.IGNORECASE)
+                      rf"(?! {word}\b)((?-i: [a-z](?=[a-z'’]*(?:\W|$)))?)", re.IGNORECASE)

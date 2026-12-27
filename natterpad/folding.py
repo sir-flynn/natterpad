@@ -20,4 +20,4 @@ def fold(text: str) -> str:
 
 def plain_word(text: str) -> str:
     """To see if a word was said again, whatever its capitals and marks."""
-    return re.sub(r"[^a-z0-9']", "", text.lower().replace("’", "'"))
+    return re.sub(r"[^\w']|_", "", text.lower().replace("’", "'"))

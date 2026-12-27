@@ -233,7 +233,55 @@ class OwnQuestionTest(SuggestionCase):
             suggestions.go_on()
 
 
+    def test_an_agent_never_learns_of_it(self):
+        suggest("Perfect perfect")
+        suggestions.answer(waiting()[0].id, False)
+        suggest("Lovely lovely")
+        for name in ("LovelyLovely", "Perfect-perfect"):
+            self.assertIn("Suggested", call("teach_name", {"name": name})[0])
+
+
 class MonitorTest(SuggestionCase):
+    def look(self, later=0.0):
+        now = time.time()
+        with mock.patch("natterpad.suggestions.time.time", return_value=now + later):
+            SuggestionMonitor(lambda: None, lambda _count: None, lambda _news: None).look()
+        return suggestions.suggestions_file().read_text(encoding="utf-8")
+
+    def test_what_is_too_old_is_deleted_from_the_file(self):
+        with mock.patch.dict(os.environ, NATTERPAD_LEARN="on"):
+            suggest("Lovely lovely")
+            self.assertIn("ovely", self.look())
+            self.assertNotIn("ovely", self.look(25 * 3600))
+            suggest("Lovely lovely")
+            suggestions.answer(waiting()[0].id, True)
+            self.assertIn("ovely", self.look())
+            self.assertNotIn("ovely", self.look(61))
+
+    def test_its_own_questions_go_when_they_are_turned_off(self):
+        suggest("Lovely lovely")
+        suggest("ObjektOn", "object on")
+        text = self.look()
+        self.assertNotIn("ovely", text)
+        self.assertIn("ObjektOn", text)
+
+    def test_only_the_newest_refusals_are_kept(self):
+        refused = [[str(number), 1.0, False, f"{'a' * (number + 2)} {'a' * (number + 2)}", ""] for number in range(20)]
+        path = suggestions.suggestions_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"waiting": [], "refused": refused, "last": [0, ""]}), encoding="utf-8")
+        with mock.patch.object(suggestions, "_MOST_REFUSED", 5):
+            self.assertEqual([row[0] for row in json.loads(self.look())["refused"]], ["15", "16", "17", "18", "19"])
+
+    def test_a_file_that_cant_be_changed_is_logged_once(self):
+        monitor = SuggestionMonitor(lambda: None, lambda _count: None, lambda _news: None)
+        with mock.patch("natterpad.suggestion_monitor.tidy", side_effect=PermissionError("lovely")), \
+                self.assertLogs("natterpad", "WARNING") as logs:
+            monitor.look()
+            monitor.look()
+        self.assertEqual(len(logs.output), 1)
+        self.assertNotIn("lovely", logs.output[0])
+
     def test_each_is_told_once_and_between_phrases(self):
         happened = []
         monitor = SuggestionMonitor(lambda: happened.append("idle"), happened.append, happened.append)
@@ -252,10 +300,11 @@ class MonitorTest(SuggestionCase):
     def test_its_own_question_is_told_apart_from_an_agents(self):
         told = []
         monitor = SuggestionMonitor(lambda: None, lambda _count: None, told.append)
-        suggest("Lovely lovely")
-        monitor.look()
-        suggest("ObjektOn", "object on")
-        monitor.look()
+        with mock.patch.dict(os.environ, NATTERPAD_LEARN="on"):
+            suggest("Lovely lovely")
+            monitor.look()
+            suggest("ObjektOn", "object on")
+            monitor.look()
         self.assertEqual(["agent" in text for text in told], [False, True])
         self.assertNotIn("ovely", told[0], "the notice may be read by others")
 

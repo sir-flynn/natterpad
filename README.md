@@ -281,7 +281,7 @@ macOS 27 is untested. It calls the second permission **Device Control and Data A
 
 **Menu bar icon:** the toad is grey and asleep while starting, and green and awake when ready. Its throat puffs up while it listens, and a red exclamation mark is a problem. Click it for the status, your stats, settings, the log, **Start at Login**, Restart and Quit.
 
-**Settings:** choose **Settings** from the menu for the [most used ones](#settings). **Advanced settings**, at the bottom right of that window, opens a Terminal window where the `natterpad` command works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
+**Settings:** choose **Settings** from the menu for the [most used ones](#settings). **Advanced**, at the bottom right of that window, opens a Terminal window where the `natterpad` command works. To use it in every terminal, choose **Add the natterpad Command to Terminal**, which asks for an administrator's password. Never run `natterpad` with `sudo`: any program you run could replace the file behind it.
 
 **After an [update](#updates):** without an Apple developer signature, macOS treats each version as a new app. Expect to allow the permissions again, and perhaps to choose **Open Anyway**. If the Accessibility switch is on but Natterpad still asks for it, remove Natterpad from that list, then choose **Allow Accessibility** in its menu. Natterpad asks for each permission once per version, and after that only from its menu.
 
@@ -308,7 +308,7 @@ sudo rm -f /usr/local/bin/natterpad
 
 Choose **Settings** from the toad's menu, or the cog in the window with your stats. One click changes a setting, and it is used straight away. On Linux without `gir1.2-gtk-4.0`, it opens a terminal instead.
 
-The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **Advanced settings**, at the bottom right of the settings window, opens a terminal for it:
+The rest is changed with the `natterpad` command, which works the same on Linux, Windows and Mac. **Advanced**, at the bottom right of the settings window, opens a terminal for it:
 
 ```bash
 natterpad settings                        # show every setting
@@ -395,7 +395,7 @@ To keep something else, write it twice on a line of its own under **My names** i
 
 **Natterpad can notice them for you.** Turn on **Ask about my repeats** in the settings, or run `natterpad settings set learn on`. Once you have said the same word twice in a row in three phrases, or opened three with a doubled greeting, it asks if you want to keep that. It never asks about small words such as "I" and "the". Click the toad and choose **Answer a question** to say yes or no. This needs the `correction` setting to be on.
 
-The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer for at most a day. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again.
+The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer. It is deleted when you answer it, after a day, or if you turn the setting off, and at the next start if Natterpad isn't running then. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again. An AI agent can't see the question or your no.
 
 ### The pop-up
 

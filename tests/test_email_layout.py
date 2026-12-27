@@ -4,6 +4,14 @@ from natterpad.email_layout import lay_out
 
 
 class LayOutTest(unittest.TestCase):
+    def test_another_hello_after_the_greeting(self):
+        for said, laid_out in (("Hi Sam, hey, did you see it?", "Hi Sam,\n\nHey, did you see it?"),
+                               ("Dear Sam, hello from sunny Spain.", "Dear Sam,\n\nHello from sunny Spain."),
+                               ("Hi Sam. Hi to the family too.", "Hi Sam,\n\nHi to the family too."),
+                               ("Hello, hello again Sam.", "Hello, hello again Sam."),
+                               ("Hi, hi I wanted to ask.", "Hi, hi I wanted to ask.")):
+            self.assertEqual(lay_out(said), laid_out)
+
     def test_a_whole_email(self):
         self.assertEqual(lay_out("Hi John, thanks for the report. Can we meet on Tuesday? Kind regards, Sam. "),
                          "Hi John,\n\nThanks for the report. Can we meet on Tuesday?\n\nKind regards,\nSam ")

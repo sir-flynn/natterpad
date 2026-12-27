@@ -6,7 +6,7 @@ people stutter most, are never asked about.
 import logging
 from collections import OrderedDict
 
-from .cleanup import ANSWERS, GREETINGS, Word, is_filler, keeps_repeat, split_mark
+from .cleanup import ANSWERS, GREETINGS, SENTENCE_MARKS, Word, is_filler, keeps_repeat, split_mark
 from .folding import plain_word
 from .names import find, load
 from .settings import is_on
@@ -26,15 +26,17 @@ _SMALL = frozenset(
 
 def said_twice(words: list[Word]) -> frozenset[str]:
     """What a phrase says twice in a row and could be meant, as it would stand in the list of names."""
-    bodies = [body for _, _, text in words if (body := split_mark(text.strip())[0]) and not is_filler(body)]
-    return frozenset(saying for number, (one, two) in enumerate(zip(bodies, bodies[1:]))
-                     if plain_word(one) == plain_word(two) and (saying := _saying(plain_word(one), number == 0)))
+    said = [(plain_word(body), mark) for body, mark in (split_mark(text.strip()) for _, _, text in words)
+            if body and not is_filler(body)]
+    return frozenset(saying for number, ((one, mark), (two, _)) in enumerate(zip(said, said[1:]))
+                     if one == two and (saying := _saying(one, number == 0, mark in SENTENCE_MARKS)))
 
 
-def _saying(word: str, opens: bool) -> str:
+def _saying(word: str, opens: bool, ended: bool) -> str:
+    """ended is for two sentences, as in "It is in production. Production is down"."""
     if word in GREETINGS:  # both words stay for everybody, but not everybody would put a mark there
         return f"{word.capitalize()} {word}!" if opens else ""
-    if len(word) < 3 or not word.isalpha() or word in _SMALL | ANSWERS or keeps_repeat(word):
+    if ended or len(word) < 3 or not word.isalpha() or word in _SMALL | ANSWERS or keeps_repeat(word):
         return ""
     return f"{word.capitalize()} {word}"
 

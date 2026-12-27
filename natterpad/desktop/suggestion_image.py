@@ -7,6 +7,7 @@ from .. import names, suggestions
 from ..look_closely import describe_letters, differences, is_address
 from ..name_rules import everyday_words
 from ..palette import POND, REED, STRIPE, THROAT
+from ..sayings import is_twice
 from ..spelling import every_spelling
 from ..suggestions import Suggestion
 from .artwork import toad
@@ -17,7 +18,7 @@ from .question_parts import LINE, draw_answers, draw_button, draw_lines, draw_me
 
 _OFTEN = "You often say this twice in a row:"
 _WHO = "An AI agent on this computer suggests:"
-_FREE = "You can take it out again under My names in the settings. Closing this window changes nothing."
+_FREE = "After a no, you aren't asked again. After a yes, you can still take it out under My names in the settings."
 _CALM = "If you didn't ask an agent for this, choose No. Closing this window changes nothing."
 _LINES, _ANSWERS, _NEXT = 362, 585, 420
 _LONGEST = 80  # characters of a list that fit
@@ -48,7 +49,8 @@ def _ask(canvas: Canvas, asked: Suggestion, more: int, problem: str) -> tuple[st
     if own:
         parts, end = (("Keep both words, and type", name),), _when_typed(name)
     elif asked.forget:
-        parts, end = (("Stop correcting", name),), "It is then typed as the speech model writes it."
+        what = "No longer keep both words of" if is_twice(name) else "Stop correcting"
+        parts, end = ((what, name),), "It is then typed as the speech model writes it."
     elif heard:
         parts, end = (("When Natterpad hears", heard), ("type", name)), "Everywhere, also in commands."
     else:
