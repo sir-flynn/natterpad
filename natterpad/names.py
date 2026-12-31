@@ -1,17 +1,14 @@
 """Names that are always written one way. A names.txt in the user's settings replaces the defaults."""
 import logging
 import re
-import stat
 from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from filelock import FileLock
-
-from .files import replace_file
 from .folding import fold
 from .settings import config_dir
+from .user_files import lock, read_text, write_lines
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +17,6 @@ _HELP = ("# One name per line, written exactly as it should be typed. Changes ar
          "# To keep a word that you say twice, write it twice: Hello hello!")
 DEFAULT_NAMES = ("scOS", "WhatsApp", "Natterpad", "GitHub", "YouTube")
 _HEARD = re.compile(r"\s+=(?:\s+|$)")  # with spaces, as a name can hold the sign itself
-_LOCK_SECONDS = 5
 
 
 class Name(NamedTuple):
@@ -43,7 +39,7 @@ def names_file() -> Path:
 def read() -> tuple[Name, ...]:
     """The names and how they are misheard. Blank lines and lines starting with # are ignored."""
     try:
-        return _parse_all(_text(names_file()))
+        return _parse_all(read_text(names_file()))
     except FileNotFoundError:
         return tuple(map(Name, DEFAULT_NAMES))
 
@@ -78,11 +74,11 @@ def create_names_file() -> Path:
 
 def add(name: str, heard: Iterable[str] = ()) -> Change:
     """Add a name, or change its spelling if the letters are the same. What it is heard as adds to what is there."""
-    with _lock():
+    with lock(names_file()):
         path = create_names_file()
         change = plan(name, heard)
         if change.after != change.before:
-            _write(path, [*_lines_without(path, change.after.name), str(change.after)])
+            write_lines(path, [*_lines_without(path, change.after.name), str(change.after)])
     return change
 
 
@@ -108,7 +104,7 @@ def remove(name: str, heard: Iterable[str] = ()) -> Name:
     """Remove a name, or only some of what it is heard as. Returns what there was."""
     name = _tidy(name)
     forms = [_tidy(form) for form in heard]
-    with _lock():
+    with lock(names_file()):
         path = create_names_file()
         before = find(read(), name)
         if before is None:
@@ -117,7 +113,7 @@ def remove(name: str, heard: Iterable[str] = ()) -> Name:
             if not any(_same(form, known) for known in before.heard):
                 raise ValueError(f"{before.name} has no {form} in the list")
         kept = tuple(known for known in before.heard if not any(_same(known, form) for form in forms))
-        _write(path, [*_lines_without(path, name), *([str(Name(before.name, kept))] if forms else [])])
+        write_lines(path, [*_lines_without(path, name), *([str(Name(before.name, kept))] if forms else [])])
     return before
 
 
@@ -169,24 +165,6 @@ def _same(one: str, other: str) -> bool:
     return one.casefold() == other.casefold()
 
 
-def _text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8-sig")
-    except UnicodeError:
-        raise ValueError(f"{path.name} can't be read as text, so it was left as it is") from None
-
-
 def _lines_without(path: Path, name: str) -> list[str]:
-    return [line for line in _text(path).splitlines() if not ((entry := _parse(line)) and _same_name(entry.name, name))]
-
-
-def _lock() -> FileLock:
-    """Keeps an AI agent and the `natterpad` command from undoing each other."""
-    config_dir().mkdir(parents=True, exist_ok=True)
-    return FileLock(names_file().with_suffix(".lock"), timeout=_LOCK_SECONDS)
-
-
-def _write(path: Path, lines: list[str]) -> None:
-    """The file can be a link into a folder where the user keeps all of their settings."""
-    path = path.resolve()
-    replace_file(path, "\n".join([*lines, ""]), stat.S_IMODE(path.stat().st_mode))
+    return [line for line in read_text(path).splitlines()
+            if not ((entry := _parse(line)) and _same_name(entry.name, name))]

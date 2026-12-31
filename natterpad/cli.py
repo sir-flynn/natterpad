@@ -1,4 +1,4 @@
-"""The `natterpad` command: settings, names, stats, battery, updates and restart."""
+"""The `natterpad` command: settings, names, styles, stats, battery, updates and restart."""
 import argparse
 import logging
 import sys
@@ -23,6 +23,7 @@ elif sys.platform == "darwin":
 else:
     from .linux.keypad_link import exchange
     from .linux.control import restart
+    from .linux.styles_command import add_command as add_styles
     from .linux.update import update
 
 # Without the keypad these do nothing. Elsewhere than on Linux, any keyboard can send its keys.
@@ -58,6 +59,9 @@ def _parser() -> argparse.ArgumentParser:
                              help="what is written instead when the name is misheard. Can be repeated")
         command.set_defaults(run=change)
 
+    if sys.platform == "linux":
+        add_styles(commands)
+
     options = commands.add_parser("stats", help="show your dictation stats")
     report.add_arguments(options)
     options.set_defaults(run=report.run)
@@ -66,8 +70,9 @@ def _parser() -> argparse.ArgumentParser:
         run=lambda _options: _show_battery())
     commands.add_parser("update", help="install the newest version" if sys.platform == "linux"
                         else "see if there is a newer version").set_defaults(run=lambda _options: update())
-    commands.add_parser("mcp", help="let an AI agent teach Natterpad names. Started by the agent's app").set_defaults(
-        run=lambda _options: serve())
+    commands.add_parser("mcp", help="let an AI agent suggest names and styles. Started by its app"
+                        if sys.platform == "linux" else "let an AI agent teach Natterpad names. Started by the agent's "
+                        "app").set_defaults(run=lambda _options: serve())
     commands.add_parser("restart", help="restart Natterpad").set_defaults(
         run=lambda _options: restart())
     return parser

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from natterpad import habits, suggestions
+from natterpad import habits, open_questions, suggestions
 from natterpad.cleanup import append_words
 from natterpad.habits import Habits, said_twice
 from natterpad.name_matcher import spell_names
@@ -119,11 +119,11 @@ class HabitTest(SayingsCase):
 
     def test_yes_and_no(self):
         self.say("Lovely lovely", 3)
-        suggestions.answer(suggestions.waiting()[0].id, True)
+        open_questions.answer(suggestions.waiting()[0].id, True)
         self.check({"Lovely, lovely.": "Lovely, lovely."})
         self.assertEqual(self.say("Lovely lovely", 3), [])
         self.say("Hello hello", 3)
-        suggestions.answer(suggestions.waiting()[0].id, False)
+        open_questions.answer(suggestions.waiting()[0].id, False)
         self.assertNotIn("Hello hello!", load_names())
         with mock.patch("natterpad.suggestions.time.time", return_value=suggestions.time.time() + 90 * _DAY):
             self.assertEqual(self.say("Hello hello", 3), [], "a no counts for ever")

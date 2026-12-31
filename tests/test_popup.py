@@ -63,6 +63,12 @@ class FakeScreen:
     def in_email(self):
         return self.email
 
+    def place(self):
+        return "", ""
+
+    def text_box(self):
+        return ""
+
     def window(self):
         return self.focused
 
@@ -86,9 +92,12 @@ class FakeScreen:
         self.queue = []
 
 
-class PopupSessionTest(unittest.TestCase):
+class PopupCase(unittest.TestCase):
+    """A pop-up session with one phrase begun."""
+    make_screen = FakeScreen
+
     def setUp(self):
-        self.screen = FakeScreen()
+        self.screen = self.make_screen()
         self.session = PopupDictation(queue.Queue(), self.screen, self.screen, self.utterance, 10.0, self.screen)
         self.rec = self.start()
 
@@ -97,7 +106,7 @@ class PopupSessionTest(unittest.TestCase):
                                unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False,
                                add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0,
                                started_at=0.0, typed_at=0.0, other_microphone="",
-                               retyped=0, ready_at=0.0, expires_at=0.0, card=(),
+                               retyped=0, ready_at=0.0, expires_at=0.0, card=(), keypad=True, style=None, plain="",
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
 
@@ -119,6 +128,15 @@ class PopupSessionTest(unittest.TestCase):
     def phrase(self, text):
         self.assertTrue(self.settle(text, self.start()))
 
+    def dictate(self, text, opening):
+        """One more phrase in the window in use, on a desktop that says when a key or the mouse was last used."""
+        rec = self.start()
+        rec.opening = opening
+        self.session.add_words(rec, text)
+        self.assertTrue(self.settle(text, rec))
+
+
+class PopupSessionTest(PopupCase):
     def test_an_email_in_one_go(self):
         self.screen.email = True
         self.assertTrue(self.settle("Hi Jo, the file is attached. Kind regards, Sam."))
@@ -550,13 +568,6 @@ class PopupSessionTest(unittest.TestCase):
         self.assertEqual(why("7", "77"), "another window is in use")
         self.assertEqual(why("7:a", ""), "no app reports a window now")
         self.assertEqual(why("7:a", None), "the window in use could not be looked up")
-
-    def dictate(self, text, opening):
-        """One more phrase in the window in use, on a desktop that says when a key or the mouse was last used."""
-        rec = self.start()
-        rec.opening = opening
-        self.session.add_words(rec, text)
-        self.assertTrue(self.settle(text, rec))
 
     def test_a_phrase_carries_on_the_sentence_after_a_word_was_deleted(self):
         self.screen.activity = 0.0

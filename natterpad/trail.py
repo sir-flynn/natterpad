@@ -2,9 +2,11 @@
 import re
 from collections.abc import Callable
 from enum import Enum, auto
+from typing import NamedTuple
 
 from .cleanup import drop_last_word
 
+SOONEST = 0.04  # seconds; the user may press Enter this soon after an ending, so a later key is not our own
 _KEPT, _KEPT_AFTER = 400, 200  # characters in all, and how many of them after the cursor; only in memory
 _ENDINGS = (".", "?", "!", ":", "…")
 _CLOSERS = "\"')]”’"
@@ -20,7 +22,14 @@ class Move(Enum):
     """What the keypad's own keys do to the cursor or the text before it."""
     LEFT = auto()  # to the start of a word
     RIGHT = auto()  # to the end of one
+    LETTER = auto()  # by one letter, to either side
     BACKSPACE = auto()
+
+
+class Ending(NamedTuple):
+    """How the last phrase ends in the window, and how it would have without the user's writing style."""
+    typed: str
+    plain: str
 
 
 class Trail:
@@ -35,6 +44,13 @@ class Trail:
         self._text = ""  # before the cursor
         self._after = ""  # and after it
         self._joined = False  # the end of a sentence before the cursor was deleted
+        self._ending: Ending | None = None
+        self.astray = False  # our own keys moved the cursor to where there may be words after it
+
+    def stray(self, window: str | None, now: float) -> None:
+        """Nothing is known any more but that, until the user does something else."""
+        self.forget()
+        self.window, self.at, self.astray = window, now, True
 
     def add(self, window: str | None, text: str, now: float) -> None:
         if window != self.window:
@@ -43,18 +59,38 @@ class Trail:
         self._after = self._after[:_KEPT_AFTER]
         self._text = (self._text + text)[len(self._after) - _KEPT:]
         self._joined = False
+        self._ending = None
+
+    def end_with(self, ending: Ending) -> None:
+        """What was just added ends like this."""
+        self._ending = ending
+
+    @property
+    def ending(self) -> Ending | None:
+        """None if there is nothing to take back, or if the cursor isn't right after it."""
+        found = self._ending
+        return found if found and not self._after and self._text.endswith(found.typed) else None
+
+    def take_back(self, ending: Ending, now: float) -> None:
+        self._text = self._text[:len(self._text) - len(ending.typed)] + ending.plain
+        self._ending, self.at = None, now
 
     def holds(self, window: str | None, activity: float | None, own_keys: float) -> bool:
         """True if nothing can have moved the cursor from where our typing left it in this window.
 
-        own_keys is how long our own typing can take to count as activity.
+        own_keys is how long our own typing can take to count as activity. After an ending it is less, as the user
+        may press Enter very soon, and deleting anything after that would be wrong.
         """
+        if self._ending:
+            own_keys = min(own_keys, SOONEST)
         return bool(window) and window == self.window and activity is not None and activity <= self.at + own_keys
 
     def drop_word(self, now: float) -> None:
         if self._text.rstrip(" ").endswith("\n"):
             return self.forget()  # apps differ in what they delete there
-        self._text, dropped = drop_last_word(self._text)
+        kept, dropped = drop_last_word(self._text)
+        self._shorten_ending(len(dropped))
+        self._text = kept
         self._note_dropped(dropped)
         self.at = now
 
@@ -70,10 +106,21 @@ class Trail:
             self._after = self._after[word.end():]
             self._joined = False
         elif move is Move.BACKSPACE and self._text:
+            self._shorten_ending(1)
             self._note_dropped(self._text[-1])
             self._text = self._text[:-1]
-        else:
+        elif move is not Move.BACKSPACE or not self.astray:  # which deleting changes nothing about
             self.forget()
+
+    def _shorten_ending(self, count: int) -> None:
+        """Characters are about to go. A full stop that was left out is still owed until a word itself goes."""
+        ending, self._ending = self.ending, None
+        if ending is None:
+            return
+        if count > len(ending.typed):
+            self._note_dropped(ending.plain)
+        elif ending.plain or count < len(ending.typed):
+            self._ending = ending._replace(typed=ending.typed[:len(ending.typed) - count])
 
     def _note_dropped(self, text: str) -> None:
         self._joined = self._joined or text.rstrip().rstrip(_CLOSERS).endswith(_ENDINGS)

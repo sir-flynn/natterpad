@@ -1,4 +1,5 @@
 """One push-to-talk utterance, whichever way the platform captures it."""
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -9,6 +10,7 @@ import numpy as np
 from .config import MAX_RECORDING_SECONDS, OTHER_MAX_RECORDING_SECONDS, SAMPLE_RATE, TAIL_SECONDS
 from .cuts import Cut
 from .popup import Card
+from .writing_style import Style
 
 
 class AudioSource(Protocol):
@@ -58,6 +60,8 @@ class Recording:
         self.fallback = ""  # the same without corrections, for when deleting is unsafe
         self.screen = ""  # what has been typed of it
         self.opening = ""  # its first word as written in the middle of a sentence, if that differs
+        self.style: Style | None = None  # how the user writes where it is typed, if that is known
+        self.plain = ""  # how it would read without that style, once it was used
         self.card: Card = ()  # what the pop-up shows of it
         self.ready_at = 0.0  # when it was corrected and next to be typed, if it is shown in the pop-up
         self.expires_at = 0.0  # when to stop waiting for its window, if it is shown in the pop-up
@@ -99,6 +103,11 @@ class Recording:
     @property
     def released(self) -> bool:
         return self._released.is_set()
+
+    @property
+    def said(self) -> str:
+        """What has been typed of it, without what only the user's writing style added."""
+        return os.path.commonprefix([self.screen, self.plain]) if self.plain else self.screen
 
     def samples(self) -> np.ndarray:
         return self._sound.samples()

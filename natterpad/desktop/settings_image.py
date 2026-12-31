@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import consent, suggestions
+from .. import consent, open_questions
 from ..connected import is_connected
 from ..palette import GRASS, POND, QUIET, REED, STRIPE, THROAT
 from ..settings import MACOS, NO_KEY, SETTINGS, WINDOWS, get, overridden
@@ -110,7 +110,7 @@ def _as_text(keypad: bool) -> str:
     lines = [f"{row.label}: {dict(row.choices).get(get(row.setting), get(row.setting))}"
              for _, rows in _PANELS for row in _here(rows)]
     title = f"Settings of Natterpad {VERSION}. They can also be changed with natterpad settings in a terminal."
-    keyboard, count = get(_KEYBOARD.setting), len(suggestions.waiting())
+    keyboard, count = get(_KEYBOARD.setting), len(open_questions.waiting())
     return "\n".join([title, *([] if keypad else [_NO_KEYPAD.capitalize()]), *lines,
                       f"{_KEYBOARD.label}: {dict(_KEYBOARD.choices).get(keyboard, keyboard)}, {_keyboard_hint(False)}",
                       f"{_MICROPHONE}: {_microphone()}",
@@ -198,15 +198,19 @@ def _more(canvas: Canvas, left: float, top: float, typed: str | None, keypad: bo
     canvas.line(left + _PAD, right, middle - 15, GRASS)
     canvas.text(left + _PAD, middle, _TYPING, 14, THROAT)
     clicks += draw_typing_speed(canvas, right, middle, typed)
-    names = (left + _PAD, top + 194, left + _PAD + 92, top + 222)
-    canvas.box(*names, GRASS, 14)
-    canvas.text((names[0] + names[2]) / 2, top + 208, "My names", 13, THROAT, bold=True, align="m")
+    files = ("names",) if WINDOWS or MACOS else ("names", "styles")  # styles have no effect there yet
+    for number, what in enumerate(files):
+        file = (left + _PAD + number * 98, top + 194, left + _PAD + number * 98 + 92, top + 222)
+        canvas.box(*file, GRASS, 14)
+        canvas.text((file[0] + file[2]) / 2, top + 208, f"My {what}", 13, THROAT, bold=True, align="m")
+        clicks.append(Click(file, ("open", what)))
     advanced = (right - 70, top + 194, right, top + 222)  # opens a terminal, for all of the settings
     canvas.text(right, top + 208, "Advanced", 13, QUIET, align="r")
-    if count := len(suggestions.waiting()):
-        check = (names[2] + 6, top + 194, names[2] + 184, top + 222)
+    if count := len(open_questions.waiting()):
+        check = ((left + _PAD + 98, top + 194, left + _PAD + 276, top + 222) if len(files) == 1
+                 else (right - 178, top + 7, right, top + 35))
         canvas.box(*check, STRIPE, 14)
-        canvas.text((check[0] + check[2]) / 2, top + 208, f"Answer a question ({count})", 13, POND, bold=True,
-                    align="m")
+        canvas.text((check[0] + check[2]) / 2, (check[1] + check[3]) / 2, f"Answer a question ({count})", 13, POND,
+                    bold=True, align="m")
         clicks.append(Click(check, ("page", "names")))
-    return [*clicks, Click(names, ("open", "names")), Click(advanced, ("open", "settings"))]
+    return [*clicks, Click(advanced, ("open", "settings"))]

@@ -73,7 +73,7 @@ class Keypad:
                 continue
             if ev.type == e.EV_KEY:
                 if ev.value:
-                    _safe(self._on_other)
+                    _safe(partial(self._on_other, move=Move.LETTER) if ev.code in _DIAL else self._on_other)
                 (self._held.add if ev.value else self._held.discard)(ev.code)
             self._out.write_event(ev)
 

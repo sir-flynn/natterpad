@@ -21,13 +21,19 @@ _HEARD = re.compile(rf"{_LETTER}+(?:[ .'’-]{_LETTER}+)*")
 _SAFER = "The user can still add it with the `natterpad names add` command."
 
 
-def check_name(name: object) -> str:
-    text = _short_text(name, "name")
+def check_characters(name: object, what: str) -> str:
+    """What any name needs. what is what the agent calls it."""
+    text = _short_text(name, what)
     if not _NAME.fullmatch(text) or not any(map(str.isalpha, text)):
-        raise ValueError("a name can only hold Latin letters, numbers and single spaces, dots, underscores, plus signs "
-                         "and hyphens between them, and needs a letter")
+        raise ValueError(f"the {what} can only hold Latin letters, numbers and single spaces, dots, underscores, plus "
+                         "signs and hyphens between them, and needs a letter")
     if len(text) < 2:
-        raise ValueError("a name needs at least two characters")
+        raise ValueError(f"the {what} needs at least two characters")
+    return text
+
+
+def check_name(name: object) -> str:
+    text = check_characters(name, "name")
     _refuse_twice(text)
     _check_words(text, split_words(text) or _opposites(re.split("[ ._+-]", text)))
     return text

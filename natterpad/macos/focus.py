@@ -81,6 +81,12 @@ class MacFocus:
         window = element if _attribute(element, "AXRole") == "AXWindow" else _attribute(element, "AXWindow")
         return _identity(_pid(element), window) if window is not None else ""
 
+    def place(self) -> tuple[str, str]:
+        return "", ""  # writing styles don't work here yet
+
+    def text_box(self) -> str:
+        return ""
+
     def last_activity(self) -> float | None:
         """Unknown here. OtherKeys and PhraseWatch report keys and clicks as they happen."""
         return None

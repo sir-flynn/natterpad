@@ -8,7 +8,7 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import consent, microphones, settings, stats
+from natterpad import consent, microphones, settings, stats, suggestions
 from natterpad.desktop import canvas, settings_image, stats_screen, stats_watch, typing_speed
 from natterpad.desktop.clicks import HEIGHT, WIDTH, Page
 from natterpad.desktop.pages import draw_page, perform
@@ -156,8 +156,27 @@ class PagesTest(unittest.TestCase):
         self.assertIn(("page", "settings"), self.actions(Page.STATS))
         self.assertIn(("page", "stats"), self.actions(Page.SETTINGS))
         opened = []
-        perform(("open", "names"), opened.append)
-        self.assertEqual(opened, ["names"])
+        for what in ("names", "styles"):
+            perform(("open", what), opened.append)
+        self.assertEqual(opened, ["names", "styles"])
+
+    def test_my_styles_is_only_there_where_styles_work(self):
+        for windows, macos in ((False, False), (True, False), (False, True)):
+            with mock.patch.multiple(settings_image, WINDOWS=windows, MACOS=macos):
+                self.assertIn(("open", "names"), self.actions(Page.SETTINGS))
+                self.assertEqual(("open", "styles") in self.actions(Page.SETTINGS), not (windows or macos))
+
+    def test_other_systems_look_as_before(self):
+        suggestions.suggest("scOS", "es cos")
+        with mock.patch.multiple(settings_image, WINDOWS=True, MACOS=False):
+            areas = {click.action: click.area for click in draw_page(Page.SETTINGS, None, 1.0).clicks}
+        self.assertEqual(areas["page", "names"][1], areas["open", "names"][1], "side by side")
+
+    def test_a_question_that_waits_has_room_of_its_own(self):
+        self.assertNotIn(("page", "names"), self.actions(Page.SETTINGS))
+        suggestions.suggest("scOS", "es cos")
+        self.assertIn(("page", "names"), self.actions(Page.SETTINGS))
+        self.test_every_click_is_inside_the_page_and_apart_from_the_others()
 
     def test_a_click_shows_with_the_next_drawing(self):
         watch = stats_watch.StatsWatch(None, 1.0, Page.SETTINGS, None)

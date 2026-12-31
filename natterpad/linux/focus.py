@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from ..email_place import is_email
+from .text_box import TextBox
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +60,11 @@ def modifier_for_app(name: str | None) -> str:
     return "ctrl"
 
 
+def _start_lookup() -> subprocess.Popen:
+    return subprocess.Popen([_SYSTEM_PYTHON, "-I", str(_LOOKUP)], text=True, bufsize=1,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
 class _Helper:
     """Keeps the lookup process running, because starting it takes most of the time.
 
@@ -85,15 +91,15 @@ class _Helper:
                 self._give_up(err)
                 return None, None, None
 
-    def in_email(self) -> bool:
-        """The only question that needs the window's title, which is not kept."""
+    def place(self) -> tuple[str, str]:
+        """The app's name and the window's title, which is not kept."""
         with self._lock:
             try:
                 name, _, _, title = self._request("title")
             except (OSError, ValueError) as err:
                 self._give_up(err)
-                return False
-        return bool(name) and is_email(name, title)
+                return "", ""
+        return name or "", title
 
     def _give_up(self, err: Exception) -> None:
         log.warning("focused window lookup failed: %s", type(err).__name__)  # its text could hold the title
@@ -111,10 +117,7 @@ class _Helper:
 
     def _request(self, line: str) -> list:
         if self._proc is None:
-            self._proc = subprocess.Popen(
-                [_SYSTEM_PYTHON, "-I", str(_LOOKUP)], text=True, bufsize=1,
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            )
+            self._proc = _start_lookup()
         self._proc.stdin.write(f"{line}\n")
         ready, _, _ = select.select([self._proc.stdout], [], [], _LOOKUP_SECONDS)
         if not ready:
@@ -129,6 +132,7 @@ class _Helper:
 
 
 _helper = _Helper()
+_text_box = TextBox(_start_lookup)  # a process of its own, so that a slow page never holds up the questions above
 
 
 class DesktopFocus:
@@ -142,7 +146,14 @@ class DesktopFocus:
         return _helper.ask()[1]
 
     def in_email(self) -> bool:
-        return _helper.in_email()
+        app, title = self.place()
+        return bool(app) and is_email(app, title)
+
+    def place(self) -> tuple[str, str]:
+        return _helper.place()
+
+    def text_box(self) -> str:
+        return _text_box.name()
 
     def last_activity(self) -> float | None:
         """When any key or mouse was last used. Only GNOME reports this."""

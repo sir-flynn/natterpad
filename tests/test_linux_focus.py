@@ -33,13 +33,26 @@ class LookupTest(unittest.TestCase):
             self.helper._answer, self.helper._answered_at = ("ptyxis", "1:a", None), self.now + 0.3
             self.assertEqual(self.desktop.window(), "2:b", "the first lookup ended while this one waited for it")
 
-    def test_the_title_is_asked_for_only_to_know_an_email(self):
+    def test_the_title_is_asked_for_only_when_needed_and_not_kept(self):
         with mock.patch.object(self.helper, "_request", side_effect=lambda line: [
                 "Firefox", "1:a", 0, "Mail - Sam - Outlook" if line == "title" else ""]) as request:
             self.desktop.window()
             request.assert_called_once_with("")
             self.assertTrue(self.desktop.in_email())
+            self.assertEqual(self.desktop.place(), ("Firefox", "Mail - Sam - Outlook"))
         self.assertNotIn("Sam", str(vars(self.helper)))
+
+    def test_a_slow_page_does_not_hold_up_the_questions_about_the_window(self):
+        with mock.patch.object(focus, "_text_box") as box, mock.patch.object(self.helper, "_request") as request:
+            box.name.return_value = "Type a message to Mum"
+            self.assertEqual(self.desktop.text_box(), "Type a message to Mum")
+        request.assert_not_called()
+
+    def test_a_failed_title_is_unknown_and_not_logged(self):
+        with mock.patch.object(self.helper, "_request", side_effect=ValueError("(3) WhatsApp - Brave")), \
+                self.assertLogs("natterpad.linux.focus", "WARNING") as logs:
+            self.assertEqual(self.desktop.place(), ("", ""))
+        self.assertNotIn("WhatsApp", str(logs.output))
 
     def test_a_failed_lookup_is_not_shared(self):
         with self.answers(TimeoutError("no answer"), ("code", "2:b", None)), \
@@ -48,11 +61,12 @@ class LookupTest(unittest.TestCase):
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), ("2:b", None))
 
     def test_an_unknown_window_still_tells_when_a_key_was_used(self):
-        with mock.patch.object(self.helper, "_request", side_effect=[[None, None, 2, ""], [None, None, 2, ""],
-                                                                     ["code", "2:b", 0, ""]]), \
+        with mock.patch.object(self.helper, "_request",
+                               side_effect=[*[[None, None, 2, ""]] * 3, ["code", "2:b", 0, ""]]), \
                 self.assertLogs("natterpad.linux.focus", "WARNING") as logs:
             self.assertEqual((self.desktop.window(), self.desktop.last_activity()), (None, 98.0))
             self.assertFalse(self.desktop.in_email())
+            self.assertEqual(self.desktop.place(), ("", ""))
             self.now += 1
             self.assertEqual(self.desktop.window(), "2:b", "noticed at once when the desktop can tell again")
         self.assertEqual(len(logs.output), 2, "once each way")

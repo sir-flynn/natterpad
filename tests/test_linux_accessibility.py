@@ -15,6 +15,7 @@ if sys.platform != "linux":
     raise unittest.SkipTest("Linux only")
 
 from natterpad.linux import focus
+from natterpad.linux.accessibility import switched_off
 from tests.private_bus import start_bus
 
 _SERVICE = Path("/usr/libexec/at-spi-bus-launcher")
@@ -78,6 +79,14 @@ class AccessibilityTest(unittest.TestCase):
         ended = subprocess.run([focus._SYSTEM_PYTHON, "-I", str(focus._LOOKUP)], input="\ntitle\n",
                                capture_output=True, text=True, timeout=_SECONDS)
         self.assertEqual((ended.returncode, ended.stdout), (0, '[null, null, null, ""]\n' * 2))
+
+    def test_the_switch(self):
+        self.assertFalse(switched_off(), "nobody can tell without the service")
+        self.start()
+        self.assertTrue(switched_off())
+        subprocess.run(["busctl", "--user", "set-property", "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Status",
+                        "IsEnabled", "b", "true"], check=True, timeout=_SECONDS)
+        self.assertFalse(switched_off())
 
     def test_a_restart_that_nobody_noticed(self):
         self.end((self.start(), self.window())[0])

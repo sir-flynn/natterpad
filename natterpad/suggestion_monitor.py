@@ -1,5 +1,5 @@
-"""Tells the user that there is a question about their names or repeats. The window never opens by itself, as a key
-press or a click that was meant for something else could then land in it.
+"""Tells the user that there is a question about their names, styles or repeats. The window never opens by itself, as a
+key press or a click that was meant for something else could then land in it.
 """
 import logging
 import threading
@@ -7,13 +7,16 @@ import time
 from collections.abc import Callable
 
 from .old_suggestions import delete_old
-from .suggestions import waiting
+from .open_questions import waiting
+from .style_suggestions import StyleSuggestion
 
 log = logging.getLogger(__name__)
 
 _EVERY = 1.0
 _WHERE = "Nothing changes unless you say yes: choose Answer a question in the toad's menu, or in the settings."
 _NEWS = f"An AI agent suggests a change to your names. {_WHERE}"
+_STYLE_NEWS = f"An AI agent suggests how to end your messages to somebody. {_WHERE}"
+_MIXED_NEWS = f"There are questions for you, about names and about how you end your messages. {_WHERE}"
 _OWN_NEWS = f"There is something that you often say twice in a row. Should Natterpad keep it? {_WHERE}"
 
 
@@ -49,7 +52,9 @@ class SuggestionMonitor:
             news = [one for one in waiting() if one.id not in self._told]  # the user may have answered meanwhile
             self._told |= {one.id for one in news}
             if news:
-                self._tell(_OWN_NEWS if all(one.is_own for one in news) else _NEWS)
+                about_styles = [isinstance(one, StyleSuggestion) for one in news]
+                self._tell(_OWN_NEWS if all(one.is_own for one in news) else _STYLE_NEWS if all(about_styles)
+                           else _MIXED_NEWS if any(about_styles) else _NEWS)
 
     def _delete_old(self) -> None:
         """What can't be deleted now is tried again each time, but logged once."""

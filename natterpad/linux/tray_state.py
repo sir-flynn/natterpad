@@ -38,7 +38,7 @@ class State(NamedTuple):
     battery: Battery | None = None
     update: Version | None = None
     checking: bool = False  # for an update
-    suggestions: int = 0  # about names, that wait for an answer
+    suggestions: int = 0  # about names and styles, that wait for an answer
 
     def status(self) -> tuple[Look, str]:
         if self.problem:

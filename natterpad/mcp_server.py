@@ -7,7 +7,7 @@ import json
 import sys
 from typing import BinaryIO
 
-from .name_tools import INSTRUCTIONS, TOOLS, call, describe
+from .agent_tools import INSTRUCTIONS, TOOLS, call, describe
 from .version import VERSION
 
 _MODERN = "2026-07-28"

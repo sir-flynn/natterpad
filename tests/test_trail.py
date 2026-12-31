@@ -1,6 +1,6 @@
 import unittest
 
-from natterpad.trail import Move, Trail, opening, reopen, without_stop
+from natterpad.trail import Ending, Move, Trail, opening, reopen, without_stop
 
 # As in Whisper's own list of words: the commoner a word, the lower its number.
 _WORDS = {"Ġkeyboard": 10, "ĠKeyboard": 20, "ĠLondon": 11, "Ġlondon": 21, "ĠMonday": 12, "Ġthe": 1, "ĠThe": 2,
@@ -23,6 +23,46 @@ class OpeningTest(unittest.TestCase):
         self.assertEqual(reopen("It's fine. It is.", "it"), "it's fine. It is.")
         self.assertEqual(reopen("Was fine.", "it"), "Was fine.")
         self.assertEqual(reopen("Italy is big.", "it"), "Italy is big.")
+
+
+class EndingTest(unittest.TestCase):
+    """What is left to take back of " xx ", where the user's style left out a full stop."""
+
+    def setUp(self):
+        self.trail = Trail()
+        self.trail.add("1", "See you at six xx ", 1.0)
+        self.trail.end_with(Ending(" xx ", ". "))
+
+    def test_taking_it_back(self):
+        self.assertTrue(self.trail.unfinished)
+        self.trail.take_back(self.trail.ending, 2.0)
+        self.assertFalse(self.trail.unfinished)
+        self.assertIsNone(self.trail.ending)
+
+    def test_deleting_from_it(self):
+        self.trail.follow(Move.BACKSPACE, 2.0)
+        self.assertEqual(self.trail.ending, (" xx", ". "))
+        self.trail.drop_word(3.0)
+        self.assertEqual(self.trail.ending, (" ", ". "))
+        self.trail.drop_word(4.0)
+        self.assertIsNone(self.trail.ending, "a word of the message itself has gone")
+
+    def test_only_with_the_cursor_right_after_it(self):
+        self.trail.follow(Move.LEFT, 2.0)
+        self.assertIsNone(self.trail.ending)
+        self.trail.follow(Move.RIGHT, 3.0)
+        self.trail.follow(Move.RIGHT, 4.0)
+        self.assertEqual(self.trail.ending, (" xx ", ". "))
+
+    def test_more_words_leave_it(self):
+        self.trail.add("1", "Yes. ", 2.0)
+        self.assertIsNone(self.trail.ending)
+
+    def test_a_key_right_after_it_is_the_users(self):
+        self.assertFalse(self.trail.holds("1", 1.05, 0.1))
+        self.assertTrue(self.trail.holds("1", 1.03, 0.1))
+        self.trail.add("1", "Yes. ", 1.0)
+        self.assertTrue(self.trail.holds("1", 1.05, 0.1))
 
 
 class CursorTest(unittest.TestCase):

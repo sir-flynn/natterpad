@@ -18,7 +18,7 @@ class Page(StrEnum):
     MIND = "mind"
     SETTINGS = "settings"
     QUESTION = "question"  # which has no tab, as it is asked only once
-    NAMES = "names"  # nor has this, with what AI agents suggest
+    NAMES = "names"  # nor has this, with every question about names and styles
     MICROPHONES = "microphones"  # nor this, which is opened from the settings
 
 

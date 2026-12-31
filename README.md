@@ -74,6 +74,7 @@ Go to an agent's window, hold your talk key and say what it should do. When your
 - **Writes British or American English.** [British spelling](#which-languages-can-i-dictate-in) is the default, and American is one click away.
 - **Writes times as times.** Say "tomorrow at eighteen forty-nine" and you get 18:49. That needs a day before "at", an event such as a meeting or a train, or "p.m." after the time. Any other number is meant to stay as it was heard, as it could be a year or a price. To turn this off, run `natterpad settings set times off`.
 - **Spells your names properly.** List names such as WhatsApp once and they are always written that way. You can also say [how a name is misheard](#teach-it-your-project-names), or let your AI agent suggest it.
+- **Writes to each person your way.** On Linux with GNOME, a [writing style](#writing-styles) can leave out the last full stop in a chat app, or end a message to Mum with xx.
 
 **Everyday use**
 
@@ -323,6 +324,8 @@ natterpad names add "WhatsApp"            # always spell a name this way
 natterpad names add "scOS" --heard "scoss" --heard "es cos"  # also when it is misheard
 natterpad names remove "scOS" --heard "scoss"                # forget one mishearing
 natterpad names remove "WhatsApp"         # forget a name
+natterpad styles                          # show your writing styles (Linux)
+natterpad styles look                     # see which app and person Natterpad can tell (Linux)
 ```
 
 Changes are used straight away, without a restart. A new speech model takes a little longer to load, and the old one is used until it is ready.
@@ -353,6 +356,8 @@ Changes are used straight away, without a restart. A new speech model takes a li
 | `typing-speed` | `normal` | Linux only. `fast` types over twice as quickly, but a slow app or a busy desktop could lose letters |
 
 **Names** with symbols such as `&` are safer added with **My names** in the settings window than from PowerShell.
+
+**Writing styles** have [a file of their own](#writing-styles), which **My styles** in the settings window opens. That button is only on Linux.
 
 **Keys** can be F1 to F24, Pause, ScrollLock or Insert, and on Linux also Escape or PrintScreen. On a Mac they can be F1 to F20 or Insert. Set the keypad to send the same key in Ulanzi Studio. `keyboard-key` can't be F13, F14, Escape or PrintScreen, or a key that already has another job. Settings that only matter with the keypad say **no keypad connected** while it is away.
 
@@ -385,11 +390,11 @@ Other apps usually take JSON such as this. Use the full path to the command, as 
 
 On Windows, write each `\` in the path twice. So far, connecting has been tried with Claude Code on Linux only. If you update Natterpad on Windows, the server stops, so reconnect it in your AI app.
 
-**You decide.** The agent can read your list of names and suggest a change, and nothing else. Nothing is used until you say yes in Natterpad's own window, so a web page that misleads the agent can't change what you type. Natterpad tells you when there is a suggestion, but opens no window by itself. Click the toad and choose **Answer a question**, or use the yellow button in the settings. (On Linux this window needs `gir1.2-gtk-4.0`.) Then you see exactly what would be typed and for which words, the British and American spelling of them included. At most 5 suggestions wait, for a day each, and what you said no to isn't asked again that day.
+**You decide.** The agent can read your list of names and suggest a change to it, and on Linux [suggest a writing style](#let-your-ai-agent-suggest-a-style), and nothing else. Nothing is used until you say yes in Natterpad's own window, so a web page that misleads the agent can't change what you type. Natterpad tells you when there is a suggestion, but opens no window by itself. Click the toad and choose **Answer a question**, or use the yellow button in the settings. (On Linux this window needs `gir1.2-gtk-4.0`.) Then you see exactly what would be typed and for which words, the British and American spelling of them included. At most 5 suggestions wait, for a day each, and what you said no to isn't asked again that day.
 
 A change works everywhere, also in the middle of a sentence or a command. If you say yes to typing ObjektOn for "object on", then "the object on screen" becomes "the ObjektOn screen". So look closely, above all at commands and web addresses. Natterpad says what differs between the two, points out everyday words and web addresses, and refuses single everyday words and "do not". You can still add those yourself with the command or in the file, without a question.
 
-This protects you from what an agent asks through Natterpad. An agent or program that may change your files or run commands could edit `names.txt` itself, so only allow that to those that you trust.
+This protects you from what an agent asks through Natterpad. An agent or program that may change your files or run commands could edit `names.txt` or `styles.txt` itself, so only allow that to those that you trust.
 
 ### Keep what you say twice
 
@@ -399,13 +404,13 @@ To keep something else, write it twice on a line of its own under **My names** i
 
 **Natterpad can notice them for you.** Turn on **Ask about my repeats** in the settings, or run `natterpad settings set learn on`. Once you have said the same word twice in a row in three phrases, or opened three with a doubled greeting, it asks if you want to keep that. It never asks about small words such as "I" and "the". Click the toad and choose **Answer a question** to say yes or no. This needs the `correction` setting to be on.
 
-The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer. It is deleted when you answer it, after a day, or if you turn the setting off, and at the next start if Natterpad isn't running then. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again. An AI agent can see only how many questions wait, not what they ask or what you refused.
+The counts are only in memory, and are gone when Natterpad stops. The question itself, which holds that one word, is saved on your computer. It is deleted when you answer it, after a day, or if you turn the setting off, and at the next start if Natterpad isn't running then. If you say yes, it goes into your list of names, which an [AI agent you connect](#teach-it-your-project-names) can read. If you say no, it stays in `suggestions.json` next to your [settings](#settings), so that you aren't asked again. An AI agent can see only how many questions about names wait, not what they ask or what you refused.
 
 ### The pop-up
 
 Linux and Windows only. It is not on the Mac yet.
 
-Your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used.
+Your words appear in a small window at the bottom of the screen instead of where you are typing. When you release the key the phrase is corrected there, with the corrected words highlighted, and then typed once into the window where you started. The words fade out of the pop-up as they are typed, and it closes as soon as the last one is. While you speak it is solid, and afterwards you can see through it. It never takes the focus, and the clipboard is not used. What was typed is only changed by your keys, with one exception: if a [writing style](#writing-styles) added an ending such as xx, the next phrase deletes that ending when it carries on the message.
 
 - With another microphone, the pop-up says **Listening:** and its name until your first words appear.
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
@@ -448,6 +453,71 @@ Natterpad types it as:
 - With live typing, a sign-off that you say on its own stays on the line that you are on.
 
 To turn it off, run `natterpad settings set email off`.
+
+### Writing styles
+
+Linux with GNOME only, in [the pop-up](#the-pop-up), and only for what you say with the Vibe Key. Without a `styles.txt`, nothing changes.
+
+You may write to your mum in another way than to your friends. Choose **My styles** in the settings window, which opens a text file with examples, and write a line for an app or website, or for one person there:
+
+```text
+WhatsApp = no full stop
+WhatsApp, Mum = no full stop, end with xx
+```
+
+| You say | To | Natterpad types |
+| --- | --- | --- |
+| See you at six. | Mum | See you at six xx |
+| then: Bring the wine. | Mum | See you at six. Bring the wine xx |
+| Is that ok? | Mum | Is that ok? xx |
+| See you at six. | anybody else | See you at six |
+
+`no full stop` leaves out only one full stop at the very end. An ending needs a person, and is 1 to 10 letters without accents, digits or spaces. A person's own line is used instead of the one for the app, which counts for every other chat there, groups and work included. Changes are used from the next phrase.
+
+Nobody can know if your message is complete, so every phrase gets the ending. If the next one carries on the same message, Natterpad deletes the ending that it typed itself, puts back the full stop it left out, and goes on. After you send with Enter, the next phrase starts a new message.
+
+**To set it up:**
+
+1. Turn on the desktop's accessibility switch, then close your browser and open it again. Without it, browsers don't say which page or chat is open. Read [what else it does](#the-accessibility-switch) first.
+
+   ```bash
+   gsettings set org.gnome.desktop.interface toolkit-accessibility true
+   ```
+
+2. Run `natterpad styles look` and click into the message box within 5 seconds. It prints the app and the person it sees and the lines to copy, or why it sees nothing.
+3. Put a line into **My styles**. `natterpad styles` shows your styles, and says which lines it doesn't understand.
+4. Try it in a chat where a mistake doesn't matter, and look at the words before you send them.
+
+It hasn't been tried with the real WhatsApp yet, only in automatic tests.
+
+**Limits:**
+
+- **An ending can appear twice.** If you use a key or the mouse between two phrases, even without sending, Natterpad can't know if it is still the same message. It then deletes nothing, so the first ending stays, or a full stop is missing between two sentences. The same happens after about two minutes.
+- **Wait for the words before you press Enter.** If you press it while the last word is being typed, or within a few hundredths of a second after it, Natterpad can take it for its own typing. Part of the ending can then stay in the empty box, and the next phrase starts with a stray full stop. The same can happen if you press Enter while an ending is being deleted.
+- **The person has to match exactly,** but for capitals and extra spaces. Mum isn't "Mum 2" or a group called Mum. Two contacts with the same name can't be told apart.
+- **The person is known only in web pages** that call the text box something like "Type a message to Mum", in English. If Natterpad isn't sure, there is no ending.
+- The last line for a person counts, and none can bring the full stop back for one person only.
+- A phrase with several lines, such as an [email](#emails) that was laid out, gets no style. Neither does one that you speak into the middle of existing words after turning the keypad's dial. If you go there with the mouse or your keyboard, or more than two minutes pass, Natterpad can't know, and types the ending there too.
+
+#### Let your AI agent suggest a style
+
+Linux only. If you have [connected an AI agent](#teach-it-your-project-names), you can say: "In Natterpad, end my WhatsApp messages to Mum with xx and no full stop." The agent then suggests that style, for one person in one app at a time. Nothing is used until you say yes in Natterpad's window, under **Answer a question**. There you see the app and the person, the style, an example, and which of your styles it replaces. A yes writes it into `styles.txt`. It has no effect until the steps above are done, and `natterpad styles` tells you what is missing.
+
+- **It can't see your styles.** The agent can't list, change or remove them, and isn't told whether you have a style for that person. If any agent suggests something for the same person again within a day, it can work out how you answered.
+- **It may suggest less than you can write yourself:** only a few x and o, and closings such as "love" and "thank you", as other words could change what your message says. Names of apps and people can only hold what [names](#teach-it-your-project-names) can.
+- At most 5 of these wait, for a day each. After a no, the agent can't ask about that person in that app again that day, whatever the ending.
+
+Suggestions are kept in `style_suggestions.json` next to your [settings](#settings), which only you can read. One that you said no to, or didn't answer, is deleted after a day, or at the next start if Natterpad isn't running then.
+
+#### The accessibility switch
+
+It is a setting of GNOME for screen readers and similar programs, and Natterpad never changes it by itself. While it is on:
+
+- Any program that you run can ask your apps what they show, so also read your chats and emails.
+- Browsers can need more power. On a busy test page, Chrome used 24% of one processor core instead of 11% once it had been asked about the page.
+- Natterpad can also see your browser's windows, so [laying out emails](#emails), [waiting for the right window](#the-pop-up) and joining phrases can start to work there. Cancel then sends Ctrl+Backspace to the browser instead of Alt+Backspace.
+
+To turn it off again, run the same command with `false` at the end, and restart the browser.
 
 ### Battery
 
@@ -625,7 +695,10 @@ English only, with British spelling. For American spelling, choose **English (Am
 - On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep, as long as your system reports that through logind, which is part of systemd.
 - Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
-- To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off. They are never saved, logged or sent anywhere.
+- To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off, unless you have [writing styles](#writing-styles). They are never saved, logged or sent anywhere.
+- With at least one [writing style](#writing-styles), which only Linux uses, Natterpad looks at that name and title while you speak with the Vibe Key and when a phrase is typed. If that app or website has a style for a person, it also asks what the text box in use is called, such as "Type a message to Mum". It never asks what is in the box. The answers are compared with your styles in memory, and never saved, logged or sent. Only `natterpad styles look` shows them, in your terminal.
+- Your styles, which can hold names of people, are in `styles.txt` next to your [settings](#settings). If Natterpad made that file, only you can read it. The log gives the number of a line that isn't understood, but not what is in it.
+- Writing styles need the desktop's [accessibility switch](#the-accessibility-switch), which lets any program that you run read what is in your apps. While it is on, Firefox also hands over parts of the page that nobody asked for. They pass through the memory of the program with which Natterpad asks about windows, with or without a style, and are not used.
 - With the `learn` setting on, which it isn't by default, Natterpad counts in memory which words you [say twice in a row](#keep-what-you-say-twice). It saves such a word only to ask you about it, and to remember your answer.
 - [Usage stats](#your-stats) are numbers only, and are never sent anywhere.
 - With the `mind` setting on, which it isn't by default, [your hesitation and word variety](#your-mind) are measured, and you can say how your mind feels. Only numbers are saved, on your computer. Your last 50 words are kept in memory as numbers until you haven't talked for a minute.
@@ -638,7 +711,7 @@ English only, with British spelling. For American spelling, choose **English (Am
 - On a Mac, Natterpad takes only F13, F14 and the key on your keyboard if you chose one. macOS also tells it about other key presses, which are never delayed, stored or logged. It notes only that one was pressed. The log says when your talk key goes down and up.
 - On a Mac, the Accessibility permission would also let Natterpad control other apps, so install only a copy from this repository. The app has no Apple developer signature, so another program you run could change its files and use its permissions.
 - On a Mac, if an app doesn't report its windows, Natterpad can't tell them apart, so typing doesn't pause when you switch between them.
-- If you [connect an AI agent](#teach-it-your-project-names), it can read your list of names, with the words you keep twice, and suggest changes to the names, which you accept or refuse in Natterpad's window, and may send what it reads to the company that runs it. It can't reach the microphone, your dictated words, stats or settings through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
+- If you [connect an AI agent](#teach-it-your-project-names), it can read your list of names, with the words you keep twice, and suggest changes to the names, which you accept or refuse in Natterpad's window, and may send what it reads to the company that runs it. On Linux it can also suggest a [writing style](#let-your-ai-agent-suggest-a-style) for a person that it names itself. That name is kept on your computer until you answer, or for a day if you say no or nothing. The agent isn't told which styles you have or whom you write to. Within a day, it can work out how you answered a suggestion, also one from another agent. It can't reach the microphone, your dictated words, stats, settings or writing styles through this. The server uses only its app's input and output, opens no network connection, and runs only while that app does. It isn't connected unless you set it up.
 - The pop-up shows your words on screen, so screen sharing and screenshots can capture them. On Linux, other X11 programs can read them too.
 - On Linux, the udev rule lets programs run by the logged-in user read the keypad and create virtual keyboards. Any of that user's programs could then send keystrokes. The rule also opens the keypad's settings interface, so they could change its keys and settings too, and possibly replace its firmware. Such changes could stay in the keypad after Natterpad is removed. Natterpad only asks it for the battery level and, unless `lights` is `unchanged`, reads and sets its lights.
 
@@ -651,7 +724,7 @@ systemctl --user disable --now natterpad
 rm -r ~/.config/systemd/user/natterpad.service*
 rm ~/.local/bin/natterpad
 rm -r ~/.local/share/natterpad ~/.local/share/applications/io.github.sir_flynn.natterpad.desktop
-rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names, settings and choice of microphone
+rm -r ~/.local/state/natterpad ~/.config/natterpad  # your stats, names, writing styles, settings and choice of microphone
 sudo rm /etc/udev/rules.d/70-natterpad.rules
 gnome-extensions uninstall natterpad@sir-flynn.github.io  # on GNOME
 ```

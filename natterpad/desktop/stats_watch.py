@@ -9,8 +9,8 @@ from pathlib import Path
 from .. import microphones
 from ..config import LIVE_FILE, STATS_FILE
 from ..consent import microphone_file
+from ..open_questions import STORES
 from ..settings import settings_file
-from ..suggestions import suggestions_file
 from .canvas import Fonts
 from .clicks import Page, find_click
 from .pages import Screen, draw_page, perform
@@ -25,7 +25,7 @@ _AGAIN = 1.0  # seconds in which the second half of a double click arrives
 
 def watched_files(page: Page) -> list[Path]:
     return [STATS_FILE, *((LIVE_FILE,) if page is Page.STATS
-                          else (settings_file(), microphone_file(), suggestions_file()))]
+                          else (settings_file(), microphone_file(), *(store.file() for store in STORES)))]
 
 
 def saved_state(page: Page) -> list:

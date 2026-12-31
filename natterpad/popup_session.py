@@ -12,6 +12,7 @@ from .config import RESUME_POLL, RESUME_SECONDS
 from .consent import shorten
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
+from .message_ending import MessageEnding
 from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
 from .recording import Recording
 from .trail import Move, Trail, reopen, without_stop
@@ -67,7 +68,8 @@ def _why_waiting(pressed_in: str | None, now: str | None) -> str | None:
 
 
 class PopupDictation(Dictation):
-    """Nothing reaches the window until the phrase is corrected, so nothing there is ever deleted.
+    """Nothing reaches the window until the phrase is corrected, so no words there are ever deleted.
+    Only the ending of a message that the user's writing style added is, when the next phrase carries it on.
 
     Corrected phrases are typed from their own thread, so the next one can be heard and shown
     meanwhile. rec.screen stays empty until then. Another key pressed meanwhile only means
@@ -82,6 +84,7 @@ class PopupDictation(Dictation):
         self._finished: list[_Finished] = []  # oldest first, guarded by self._lock
         self._more = threading.Event()
         self._trail = Trail()
+        self._ending = MessageEnding(typer, focus, self._trail)
         self._typed_in: str | None = None  # the window of the last phrase
         threading.Thread(target=self._keep_typing, name="typing", daemon=True).start()
 
@@ -138,13 +141,15 @@ class PopupDictation(Dictation):
     def disturb(self, add_space: bool = False, send: Callable[[], None] | None = None,
                 move: Move | None = None) -> None:
         def send_and_follow() -> None:
-            known = move is not None and self._knows_place()
+            known = move not in (None, Move.LETTER) and self._knows_place()
             if not known:
                 self._trail.forget()
             if send:
                 send()
             if known:
                 self._trail.follow(move, time.monotonic())
+            if move in (Move.LEFT, Move.RIGHT, Move.LETTER) and not self._trail.window:
+                self._ending.stray()
 
         super().disturb(add_space, send_and_follow)
 
@@ -224,6 +229,7 @@ class PopupDictation(Dictation):
             rec.unplaced = True
             if rec in self._phrases():
                 self._show()
+        self._ending.wake(rec)
 
     def _find_window(self) -> str | None:
         """The window in use when the key was pressed, or None if that can't be told."""
@@ -326,19 +332,40 @@ class PopupDictation(Dictation):
 
     def _type_next_word(self, rec: Recording) -> bool:
         rec.started_at = rec.started_at or time.monotonic()
-        activity = self._focus.last_activity()
-        if not self._trail.holds(rec.window, activity, OWN_KEYS):
-            self._trail.forget()
+        activity = self._check_trail(rec)
+        if self._ending.look(rec):
+            if self._away(rec):  # the user did something meanwhile, so look again once they have finished
+                return False
+            activity = self._check_trail(rec)
         if not rec.screen:
+            if self._ending.take_back(rec):
+                self._typed_at = time.monotonic()
             self._fit_in(rec)
+        self._ending.add(rec)
         before = len(rec.screen)
         if not super()._type_next_word(rec):
             return False
         self._typed_in = rec.window
         if rec.window and activity is not None:  # otherwise it could never be used
             self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
+            self._ending.note(rec)
         self._show()
         return True
+
+    def _check_trail(self, rec: Recording) -> float | None:
+        """Forget what was typed before if the cursor may have moved since. Returns when the user was last active."""
+        activity = self._focus.last_activity()
+        if not self._trail.holds(rec.window, activity, OWN_KEYS):
+            self._trail.forget()
+        return activity
+
+    def _next_word(self, rec: Recording) -> str:
+        """With all that follows if it has the ending of a message."""
+        return rec.text[len(rec.screen):] if rec.plain else super()._next_word(rec)
+
+    def _sent(self) -> None:
+        """The next phrase begins a new message."""
+        self._trail.forget()
 
     def _fit_in(self, rec: Recording) -> None:
         """Make the phrase part of the sentence that the cursor is in, if that is known."""

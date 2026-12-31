@@ -59,6 +59,19 @@ class Focus(Protocol):
     def in_email(self) -> bool:
         """True if the focused window is known to be for email."""
 
+    def place(self) -> tuple[str, str]:
+        """The name of the program in front and the title of its window, which must not be kept or logged.
+
+        Both are empty if unknown, or where writing styles don't work yet.
+        """
+
+    def text_box(self) -> str:
+        """What the program calls the text box in use, such as "Type a message to Mum". It must not be kept or logged.
+
+        Empty if that can't be told for certain. This is never what is in the box. It has to answer soon,
+        as nothing can be typed meanwhile, but the first question may only wake a browser.
+        """
+
     def last_activity(self) -> float | None:
         """When any key or mouse was last used, on the time.monotonic() clock. None if unknown."""
 
@@ -313,8 +326,12 @@ class Dictation:
                         if not self._typer.enter():
                             return False
                         rec.confirm = False
+                        self._sent()
                         continue
             time.sleep(pause)
+
+    def _sent(self) -> None:
+        """Enter was pressed for a phrase. Only the pop-up has a use for it."""
 
     def _correct(self, rec: Recording) -> bool:
         """Retype what differs after the shared start. False if the window changes part-way.
@@ -344,7 +361,7 @@ class Dictation:
             # The user has gone to another tab of the same window, where it could do something else.
             rest = " ".join(rec.text[len(rec.screen):].split())
             rec.text = rec.fallback = f"{rec.screen}{'' if rec.screen[-1:].isspace() else ' '}{rest} "
-        added = _NEXT_WORD.match(rec.text, len(rec.screen)).group()
+        added = self._next_word(rec)
         if added == "\n":
             if not self._typer.new_line():
                 return False
@@ -353,6 +370,9 @@ class Dictation:
             rec.screen += added[:self._typer.type(added)]
         rec.typed_at = self._typed_at = time.monotonic()
         return True
+
+    def _next_word(self, rec: Recording) -> str:
+        return _NEXT_WORD.match(rec.text, len(rec.screen)).group()
 
     def _can_delete(self, rec: Recording) -> bool:
         """False when Backspace could land somewhere other than at the end of this phrase."""

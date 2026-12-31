@@ -49,8 +49,10 @@ class DialTest(unittest.TestCase):
         for key, move in ((e.KEY_LEFT, Move.LEFT), (e.KEY_RIGHT, Move.RIGHT), (e.KEY_BACKSPACE, Move.BACKSPACE)):
             self.send("word", (key, 1), (key, 0))
             self.assertEqual(self.other.call_args.kwargs["move"], move)
-        self.other.reset_mock()
         self.send("letter", (e.KEY_LEFT, 1), (e.KEY_LEFT, 0))
+        self.assertEqual(self.other.call_args.kwargs["move"], Move.LETTER)
+        self.other.reset_mock()
+        self.send("letter", (e.KEY_UP, 1), (e.KEY_UP, 0))
         self.assertNotIn("move", self.other.call_args.kwargs)
 
     def test_holding_the_dial_down_keeps_deleting(self):

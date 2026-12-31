@@ -23,6 +23,7 @@ from ..desktop.clicks import HEIGHT, WIDTH, Page
 from ..desktop.pages import draw_page, perform
 from ..desktop.stats_watch import saved_state, watched_files
 from ..names import create_names_file
+from ..styles import create_styles_file
 from .default_microphone import find_all
 from .programs import open_command, open_file
 
@@ -63,6 +64,8 @@ def main() -> None:
 def _open(what: str) -> None:
     if what == "names":
         open_file(str(create_names_file()), "")
+    elif what == "styles":
+        open_file(str(create_styles_file()), "")
     else:
         open_command("settings", "", stay=True)
 

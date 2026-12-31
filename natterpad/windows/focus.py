@@ -33,6 +33,12 @@ class WindowsFocus:
         user32.GetWindowTextW(window, title, len(title))
         return is_email(_program(window), title.value)
 
+    def place(self) -> tuple[str, str]:
+        return "", ""  # writing styles don't work here yet
+
+    def text_box(self) -> str:
+        return ""
+
     def last_activity(self) -> float | None:
         """Only held modifiers. The keyboard hook and PhraseWatch report other keys and clicks."""
         return time.monotonic() if held_modifiers() else None

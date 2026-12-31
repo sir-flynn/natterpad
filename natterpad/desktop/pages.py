@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .. import consent, microphones, settings, stats, suggestions
+from .. import consent, microphones, open_questions, settings, stats
 from .canvas import Canvas, Fonts
 from .clicks import HEIGHT, WIDTH, Click, Page, draw_tabs
 from .microphone_image import draw_microphones
@@ -50,7 +50,10 @@ def draw_page(page: Page, fonts: Fonts, scale: float, problem: str = "", typed: 
 
 
 def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
-    """Returns why it had no effect, if so. open_file is given "names" or "settings". Never raises for a bad file."""
+    """Returns why it had no effect, if so. open_file is given "names", "styles" or "settings".
+
+    Never raises for a bad file.
+    """
     try:
         match action:
             case "set", name, value:
@@ -71,9 +74,9 @@ def perform(action: tuple[str, ...], open_file: Callable[[str], None]) -> str:
                     return "That microphone is no longer connected."
                 consent.choose(microphone)
             case "suggestion", "next":
-                suggestions.go_on()
+                open_questions.go_on()
             case "suggestion", number, answer:
-                suggestions.answer(number, answer == "yes")
+                open_questions.answer(number, answer == "yes")
             case "open", what:
                 open_file(what)
     except ValueError as err:

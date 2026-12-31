@@ -71,6 +71,14 @@ class StatsPictureTest(unittest.TestCase):
         self.draw(1, 1920, 1080, days={}, asked=("settings", '["set", "dial", "sideways"]'))
         self.assertIn("Dial moves by: Word", self.screen["text"])
 
+    def test_my_styles_opens_a_file_with_examples(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder}), \
+                mock.patch.object(stats_picture, "open_file") as open_file:
+            stats_picture._open("styles")
+            path = Path(folder, "natterpad/styles.txt")
+            open_file.assert_called_once_with(str(path), "")
+            self.assertIn("# WhatsApp, Mum = no full stop, end with xx\n", path.read_text())
+
     def test_the_usual_fonts_without_fontconfig(self):
         for problem in (OSError, subprocess.CalledProcessError(1, "fc-match")):
             with mock.patch.object(stats_picture.subprocess, "run", side_effect=problem):

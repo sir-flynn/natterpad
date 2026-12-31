@@ -10,7 +10,8 @@ from unittest import mock
 
 from PIL import ImageFont
 
-from natterpad import names, old_suggestions, suggestions
+from natterpad import names, old_suggestions, open_questions, suggestion_store, suggestions
+from natterpad.agent_tools import call
 from natterpad.common_words import is_common
 from natterpad.desktop import settings_image, stats_watch
 from natterpad.desktop.canvas import Canvas
@@ -19,7 +20,6 @@ from natterpad.desktop.pages import draw_page, perform
 from natterpad.look_closely import describe_letters, differences
 from natterpad.name_matcher import spell_names
 from natterpad.name_rules import check_heard
-from natterpad.name_tools import call
 from natterpad.suggestion_monitor import SuggestionMonitor
 from natterpad.suggestions import suggest, waiting
 
@@ -49,14 +49,14 @@ class StoreTest(SuggestionCase):
         number = waiting()[0].id
         now = time.time()
         with mock.patch("natterpad.suggestions.time.time", return_value=now + 25 * 3600):
-            suggestions.answer(number, True)
+            open_questions.answer(number, True)
         self.assertFalse(names.names_file().exists())
-        suggestions.answer(number, False)
-        suggestions.answer(number, True)
+        open_questions.answer(number, False)
+        open_questions.answer(number, True)
         self.assertFalse(names.names_file().exists())
 
     def test_a_damaged_file_asks_nothing(self):
-        suggestions.suggestions_file().parent.mkdir(parents=True, exist_ok=True)
+        suggestions.STORE.file().parent.mkdir(parents=True, exist_ok=True)
         now = time.time()
         rows = [["a", 10 ** 400, 0, "x", "y"], ["a", now, 0, "", "y"], ["a", now, 0, "x\u202ey", ""], ["a", now, 0, "x", "\0"],
                 ["a", now, 0, "x\ny", ""], ["a", now, 0, "\u05d0\u05d1", ""], ["a", now, 0, "x", "\ud800"],
@@ -70,7 +70,7 @@ class StoreTest(SuggestionCase):
                      '{"waiting": [["a", "b", 1, "x", "y"]], "refused": [], "last": [0, ""]}',
                      '{"waiting": [["a"]], "refused": [], "last": [0, ""]}'):
             with self.subTest(text[:80]):
-                suggestions.suggestions_file().write_text(text)
+                suggestions.STORE.file().write_text(text)
                 self.assertEqual(waiting(), [])
                 SuggestionMonitor(self.fail, self.fail, self.fail).look()
                 self.assertIn("No question for you", draw_page(Page.NAMES, None, 1.0).text)
@@ -81,7 +81,7 @@ class StoreTest(SuggestionCase):
     @unittest.skipIf(sys.platform == "win32", "Windows has other rights")
     def test_only_the_user_can_read_it(self):
         suggest("scOS", "es cos")
-        self.assertEqual(suggestions.suggestions_file().stat().st_mode & 0o777, 0o600)
+        self.assertEqual(suggestions.STORE.file().stat().st_mode & 0o777, 0o600)
 
 
 class PageTest(SuggestionCase):
@@ -114,8 +114,8 @@ class PageTest(SuggestionCase):
                 text = draw_page(Page.NAMES, None, 1.0).text
                 for wanted in texts:
                     self.assertIn(wanted, text)
-                suggestions.answer(waiting()[0].id, False)
-                suggestions.go_on()
+                open_questions.answer(waiting()[0].id, False)
+                open_questions.go_on()
         self.assertIn("No question for you", draw_page(Page.NAMES, None, 1.0).text)
 
     def test_nothing_that_is_typed_answers(self):
@@ -155,11 +155,11 @@ class PageTest(SuggestionCase):
         for asked in (("scOS", "es cos"), ("scOS", "", True)):
             suggest(*asked)
             number = waiting()[0].id
-            with mock.patch.object(suggestions, "replace_file", side_effect=OSError(28, "disk full")), \
+            with mock.patch.object(suggestion_store, "replace_file", side_effect=OSError(28, "disk full")), \
                     self.assertLogs(level="WARNING"):
                 self.assertIn("disk full", perform(("suggestion", number, "yes"), None))
             perform(("suggestion", number, "no"), None)
-            self.assertIn("was already made", suggestions.last_answer())
+            self.assertIn("was already made", open_questions.last_answer())
 
     def test_nothing_that_cannot_be_seen_is_saved(self):
         for name, heard in (("x\u202ey", "zed"), ("Zed", "x\u200by"), ("Zed", "a\0b")):
@@ -202,7 +202,7 @@ class PageTest(SuggestionCase):
         texts = {*words, *(f"{one} {other}" for one in words for other in words)}
         for _ in range(40):
             heard = " ".join(rng.choices(words, k=rng.randint(1, 2)))
-            suggestions.suggestions_file().unlink(missing_ok=True)
+            suggestions.STORE.file().unlink(missing_ok=True)
             names.names_file().unlink(missing_ok=True)
             try:
                 check_heard(heard)
@@ -211,7 +211,7 @@ class PageTest(SuggestionCase):
             suggest("Zedly", heard)
             shown = draw_page(Page.NAMES, None, 1.0).text
             before = {text: spell_names(text) for text in texts}
-            suggestions.answer(waiting()[0].id, True)
+            open_questions.answer(waiting()[0].id, True)
             for text in texts:
                 if spell_names(text) == "Zedly":
                     self.assertIn(f"“{text}”", shown)
@@ -228,14 +228,14 @@ class OwnQuestionTest(SuggestionCase):
             self.assertIn(f"Keep both words, and type “{saying}”?", text)
             self.assertIn(effect, text)
             self.assertNotIn("agent", text)
-            suggestions.answer(waiting()[0].id, True)
+            open_questions.answer(waiting()[0].id, True)
             self.assertIn(saying, names.load_names())
-            suggestions.go_on()
+            open_questions.go_on()
 
 
     def test_an_agent_never_learns_of_it(self):
         suggest("Perfect perfect")
-        suggestions.answer(waiting()[0].id, False)
+        open_questions.answer(waiting()[0].id, False)
         suggest("Lovely lovely")
         for name in ("LovelyLovely", "Perfect-perfect"):
             self.assertIn("Suggested", call("teach_name", {"name": name})[0])
@@ -246,7 +246,7 @@ class MonitorTest(SuggestionCase):
         now = time.time()
         with mock.patch("time.time", return_value=now + later):
             SuggestionMonitor(lambda: None, lambda _count: None, lambda _news: None).look()
-        return suggestions.suggestions_file().read_text(encoding="utf-8")
+        return suggestions.STORE.file().read_text(encoding="utf-8")
 
     def test_what_is_too_old_is_deleted_from_the_file(self):
         with mock.patch.dict(os.environ, NATTERPAD_LEARN="on"):
@@ -254,7 +254,7 @@ class MonitorTest(SuggestionCase):
             self.assertIn("ovely", self.look())
             self.assertNotIn("ovely", self.look(25 * 3600))
             suggest("Lovely lovely")
-            suggestions.answer(waiting()[0].id, True)
+            open_questions.answer(waiting()[0].id, True)
             self.assertIn("ovely", self.look())
             self.assertNotIn("ovely", self.look(61))
 
@@ -266,19 +266,19 @@ class MonitorTest(SuggestionCase):
         self.assertIn("ObjektOn", text)
 
     def test_only_the_newest_refusals_are_kept(self):
-        with mock.patch.object(suggestions, "MOST_REFUSED", 2):
+        with mock.patch.object(suggestion_store, "MOST_REFUSED", 2):
             for name in ("Lovely lovely", "Perfect perfect", "Morning morning"):
                 suggest(name)
-                suggestions.answer(waiting()[0].id, False)
-        refused = json.loads(suggestions.suggestions_file().read_text(encoding="utf-8"))["refused"]
+                open_questions.answer(waiting()[0].id, False)
+        refused = json.loads(suggestions.STORE.file().read_text(encoding="utf-8"))["refused"]
         self.assertEqual([row[3] for row in refused], ["Perfect perfect", "Morning morning"])
 
     def test_answers_are_never_lost_by_accident(self):
         """By a damaged file, one that can't be read for a moment, or a clock that is wrong."""
         suggest("Lovely lovely")
-        suggestions.answer(waiting()[0].id, False)
+        open_questions.answer(waiting()[0].id, False)
         suggest("ObjektOn", "object on")
-        path = suggestions.suggestions_file()
+        path = suggestions.STORE.file()
         whole = self.look(61)
         self.assertIn("ovely", whole)
         self.assertEqual(self.look(-3600), whole)
@@ -286,7 +286,7 @@ class MonitorTest(SuggestionCase):
         self.assertEqual(self.look(25 * 3600), whole[:-1])
         path.write_text(whole, encoding="utf-8")
         with mock.patch("pathlib.Path.read_text", side_effect=PermissionError):
-            for change in (lambda: suggest("scOS", "es cos"), lambda: suggestions.answer("a", False), suggestions.go_on,
+            for change in (lambda: suggest("scOS", "es cos"), lambda: open_questions.answer("a", False), open_questions.go_on,
                            old_suggestions.delete_old):
                 self.assertRaises(PermissionError, change)
         self.assertEqual(path.read_text(encoding="utf-8"), whole)
@@ -311,7 +311,7 @@ class MonitorTest(SuggestionCase):
         self.assertEqual(happened[:2], [1, "idle"])
         self.assertEqual(len(happened), 3)
         self.assertNotIn("object", happened[2].casefold(), "what the agent wrote is only in the window")
-        suggestions.answer(waiting()[0].id, False)
+        open_questions.answer(waiting()[0].id, False)
         monitor.look()
         self.assertEqual(happened[3:], [0])
 
@@ -329,7 +329,7 @@ class MonitorTest(SuggestionCase):
     def test_an_answer_while_waiting_for_a_phrase_to_end(self):
         told = []
         suggest("scOS", "es cos")
-        SuggestionMonitor(lambda: suggestions.answer(waiting()[0].id, False), lambda _count: None, told.append).look()
+        SuggestionMonitor(lambda: open_questions.answer(waiting()[0].id, False), lambda _count: None, told.append).look()
         self.assertEqual(told, [])
 
 

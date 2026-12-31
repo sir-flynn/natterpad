@@ -9,13 +9,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from natterpad import names, suggestions
+from natterpad import names, open_questions, suggestions
 from natterpad.name_matcher import spell_names
 from natterpad.common_words import is_common, split_words
 from natterpad.mcp_server import talk
 from natterpad.name_rules import MOST_HEARD, MOST_NAMES
+from natterpad.suggestion_store import MOST_WAITING
 from natterpad.version import VERSION
 
+LINUX = sys.platform == "linux"
 _META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
 _HELLO = {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
 
@@ -70,7 +72,7 @@ class ProtocolTest(McpCase):
             self.assertEqual(hello["result"]["serverInfo"]["version"], VERSION)
             self.assertEqual(ping, {"jsonrpc": "2.0", "id": "a", "result": {}})
             self.assertEqual([tool["name"] for tool in tools["result"]["tools"]],
-                             ["list_names", "teach_name", "forget_name"])
+                             ["list_names", "teach_name", "forget_name", *(("suggest_style",) if LINUX else ())])
             self.assertNotIn("resultType", tools["result"])
 
     def test_the_version_in_every_request(self):
@@ -134,8 +136,8 @@ class ToolsTest(McpCase):
         self.assertNotIn("ObjektOn", listed)
         self.assertIn("2 waiting", listed)
         first, second = suggestions.waiting()
-        suggestions.answer(first.id, True)
-        suggestions.answer(second.id, True)
+        open_questions.answer(first.id, True)
+        open_questions.answer(second.id, True)
         self.assertIn("ObjektOn = object on", self.call("list_names"))
         self.assertEqual(spell_names("the object on screen and scos"), "the ObjektOn screen and scos")
 
@@ -152,13 +154,13 @@ class ToolsTest(McpCase):
 
     def test_a_no_is_not_asked_again_and_few_can_wait(self):
         self.call("teach_name", name="ObjektOn", heard_as="object on")
-        suggestions.answer(suggestions.waiting()[0].id, False)
+        open_questions.answer(suggestions.waiting()[0].id, False)
         self.assertIn("has said no", self.refuse("teach_name", name="ObjektOn", heard_as="Object On"))
-        for number in range(suggestions.MOST_WAITING):
+        for number in range(MOST_WAITING):
             self.call("teach_name", name=f"Project {number}")
         self.call("teach_name", name="Project 0")  # already waits
         self.assertIn("already wait", self.refuse("teach_name", name="Zed"))
-        self.assertEqual(len(suggestions.waiting()), suggestions.MOST_WAITING)
+        self.assertEqual(len(suggestions.waiting()), MOST_WAITING)
 
     def test_what_can_only_be_asked_changes_nothing(self):
         for name, heard in (("git push", "git pull"), ("terraform destroy", "Terraform plan"),
@@ -170,7 +172,7 @@ class ToolsTest(McpCase):
     def test_a_no_also_counts_for_other_capitals_and_signs(self):
         self.call("teach_name", name="scOS", heard_as="es cos")
         self.assertIn("almost the same", self.refuse("teach_name", name="SCOS", heard_as="es cos"))
-        suggestions.answer(suggestions.waiting()[0].id, False)
+        open_questions.answer(suggestions.waiting()[0].id, False)
         for name, heard in (("SCOS", "es cos"), ("S.C.O.S", "Es Cos"), ("scOS", "es-cos"), ("scOS", "es.cos")):
             with self.subTest(name, heard=heard):
                 self.assertIn("has said no", self.refuse("teach_name", name=name, heard_as=heard))
@@ -183,7 +185,7 @@ class ToolsTest(McpCase):
                 self.call("teach_name", name=name, heard_as="zork blim")
                 asked = suggestions.waiting()[0]
                 self.assertEqual((asked.name, asked.heard), (name, "zork blim"))
-                suggestions.answer(asked.id, False)
+                open_questions.answer(asked.id, False)
 
     def test_useful_mistakes_can_be_suggested(self):
         for name, heard in (("scOS", "es cos"), ("Claude Code", "cloud code"), ("ObjektOn", "object on"),
@@ -193,7 +195,7 @@ class ToolsTest(McpCase):
                             ("C++", "sea plus plus"), ("DoorDash", None)):
             with self.subTest(name):
                 self.call("teach_name", name=name, **({"heard_as": heard} if heard else {}))
-                suggestions.suggestions_file().unlink()
+                suggestions.STORE.file().unlink()
 
     def test_names_that_could_do_harm(self):
         for name in ("rm -rf ~", "sudo rm -rf /", "a; reboot", "x && y", "$(id)", "`id`", "a|b", "a > b", "it's", 'a"b',
