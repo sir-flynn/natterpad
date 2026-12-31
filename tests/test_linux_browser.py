@@ -36,9 +36,9 @@ aria-label="Type a message to Mum">SECRET</div>{"</div>" * _DEEP}
 const go = id => document.getElementById(id).focus();
 go("box");
 addEventListener("keydown", event => {{
-    if (/^F\\d$/.test(event.key)) event.preventDefault();  // F7 means something to browsers
+    if (/^F\\d$/.test(event.key)) event.preventDefault();  // F6 and F7 mean something to browsers, F4 to openbox
     if (event.key === "F2") document.getElementById("box").setAttribute("aria-label", "Type a message to Sam");
-    if (event.key === "F4") go("search");
+    if (event.key === "F6") go("search");
     if (event.key === "F8") go("box");
     if (event.key === "F7") {{  // another chat may also bring a box of its own
         const old = document.getElementById("box"), box = old.cloneNode(true);
@@ -141,7 +141,7 @@ class BrowserTest(unittest.TestCase):
         mum = "Type a message to Mum"
         self.wake()
         self.expect(mum, _MUM)
-        self.press("F4")
+        self.press("F6")
         self.expect("Search or start a new chat", _ALL)
         self.press("F8")
         self.expect(mum, _MUM)
