@@ -229,6 +229,22 @@ class MessageEndingTest(ChatCase):
                 self.assertNotIn("xx", self.screen.windows["first"])
                 self.screen.user_enter()
 
+    def test_another_window_while_an_ending_is_taken_back(self):
+        self.say("See you at six.")
+
+        def look(shown):
+            if shown == "See you at six. ":
+                self.screen.on_look = None
+                self.screen.focused = "second"
+        self.screen.on_look = look
+        rec = self.start()
+        rec.opening = "yes"
+        self.session.add_words(rec, "Yes.")
+        threading.Timer(0.5, setattr, (self.screen, "focused", "first")).start()
+        self.assertTrue(self.settle("Yes.", rec))
+        self.assertEqual(self.screen.windows["second"], "")
+        self.assertIn("See you at six. Yes", self.screen.windows["first"])
+
     def test_one_word_that_carries_on(self):
         self.say("See you at six.", "Yes.")
         self.expect("See you at six. Yes xx ")
