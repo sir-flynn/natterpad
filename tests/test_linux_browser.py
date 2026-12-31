@@ -23,6 +23,7 @@ from tests.private_bus import start_bus
 
 _SERVICE = "/usr/libexec/at-spi-bus-launcher"
 _SECONDS = 40  # for a browser to start on a busy computer
+_OLD_NAME = 3  # seconds that the last chat may still be named, until the browser has dealt with a key
 _MESSAGES = 1500
 _DEEP = 40  # elements around the box
 _ROW = '<div role="row"><span>Message {0} with some words</span><button aria-label="React {0}">+</button></div>'
@@ -125,11 +126,14 @@ class BrowserTest(unittest.TestCase):
         time.sleep(1)
 
     def expect(self, name, style, what=None):
-        """On a slow computer it takes longer until the browser has dealt with a key, or until it answers in time."""
-        deadline = time.monotonic() + _SECONDS
-        while (found := (self.desktop.text_box(), self.style())) != (name, style) and time.monotonic() < deadline:
+        """A slow computer may say for long that the box is unknown, but another one's name only for a moment."""
+        began = time.monotonic()
+        while (found := (self.desktop.text_box(), self.style())) != (name, style):
+            waited = time.monotonic() - began
+            self.assertLess(waited, _SECONDS, f"{found} instead of {name}, {style}: {what}")
+            if found[0] not in ("", name) or found[1] == _MUM != style:
+                self.assertLess(waited, _OLD_NAME, f"still {found}: {what}")
             time.sleep(0.05)
-        self.assertEqual(found, (name, style), what)
         for _ in range(5):  # "unknown" can come in between, but never another person
             self.assertIn(self.desktop.text_box(), ("", name), what)
 
