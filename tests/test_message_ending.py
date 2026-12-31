@@ -249,8 +249,8 @@ class MessageEndingTest(ChatCase):
         self.say("See you at six.")
         time.sleep(0.5)  # until the desktop is quiet
         with mock.patch.object(self.session, "_in_use", wraps=self.session._in_use) as in_use:
-            answers = []
-            in_use.side_effect = lambda rec: answers.append(type(self.session)._in_use(self.session, rec)) or answers[-1]
+            answers, really = [], type(self.session)._in_use
+            in_use.side_effect = lambda rec: answers.append(really(self.session, rec)) or answers[-1]
             self.say("Bring the wine.")
         self.expect("See you at six. Bring the wine xx ")
         self.assertNotIn(True, answers)
