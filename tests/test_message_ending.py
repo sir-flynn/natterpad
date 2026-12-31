@@ -245,6 +245,16 @@ class MessageEndingTest(ChatCase):
         self.assertEqual(self.screen.windows["second"], "")
         self.assertIn("See you at six. Yes", self.screen.windows["first"])
 
+    def test_our_own_keys_are_no_reason_to_wait(self):
+        self.say("See you at six.")
+        time.sleep(0.5)  # until the desktop is quiet
+        with mock.patch.object(self.session, "_in_use", wraps=self.session._in_use) as in_use:
+            answers = []
+            in_use.side_effect = lambda rec: answers.append(type(self.session)._in_use(self.session, rec)) or answers[-1]
+            self.say("Bring the wine.")
+        self.expect("See you at six. Bring the wine xx ")
+        self.assertNotIn(True, answers)
+
     def test_one_word_that_carries_on(self):
         self.say("See you at six.", "Yes.")
         self.expect("See you at six. Yes xx ")
