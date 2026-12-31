@@ -3,7 +3,6 @@
 Names of apps and people are printed for the user, and never logged.
 """
 import argparse
-import re
 import time
 
 from .. import consent, settings
@@ -16,7 +15,6 @@ from .other_input import is_combination
 
 _SECONDS = 5  # to click into a chat
 _PATIENCE, _GAP = 2.0, 0.2  # a browser may name its text box only a moment after it is first asked
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _LONGEST = 200  # characters of a name, which can come from a website
 _HOW_TO_TURN_ON = f"""\
 The desktop's accessibility switch is off, so browsers don't tell Natterpad which chat is open. To turn it on, run:
@@ -106,5 +104,5 @@ def _works(style: Style, app: str, title: str, box: str) -> bool:
 
 
 def _printable(name: str) -> str:
-    """A website chooses its names itself, so nothing in them may control the terminal."""
-    return _CONTROL.sub("", " ".join(name.split()))[:_LONGEST]
+    """A website chooses its names itself, so nothing in them may control the terminal or change how a line looks."""
+    return "".join(sign for sign in " ".join(name.split()) if sign.isprintable())[:_LONGEST]

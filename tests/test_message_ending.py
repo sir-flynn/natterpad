@@ -212,6 +212,27 @@ class MessageEndingTest(ChatCase):
         self.say("See you at six.")
         self.expect(" six ")
 
+    def test_a_click_on_another_chat_while_an_ending_is_taken_back(self):
+        for phrase in ("Yes.", "Yes please."):
+            with self.subTest(phrase):
+                self.screen.box = _MUM
+                self.say("See you at six.")
+                type_text = self.screen.type
+
+                def click(text):
+                    self.screen.type = type_text
+                    typed = type_text(text)
+                    self.screen.box, self.screen.windows["first"] = _SAM, ""
+                    return typed
+                self.screen.type = click
+                self.say(phrase)
+                self.assertNotIn("xx", self.screen.windows["first"])
+                self.screen.user_enter()
+
+    def test_one_word_that_carries_on(self):
+        self.say("See you at six.", "Yes.")
+        self.expect("See you at six. Yes xx ")
+
     def test_a_full_stop_for_one_person_only(self):
         self.write("WhatsApp = no full stop\nWhatsApp, Sam = full stop\n")
         self.say("See you at six.")

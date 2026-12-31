@@ -125,8 +125,8 @@ class StylesCommandTest(unittest.TestCase):
         self.assertNotIn("Styles have no effect here", self.look(_BRAVE, ""))
 
     def test_names_that_a_website_made_up(self):
-        shown = self.look(("Brave", "\x1b]0;Bad\x07 - Brave"), "Type a message to \x1b[2J\u202eMum")
-        self.assertFalse(any(sign in shown for sign in "\x1b\x07\u202e"), repr(shown))
+        shown = self.look(("Brave", "\x1b]0;\u202eBad\u200b\ud800\x07 - Brave"), "Type a message to \x1b[2J\u202eMum")
+        self.assertFalse(any(sign in shown for sign in "\x1b\x07\u202e\u200b\ud800"), repr(shown))
         for title in ("One, two - Brave", "#one - Brave"):
             shown = self.look(("Brave", title), "Type a message to Mum")
             self.assertIn("can't be used in a style", shown)

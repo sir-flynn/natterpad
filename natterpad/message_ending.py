@@ -33,14 +33,15 @@ class MessageEnding:
         if self._is_wanted(rec):
             self._look_up()
 
-    def look(self, rec: Recording) -> bool:
+    def look(self, rec: Recording, again: bool = False) -> bool:
         """Find the style before the first word and again before the last. True if that took a moment.
 
         The user may go to another chat meanwhile, so the ending is used only if both answers are for the same person,
-        and no key or the mouse was used during the last one.
+        and no key or the mouse was used during the last one. A first word can be the last too, so look again if
+        anything else was typed before it.
         """
-        first = not rec.screen
-        if not (first or _on_last_word(rec)):
+        first = not (rec.screen or again)
+        if rec.screen and not _on_last_word(rec):
             return False
         if not self._is_wanted(rec):  # any more, perhaps, as the desktop may not answer this time
             rec.style = rec.style and rec.style._replace(ending="")

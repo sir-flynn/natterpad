@@ -354,6 +354,7 @@ class PopupDictation(Dictation):
         if not rec.screen:
             if self._ending.take_back(rec):
                 self._typed_at = time.monotonic()
+                self._ending.look(rec, again=True)
             self._fit_in(rec)
         self._ending.add(rec)
         before = len(rec.screen)
