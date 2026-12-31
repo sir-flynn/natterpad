@@ -50,7 +50,7 @@ class MessageEnding:
         began = time.monotonic()
         style = self._look_up()
         activity = self._focus.last_activity()
-        if activity is None or activity > began:
+        if activity is None or activity >= began:  # the same if the clock moves in steps, as on Windows
             style = style and style._replace(ending="")  # it may be about the chat that the user just left
         if not first and style != rec.style:
             style = style and rec.style and style._replace(ending="")

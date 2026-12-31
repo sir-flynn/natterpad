@@ -250,6 +250,7 @@ class PageTest(StyleCase):
 
     def test_the_oldest_is_first_and_a_double_click_answers_one(self):
         suggest(_MUM)
+        time.sleep(0.05)  # as the clock of Windows moves in steps
         suggestions.suggest("scOS", "es cos")
         watch = stats_watch.StatsWatch(None, 1.0, Page.NAMES, None)
         area = next(click.area for click in watch.draw().clicks if click.action[-1] == "yes")
