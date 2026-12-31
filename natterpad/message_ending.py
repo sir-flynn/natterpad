@@ -7,6 +7,7 @@ import os
 import time
 
 from .dictation import Focus, Typer
+from .other_input import OtherInput
 from .recording import Recording
 from .styles import load
 from .trail import SOONEST, Ending, Trail
@@ -20,10 +21,11 @@ def _on_last_word(rec: Recording) -> bool:
 class MessageEnding:
     """Used while the typing lock is held, but for wake()."""
 
-    def __init__(self, typer: Typer, focus: Focus, trail: Trail) -> None:
+    def __init__(self, typer: Typer, focus: Focus, trail: Trail, other_input: OtherInput) -> None:
         self._typer = typer
         self._focus = focus
         self._trail = trail
+        self._other_input = other_input
         self._style: Style | None = None  # the one that the ending in the trail is from
 
     def wake(self, rec: Recording) -> None:
@@ -55,11 +57,11 @@ class MessageEnding:
         return True
 
     def _is_wanted(self, rec: Recording) -> bool:
-        """Only with the keypad's own key, as another keyboard's would look like the user's Enter.
-
-        Where the desktop doesn't say when a key was last used, an ending could never be taken back.
+        """Not where the desktop doesn't say when a key was last used, or where the talk key would look like the user's
+        Enter, as an ending could never be taken back.
         """
-        return bool(load()) and rec.keypad and bool(rec.window) and self._focus.last_activity() is not None
+        return (bool(load()) and (self._other_input.works or not rec.by_keyboard) and bool(rec.window)
+                and self._focus.last_activity() is not None)
 
     def _look_up(self) -> Style | None:
         """None if this app has no style. The text box is asked for its name only if a person there has one."""

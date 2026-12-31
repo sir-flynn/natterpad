@@ -17,8 +17,9 @@ log = logging.getLogger(__name__)
 _HELP = ("# One style per line: the app, a comma and a person if it is only for them, then = and the style.\n"
          "# Changes are used from the next phrase. Take away the # to use one of these:\n"
          "# WhatsApp = no full stop\n"
-         "# WhatsApp, Mum = no full stop, end with xx\n")
-_NO_STOP = "no full stop"
+         "# WhatsApp, Mum = no full stop, end with xx\n"
+         "# WhatsApp, Sam = full stop\n")
+_STOPS = {"full stop": True, "no full stop": False}  # the first is for one person where the app has none
 _END = re.compile(r"end with\s+(.+)", re.IGNORECASE)
 _ENDING = re.compile(r"[A-Za-z0-9 ]{1,10}")  # as typed in every app, and deleted alike by Cancel in each
 
@@ -62,14 +63,15 @@ def parse(line: str) -> Style:
     app, comma, person = (part.strip() for part in where.partition(","))
     parts = [" ".join(part.split()) for part in how.split(",")]
     endings = [found[1] for part in parts if (found := _END.fullmatch(part))]
-    stops = [part for part in parts if part.casefold() == _NO_STOP]
-    if not same(app) or (comma and not same(person)) or len(endings) > 1 or len(endings) + len(stops) != len(parts):
+    stops = [_STOPS[part.casefold()] for part in parts if part.casefold() in _STOPS]
+    if not same(app) or (comma and not same(person)) or len(endings) > 1 or len(set(stops)) > 1 \
+            or len(endings) + len(stops) != len(parts):
         raise ValueError("write a style like this: WhatsApp, Mum = no full stop, end with xx")
     if endings and not person:
         raise ValueError("an ending needs a person, or everybody in the app would get it")
     if endings and not _ENDING.fullmatch(endings[0]):
         raise ValueError("an ending has 1 to 10 plain letters, digits or spaces")
-    return Style(app, person, "".join(endings), not stops)
+    return Style(app, person, "".join(endings), all(stops))
 
 
 def find(app: str, person: str = "") -> Style | None:

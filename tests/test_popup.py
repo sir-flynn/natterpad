@@ -11,6 +11,7 @@ import numpy as np
 from natterpad import dictation, popup_session, worker
 from natterpad.changes import count_changed, mark_changes
 from natterpad.cleanup import drop_last_word
+from natterpad.other_input import Untold
 from natterpad.popup import LOUDEST, card, fade, loudness, plain, stack
 from natterpad.popup_session import PopupDictation
 from natterpad.trail import Move
@@ -98,15 +99,20 @@ class PopupCase(unittest.TestCase):
 
     def setUp(self):
         self.screen = self.make_screen()
-        self.session = PopupDictation(queue.Queue(), self.screen, self.screen, self.utterance, 10.0, self.screen)
+        self.session = PopupDictation(queue.Queue(), self.screen, self.screen, self.utterance, 10.0, self.screen,
+                                      self.other_input())
         self.rec = self.start()
+
+    def other_input(self):
+        return Untold()
 
     def utterance(self):
         return SimpleNamespace(text="", fallback="", opening="", screen="", cuts=[], window=self.screen.focused,
                                unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False,
                                add_space=False, confirm=False, cut_off=False, complete=False, away_at=0.0,
                                started_at=0.0, typed_at=0.0, other_microphone="",
-                               retyped=0, ready_at=0.0, expires_at=0.0, card=(), keypad=True, style=None, plain="",
+                               retyped=0, ready_at=0.0, expires_at=0.0, card=(), keypad=True,
+                               by_keyboard=False, style=None, plain="",
                                newest=lambda seconds: np.full(1600, 0.1), released=True, wait=time.sleep,
                                released_at=time.monotonic(), release=lambda: None)
 

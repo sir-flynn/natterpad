@@ -2,6 +2,7 @@
 import json
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ if sys.platform != "linux":
 
 from natterpad import consent, settings
 from natterpad.linux import helper, keyboard_key, question
+from natterpad.linux.other_input import HelperOtherInput
 
 _HELPER = """
 import sys
@@ -33,7 +35,8 @@ class KeyboardKeyTest(unittest.TestCase):
         self.timer = timer.start()
         self.addCleanup(timer.stop)
         self.press, self.release, self.tray, self.say = (mock.Mock() for _ in range(4))
-        self.key = keyboard_key.KeyboardKey(self.press, self.release, self.tray, self.say)
+        self.others = HelperOtherInput()
+        self.key = keyboard_key.KeyboardKey(self.press, self.release, self.tray, self.say, self.others)
 
     def choose(self, key="F9"):
         settings.change("keyboard-key", key)
@@ -159,6 +162,51 @@ class KeyboardKeyTest(unittest.TestCase):
         self.hear("closed", key="F9", why="refused")
         self.assertIsNone(consent.shortcut())
         self.assertEqual(settings.keyboard_key(), "F8")
+
+    def test_the_helper_is_asked_what_else_was_used(self):
+        self.others.watch(120)
+        self.choose()
+        self.others.watch(120)
+        self.assertIsNone(self.others.last_used())
+        self.hear("key", key="F9", name="F9")
+        self.assertTrue(self.others.works)
+        self.assertIsNone(self.others.last_used())
+        self.assertEqual(self.sent(), [{"key": "F9", "ask": True}], "nothing is asked before it is needed")
+        self.others.watch(120)
+        self.answer_with(12.5)
+        self.assertEqual([self.others.last_used(), self.others.last_used()], [12.5, 12.5])
+        self.assertEqual(self.sent()[1:], [{"watch": 120}, {"others": 1}, {"others": 2}])
+        self.answer_with(None)
+        self.assertEqual([self.others.last_used(), self.others.last_used()], [None, None])
+        self.assertEqual(len(self.sent()), 5, "it stays uncertain, so it is asked once")
+
+    def answer_with(self, at):
+        def send(request):
+            if "others" in request:
+                self.hear("others", number=request["others"] - 1, at=99.0)  # an answer that came too late
+                self.hear("others", number=request["others"], at=at)
+        self.helper.send.side_effect = send
+
+    def test_nothing_is_certain_once_the_helper_has_gone(self):
+        def thread(happen):
+            """Of its own, as the news comes while the question waits for its answer."""
+            threading.Thread(target=happen).start()
+
+        for happen in (self.key._ended, lambda: self.hear("closed", key="F9", why="lost"), lambda: self.choose("none")):
+            self.choose()
+            self.hear("key", key="F9", name="F9")
+            self.others.watch(120)
+            self.helper.send.side_effect = lambda request, happen=happen: "others" in request and thread(happen)
+            self.assertIsNone(self.others.last_used())
+            self.assertFalse(self.others.works)
+            self.others.watch(120)
+            self.assertIsNone(self.others.last_used())
+
+    def test_a_combination_cannot_be_told_from_other_keys(self):
+        self.choose()
+        for name, works in (("Ctrl+J", False), ("Shift+Control+F8", False), ("F7", True), ("+", True)):
+            self.hear("key", key="F9", name=name)
+            self.assertEqual(self.others.works, works, name)
 
     def test_a_helper_that_dies_mid_phrase_is_noticed(self):
         heard, ended = mock.Mock(), mock.Mock()

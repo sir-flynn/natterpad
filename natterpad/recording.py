@@ -54,6 +54,7 @@ class Recording:
         """other_microphone is the name of the one that is used, if it isn't the keypad's."""
         self.keypad = not other_microphone
         self.other_microphone = other_microphone  # only to show, as it can hold a person's name
+        self.by_keyboard = False  # started with the key on the keyboard, whichever microphone hears it
         self.pressed_at = time.monotonic()
         self.released_at = 0.0
         self.text = ""  # what the phrase should show

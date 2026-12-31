@@ -10,7 +10,7 @@ from unittest import mock
 if sys.platform != "linux":
     raise unittest.SkipTest("Linux only")
 
-from natterpad import cli, settings, styles
+from natterpad import cli, consent, settings, styles
 from natterpad.linux import styles_command
 from natterpad.linux.accessibility import TURN_ON
 from natterpad.styles import styles_file
@@ -81,6 +81,12 @@ class StylesCommandTest(unittest.TestCase):
         shown = self.run_command()
         self.assertIn(TURN_ON, shown)
         self.assertIn("no effect now, as the display setting", shown)
+
+    def test_a_talk_key_that_is_a_combination(self):
+        for name, told in (("F9", False), ("Ctrl+J", True)):
+            consent.note_shortcut("F9", name)
+            for shown in (self.run_command(), self.look(_BRAVE, "Type a message to Mum")):
+                self.assertEqual("no effect for what you say with Ctrl+J" in shown, told)
 
     def test_a_chat_is_told_with_lines_that_work(self):
         shown = self.look(_BRAVE, "Type a message to \u2068Mum\u2069")

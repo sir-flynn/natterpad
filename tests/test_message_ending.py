@@ -74,7 +74,7 @@ class ChatScreen(test_popup.FakeScreen):
         self.activity = time.monotonic()
 
 
-class MessageEndingTest(test_popup.PopupCase):
+class ChatCase(test_popup.PopupCase):
     make_screen = ChatScreen
 
     def setUp(self):
@@ -114,6 +114,8 @@ class MessageEndingTest(test_popup.PopupCase):
                 self.screen.user_enter()
         self.screen.on_look = look
 
+
+class MessageEndingTest(ChatCase):
     def test_phrases_for_mum(self):
         self.say("See you at six.")
         self.expect("See you at six xx ")
@@ -209,6 +211,15 @@ class MessageEndingTest(test_popup.PopupCase):
         self.screen.on_look = look
         self.say("See you at six.")
         self.expect(" six ")
+
+    def test_a_full_stop_for_one_person_only(self):
+        self.write("WhatsApp = no full stop\nWhatsApp, Sam = full stop\n")
+        self.say("See you at six.")
+        self.expect("See you at six ")
+        self.screen.box = _SAM
+        self.send()
+        self.say("See you at six.", "Bring the wine.")
+        self.assertEqual(self.screen.windows["first"], "See you at six. Bring the wine. ")
 
     def test_the_ending_stays_if_the_chat_is_another_one(self):
         self.say("See you at six.")
@@ -312,11 +323,17 @@ class MessageEndingTest(test_popup.PopupCase):
         time.sleep(0.5)
         self.expect("See you at six xx ")
 
-    def test_a_phrase_from_another_talk_key(self):
+    def test_with_another_microphone(self):
+        with mock.patch.object(self.session, "_start_recording", lambda: SimpleNamespace(
+                **{**vars(self.utterance()), "keypad": False, "other_microphone": "Headset"})):
+            self.say("See you at six.", "Bring the wine.")
+        self.expect("See you at six. Bring the wine xx ")
+
+    def test_a_talk_key_that_looks_like_any_other(self):
         self.say("See you at six.")
         self.screen.asked.clear()
         rec = self.utterance()
-        rec.keypad, rec.opening = False, "bring"
+        rec.by_keyboard, rec.opening = True, "bring"
         with mock.patch.object(self.session, "_start_recording", lambda: rec):
             self.start()
         self.session.add_words(rec, "Bring the wine")

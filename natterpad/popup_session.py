@@ -13,8 +13,10 @@ from .consent import shorten
 from .cuts import add_cut, remove_cuts
 from .dictation import OWN_KEYS, Dictation, Focus, Typer
 from .message_ending import MessageEnding
+from .other_input import OtherInput, Untold
 from .popup import Card, Piece, Popup, card, fade, loudness, plain, stack
 from .recording import Recording
+from .styles import load
 from .trail import Move, Trail, reopen, without_stop
 
 log = logging.getLogger(__name__)
@@ -77,15 +79,18 @@ class PopupDictation(Dictation):
     """
 
     def __init__(self, jobs: queue.Queue, typer: Typer, focus: Focus,
-                 start_recording: Callable[[], Recording | None], stale_seconds: float, popup: Popup) -> None:
+                 start_recording: Callable[[], Recording | None], stale_seconds: float, popup: Popup,
+                 other_input: OtherInput = Untold()) -> None:
         super().__init__(jobs, typer, focus, start_recording, stale_seconds)
         self._popup = popup
         self._drawing = threading.Lock()  # so that the newest state is always the last one shown
         self._finished: list[_Finished] = []  # oldest first, guarded by self._lock
         self._more = threading.Event()
         self._trail = Trail()
-        self._ending = MessageEnding(typer, focus, self._trail)
+        self._other_input = other_input
+        self._ending = MessageEnding(typer, focus, self._trail, other_input)
         self._typed_in: str | None = None  # the window of the last phrase
+        self._has_style = False  # the app or website that it is in
         threading.Thread(target=self._keep_typing, name="typing", daemon=True).start()
 
     def press(self) -> None:
@@ -130,6 +135,7 @@ class PopupDictation(Dictation):
         super()._delete_word()
         if known:
             self._trail.drop_word(time.monotonic())
+            self._watch_others()
         else:
             self._trail.forget()
 
@@ -148,10 +154,17 @@ class PopupDictation(Dictation):
                 send()
             if known:
                 self._trail.follow(move, time.monotonic())
+                self._watch_others()
             if move in (Move.LEFT, Move.RIGHT, Move.LETTER) and not self._trail.window:
                 self._ending.stray()
 
         super().disturb(add_space, send_and_follow)
+
+    def _watch_others(self) -> None:
+        """From our own last key, so that the next phrase can be started with a key on the keyboard. Only where the user
+        has a writing style, as it takes a little power."""
+        if self._has_style and self._trail.window and load():
+            self._other_input.watch(_REMEMBER)
 
     def confirm(self) -> bool:
         held = super().confirm()
@@ -300,6 +313,7 @@ class PopupDictation(Dictation):
             typed = self._sync(rec, last=True)
             if rec.typed_at != typed_before:
                 self._note_typed(rec)
+                self._watch_others()
             if not typed and time.monotonic() < rec.expires_at:
                 self._explain_wait(rec)
                 return False
@@ -345,7 +359,7 @@ class PopupDictation(Dictation):
         before = len(rec.screen)
         if not super()._type_next_word(rec):
             return False
-        self._typed_in = rec.window
+        self._typed_in, self._has_style = rec.window, rec.style is not None
         if rec.window and activity is not None:  # otherwise it could never be used
             self._trail.add(rec.window, rec.screen[before:], rec.typed_at)
             self._ending.note(rec)
@@ -355,7 +369,8 @@ class PopupDictation(Dictation):
     def _check_trail(self, rec: Recording) -> float | None:
         """Forget what was typed before if the cursor may have moved since. Returns when the user was last active."""
         activity = self._focus.last_activity()
-        if not self._trail.holds(rec.window, activity, OWN_KEYS):
+        if not (self._trail.holds(rec.window, activity, OWN_KEYS) or rec.by_keyboard
+                and self._trail.holds(rec.window, self._other_input.last_used(), OWN_KEYS)):
             self._trail.forget()
         return activity
 

@@ -13,7 +13,7 @@ def word_style(asked: StyleSuggestion) -> Wording:
     return Wording(
         (("When you write in this app to this person", where), ("end your messages like this", _how(asked.style))), [],
         [f"“{_EXAMPLE}” is then typed as “{styled(_EXAMPLE, asked.style)}”.", *_replaced(asked)],
-        ["Only in the pop-up, for what you say with the Vibe Key, and only in chats with exactly this name.",
+        ["Only in the pop-up, and only in chats with exactly this name.",
          "Run natterpad styles in a terminal to see if anything is missing."])
 
 

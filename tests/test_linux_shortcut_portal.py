@@ -24,7 +24,7 @@ if subprocess.run([_PYTHON, "-Ic", "from gi.repository import Gio"], stderr=subp
     raise unittest.SkipTest("needs D-Bus for the system Python")
 
 
-class ShortcutPortalTest(unittest.TestCase):
+class PortalCase(unittest.TestCase):
     def setUp(self):
         address = start_bus(self)
         self.environment = {"PATH": "/usr/bin:/bin", "DBUS_SESSION_BUS_ADDRESS": address,
@@ -80,6 +80,8 @@ class ShortcutPortalTest(unittest.TestCase):
         self.tell("agree", "talk-F9", trigger)
         self.hear({"event": "key", "key": "F9", "name": trigger.removeprefix("Press ")})
 
+
+class ShortcutPortalTest(PortalCase):
     def test_it_asks_for_one_key_and_tells_which_one_it_got(self):
         self.tell("start")
         self.assertEqual(self.ask(), [["talk-F9", {"description": "Hold to dictate", "preferred_trigger": "F9"}]])
@@ -90,6 +92,12 @@ class ShortcutPortalTest(unittest.TestCase):
         self.hear({"event": "key", "key": "F9", "name": "F7"})
         self.tell("change", "talk-F9", "")
         self.hear({"event": "closed", "key": "F9", "why": "refused"})
+
+    def test_gnome_names_a_combination_in_its_own_way(self):
+        self.use()
+        for told, name in (("<Control>j", "Control+j"), ("<Shift><Control>F8", "Shift+Control+F8"), ("<", "<")):
+            self.tell("change", "talk-F9", f"Press {told}")
+            self.hear({"event": "key", "key": "F9", "name": name})
 
     def test_a_held_key_is_one_press(self):
         self.use()

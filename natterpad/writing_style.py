@@ -18,6 +18,7 @@ class Style(NamedTuple):
     def __str__(self) -> str:
         """As a line of styles.txt."""
         how = [*(["no full stop"] if not self.full_stop else []), *([f"end with {self.ending}"] if self.ending else [])]
+        how = how or ["full stop"]
         return f"{f'{self.app}, {self.person}' if self.person else self.app} = {', '.join(how)}"
 
 

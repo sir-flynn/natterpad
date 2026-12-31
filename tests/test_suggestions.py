@@ -286,8 +286,8 @@ class MonitorTest(SuggestionCase):
         self.assertEqual(self.look(25 * 3600), whole[:-1])
         path.write_text(whole, encoding="utf-8")
         with mock.patch("pathlib.Path.read_text", side_effect=PermissionError):
-            for change in (lambda: suggest("scOS", "es cos"), lambda: open_questions.answer("a", False), open_questions.go_on,
-                           old_suggestions.delete_old):
+            for change in (lambda: suggest("scOS", "es cos"), lambda: open_questions.answer("a", False),
+                           open_questions.go_on, old_suggestions.delete_old):
                 self.assertRaises(PermissionError, change)
         self.assertEqual(path.read_text(encoding="utf-8"), whole)
 
@@ -329,7 +329,9 @@ class MonitorTest(SuggestionCase):
     def test_an_answer_while_waiting_for_a_phrase_to_end(self):
         told = []
         suggest("scOS", "es cos")
-        SuggestionMonitor(lambda: open_questions.answer(waiting()[0].id, False), lambda _count: None, told.append).look()
+        monitor = SuggestionMonitor(lambda: open_questions.answer(waiting()[0].id, False), lambda _count: None,
+                                    told.append)
+        monitor.look()
         self.assertEqual(told, [])
 
 

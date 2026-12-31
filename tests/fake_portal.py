@@ -1,15 +1,18 @@
 """A desktop portal for test_linux_shortcut_portal.py. Run by the system Python on a private bus.
 
-It obeys one JSON list per line, and prints what it is asked as JSON lines. It also owns the name of the login manager.
+It obeys one JSON list per line, and prints what it is asked as JSON lines. It also owns the names of the login manager
+and of GNOME's idle monitor.
 """
 import json
 import sys
+import time
 
 from gi.repository import Gio, GLib
 
 _NAME, _PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
 _SHORTCUTS, _LOGIN = "org.freedesktop.portal.GlobalShortcuts", "org.freedesktop.login1"
 _SCREEN = "/org/freedesktop/login1/session/_31"
+_IDLE, _IDLE_PATH = "org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core"
 _XML = Gio.DBusNodeInfo.new_for_xml(f"""
 <node>
   <interface name="org.freedesktop.host.portal.Registry">
@@ -29,6 +32,10 @@ _XML = Gio.DBusNodeInfo.new_for_xml(f"""
   <interface name="{_LOGIN}.Session">
     <property name="LockedHint" type="b" access="read"/><property name="Active" type="b" access="read"/>
   </interface>
+  <interface name="{_IDLE}">
+    <method name="AddUserActiveWatch"><arg type="u" direction="out"/></method>
+    <method name="GetIdletime"><arg type="t" direction="out"/></method>
+  </interface>
 </node>""")
 
 
@@ -44,10 +51,14 @@ class Desktop:
         self._known = True  # the app that registers
         self._silent = False
         self._state = {"LockedHint": False, "Active": True}
+        self._used_at = time.monotonic()
+        self._questions = 0  # about how long nothing was used
+        self._watch, self._waiting = 0, False  # the last one that was asked for, and whether it is still to be told
         for path, interface in ((_PATH, "org.freedesktop.host.portal.Registry"), (_PATH, _SHORTCUTS),
                                 ("/org/freedesktop/login1/user/self", f"{_LOGIN}.User"),
-                                (_SCREEN, f"{_LOGIN}.Session")):
+                                (_SCREEN, f"{_LOGIN}.Session"), (_IDLE_PATH, _IDLE)):
             self._offer(path, interface)
+        Gio.bus_own_name_on_connection(bus, _IDLE, Gio.BusNameOwnerFlags.NONE, None, None)
         Gio.bus_own_name_on_connection(bus, _LOGIN, Gio.BusNameOwnerFlags.NONE, None, None)
 
     def _offer(self, path: str, interface: str) -> None:
@@ -61,6 +72,9 @@ class Desktop:
         return GLib.Variant("b", self._state[name])
 
     def _called(self, _bus, sender, path, interface, method, arguments, invocation) -> None:
+        if interface == _IDLE:
+            invocation.return_value(self._tell_idle(method))
+            return
         self._client, given = sender, arguments.unpack()
         if method in ("Register", "Close"):
             say(**{method: given[0] if given else interface.rpartition(".")[2]})
@@ -84,6 +98,13 @@ class Desktop:
             self._answer(0, {"session_handle": GLib.Variant("s", self._session)})
         else:
             say(bind=given[1])
+
+    def _tell_idle(self, method: str) -> GLib.Variant:
+        if method == "GetIdletime":
+            self._questions += 1
+            return GLib.Variant("(t)", (int(1000 * (time.monotonic() - self._used_at)),))
+        self._watch, self._waiting = self._watch + 1, True
+        return GLib.Variant("(u)", (self._watch,))
 
     def _answer(self, code: int, results: dict) -> None:
         self._send(self._bus, self._request, "org.freedesktop.portal.Request", "Response",
@@ -122,7 +143,31 @@ class Desktop:
         self._send(self._bus, _PATH, _SHORTCUTS, "ShortcutsChanged",
                    GLib.Variant("(oa(sa{sv}))", (self._session, _list(shortcut, trigger))))
 
-    def key(self, shortcut: str, down: bool, session: str = "", stranger: bool = False) -> None:
+    def use(self) -> None:
+        """Any key or the mouse, which the desktop counts as activity."""
+        self._used_at = time.monotonic()
+        if self._waiting:
+            self._waiting = False
+            self._send(self._bus, _IDLE_PATH, _IDLE, "WatchFired", GLib.Variant("(u)", (self._watch,)))
+
+    def talk(self, *downs: bool) -> None:
+        """The talk key F9, as GNOME deals with it: held for a while, it is pressed again and again."""
+        for down in downs:
+            at = int(1000 * time.monotonic())
+            self.use()
+            self.key("talk-F9", down, at=at)
+            until = time.monotonic() + 0.025
+            while time.monotonic() < until:  # it still answers meanwhile
+                GLib.MainContext.default().iteration(False)
+                time.sleep(0.0005)
+
+    def count_questions(self) -> None:
+        say(questions=self._questions)
+
+    def hang(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def key(self, shortcut: str, down: bool, session: str = "", stranger: bool = False, at: int = 0) -> None:
         """stranger sends it from another program, which can use any path and interface."""
         bus = self._bus
         if stranger:
@@ -130,7 +175,7 @@ class Desktop:
             bus = Gio.DBusConnection.new_for_address_sync(
                 address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION)
         self._send(bus, _PATH, _SHORTCUTS, "Activated" if down else "Deactivated",
-                   GLib.Variant("(osta{sv})", (session or self._session, shortcut, 0, {})))
+                   GLib.Variant("(osta{sv})", (session or self._session, shortcut, at, {})))
         bus.flush_sync()
 
     def end_session(self) -> None:

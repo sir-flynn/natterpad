@@ -256,6 +256,7 @@ class Engine(ABC):
             self._status.tell(str(why))
             return None
         if recording:
+            recording.by_keyboard = not keypad
             if keypad:
                 consent.note_keypad()
             self._show_listening()

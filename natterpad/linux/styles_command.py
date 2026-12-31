@@ -6,12 +6,13 @@ import argparse
 import re
 import time
 
-from .. import settings
+from .. import consent, settings
 from ..page_title import is_browser, site
 from ..styles import load, parse, styles_file
 from ..writing_style import Style, in_app, person_in, pick
 from .accessibility import TURN_ON, switched_off
 from .focus import DesktopFocus
+from .other_input import is_combination
 
 _SECONDS = 5  # to click into a chat
 _PATIENCE, _GAP = 2.0, 0.2  # a browser may name its text box only a moment after it is first asked
@@ -37,11 +38,18 @@ def _show() -> None:
     styles = load()
     print(*(styles or ["No styles are in use."]), sep="\n")
     print(f"\nTo change them, choose My styles in Natterpad's settings, or edit {styles_file()}\n"
-          "They are used in the pop-up on GNOME, for what you say with the Vibe Key.")
+          "They are used in the pop-up on GNOME, with the Vibe Key or a key on your keyboard.")
     if settings.get("display") != "popup":
         print("\nThey have no effect now, as the display setting isn't popup.")
+    _warn_of_combination()
     if switched_off():
         print(f"\n{_HOW_TO_TURN_ON}")
+
+
+def _warn_of_combination() -> None:
+    if (known := consent.shortcut()) and is_combination(known[1]):
+        print(f"\nStyles have no effect for what you say with {known[1]}, as only a single key can be told from the "
+              "others that you press.")
 
 
 def _look() -> None:
@@ -52,6 +60,7 @@ def _look() -> None:
     print(f"\n{_describe(app, title, box)}")
     if focus.last_activity() is None:
         print("\nStyles have no effect here, as this desktop doesn't tell when a key was last used. GNOME does.")
+    _warn_of_combination()
 
 
 def _ask(focus: DesktopFocus) -> tuple[str, str, str]:

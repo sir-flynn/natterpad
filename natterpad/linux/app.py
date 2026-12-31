@@ -42,6 +42,7 @@ from .keypad import Keypad, find_keyboard
 from .keypad_link import exchange
 from .model import load_model
 from .old_name import claim_old_instance
+from .other_input import HelperOtherInput
 from .popup import HelperPopup
 from .question import ask_once
 from .quiet_server import serve
@@ -73,6 +74,7 @@ def record(tray: HelperTray, talk_keys: TalkKeys, tell: Callable[[str], None]) -
         tell(str(why))
         return None
     if recording:
+        recording.by_keyboard = not keypad
         tray.change(listening=True, microphone=consent.shorten(recording.other_microphone), problem="")
     else:
         tray.change(problem=f"{'AU05 microphone' if keypad else 'Microphone'} not available")
@@ -80,11 +82,11 @@ def record(tray: HelperTray, talk_keys: TalkKeys, tell: Callable[[str], None]) -
 
 
 def make_sessions(jobs: queue.Queue, popup: HelperPopup, tray: HelperTray, talk_keys: TalkKeys,
-                  stale_seconds: float) -> Sessions:
+                  stale_seconds: float, other_input: HelperOtherInput) -> Sessions:
     focus = DesktopFocus()
     focus.window()  # the first answer is slow
     parts = jobs, Typer(), focus, partial(record, tray, talk_keys, partial(say, popup)), stale_seconds
-    return Sessions(Dictation(*parts), PopupDictation(*parts, popup), popup.start)
+    return Sessions(Dictation(*parts), PopupDictation(*parts, popup, other_input), popup.start)
 
 
 def ready_text(model: WhisperModel) -> str:
@@ -165,8 +167,8 @@ def main() -> None:
     model = load_model()
     tray.change(loading="", ready=ready_text(model))
     transcriber = Transcriber(model, Voice(VOICE_FILE), Voice(OTHER_VOICE_FILE))
-    talk_keys = TalkKeys()
-    session = make_sessions(jobs, popup, tray, talk_keys, STALE_SECONDS[model.model.device])
+    talk_keys, other_input = TalkKeys(), HelperOtherInput()
+    session = make_sessions(jobs, popup, tray, talk_keys, STALE_SECONDS[model.model.device], other_input)
     tray.speak_after(session.wait_until_idle)
     battery = BatteryMonitor(partial(ask, exchange), lambda: session.busy, popup,
                              lambda level: tray.change(battery=level))
@@ -199,7 +201,8 @@ def main() -> None:
             talk_light.pressed()
 
     keyboard = KeyboardKey(lambda: talk_keys.press(TalkKey.KEYBOARD, session),
-                           partial(release, TalkKey.KEYBOARD, talk_keys, session, tray), tray, partial(say, popup))
+                           partial(release, TalkKey.KEYBOARD, talk_keys, session, tray), tray, partial(say, popup),
+                           other_input)
     keyboard.start()
     watch(KEY_SETTINGS, values(KEY_SETTINGS), keyboard.follow_setting)
     log.info("dictation ready, Natterpad %s", VERSION)

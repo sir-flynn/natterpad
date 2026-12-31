@@ -71,6 +71,16 @@ class KeypadTest(unittest.TestCase):
                 self.assertIsNone(app.record(mock.Mock(), talk_keys, mock.Mock()))
             self.assertEqual([opener for opener, used in openers.items() if used.called], [name])
 
+    def test_which_key_started_it_is_known_whichever_microphone_it_is(self):
+        for key in TalkKey:
+            talk_keys, recording = TalkKeys(), mock.Mock(other_microphone="Headset")
+            talk_keys.used = key
+            opener = mock.Mock(return_value=recording)
+            with mock.patch.multiple(app, keyboard_key=lambda: "F9", start_recording=opener,
+                                     start_other_recording=opener):
+                self.assertIs(app.record(mock.Mock(), talk_keys, mock.Mock()), recording)
+            self.assertIs(recording.by_keyboard, key is TalkKey.KEYBOARD)
+
     def record_other(self, tell=None, **patches):
         """Returns what the tray was told."""
         tray, talk_keys = mock.Mock(), TalkKeys()

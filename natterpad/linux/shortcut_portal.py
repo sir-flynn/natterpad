@@ -12,15 +12,23 @@ unasked: the user would have had to be asked
 slow: it hasn't answered, as it is still starting or is asking the user
 lost: the desktop has ended it, for example as it is restarting
 
+{"watch": 120} begins to watch for this many seconds whether anything but that key is used, and {"others": 1} asks. The
+answer is {"event": "others", "number": 1, "at": 5.2}, or null if it isn't certain. See activity_watch.py.
+
 The portal passes on this shortcut only. No other key is seen here, and no input device is ever opened.
 """
 import json
 import os
+import re
 import secrets
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 from gi.repository import Gio, GLib
+
+sys.path.append(str(Path(__file__).parent))  # which -I leaves out. Last, so that nothing there hides another module
+from activity_watch import ActivityWatch  # noqa: E402  (the path must be there first)
 
 _PORTAL, _PATH = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
 _SHORTCUTS = "org.freedesktop.portal.GlobalShortcuts"
@@ -33,9 +41,10 @@ _OLD = (Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.UNKNOWN_INTERFACE)
 _REPEAT_SECONDS = 2.0  # a held key repeats sooner than this, so a later press is a new one
 _TRIGGERS = {"ScrollLock": "Scroll_Lock"}  # the others have the same name there
 _DESCRIPTION = "Hold to dictate"
+_MODIFIER = re.compile(r"<(\w+)>")  # GNOME writes <Control>j, where KDE Plasma writes Ctrl+J
 
 
-def say(event: str, **more: str) -> None:
+def say(event: str, **more: str | float | None) -> None:
     print(json.dumps({"event": event, **more}), flush=True)
 
 
@@ -153,8 +162,8 @@ class Away:
 class Shortcut:
     """One key at a time, and each in a session of its own, as the portal wants."""
 
-    def __init__(self, bus: Gio.DBusConnection, app: str) -> None:
-        self._bus, self._app = bus, app
+    def __init__(self, bus: Gio.DBusConnection, app: str, activity: ActivityWatch) -> None:
+        self._bus, self._app, self._activity = bus, app, activity
         self._portal: Portal | None = None
         self._key = self._session = self._id = ""
         self._timer = 0
@@ -227,7 +236,7 @@ class Shortcut:
         """False if no key belongs to our shortcut any more."""
         name = dict(shortcuts).get(self._id, {}).get("trigger_description", "")
         if name:
-            say("key", key=self._key, name=name.removeprefix("Press "))
+            say("key", key=self._key, name=_MODIFIER.sub(r"\1+", name.removeprefix("Press ")))
         return bool(name)
 
     def _changed(self, session: str, shortcuts: list) -> None:
@@ -235,10 +244,11 @@ class Shortcut:
         if session == self._session and not self._name_key(shortcuts):
             self._close("refused")
 
-    def _pressed(self, session: str, shortcut: str, *_: object) -> None:
+    def _pressed(self, session: str, shortcut: str, at: int, *_: object) -> None:
         """Also comes again and again while the key is held."""
         if (session, shortcut) != (self._session, self._id):
             return
+        self._activity.key_signal(at)
         now = GLib.get_monotonic_time() / 1e6
         repeat, self._down_at = self._down and now - self._down_at < _REPEAT_SECONDS, now
         if repeat:
@@ -249,8 +259,9 @@ class Shortcut:
             self._talking = True
             say("press")
 
-    def _released(self, session: str, shortcut: str, *_: object) -> None:
+    def _released(self, session: str, shortcut: str, at: int, *_: object) -> None:
         if (session, shortcut) == (self._session, self._id):
+            self._activity.key_signal(at)
             self._down = False
             self._stop_talking()
 
@@ -269,6 +280,7 @@ class Shortcut:
         say("closed", key=self._key, why=why)
 
     def _end(self) -> None:
+        self._activity.stop()
         self._stop_timer()
         self._stop_talking()
         self._down = False
@@ -290,10 +302,11 @@ class Shortcut:
 
 
 class Requests:
-    """Reads the input as it arrives. Several lines may come at once, and only the last one still matters."""
+    """Reads the input as it arrives. Several lines may come at once, and only the last key still matters."""
 
-    def __init__(self, shortcut: Shortcut, loop: GLib.MainLoop) -> None:
+    def __init__(self, shortcut: Shortcut, activity: ActivityWatch, loop: GLib.MainLoop) -> None:
         self._shortcut = shortcut
+        self._activity = activity
         self._loop = loop
         self._partial = b""
         GLib.io_add_watch(GLib.IOChannel.unix_new(sys.stdin.fileno()), GLib.PRIORITY_DEFAULT,
@@ -303,8 +316,8 @@ class Requests:
         try:
             data = os.read(sys.stdin.fileno(), 65536)
             *lines, self._partial = (self._partial + data).split(b"\n")
-            if lines:
-                self._shortcut.use(**json.loads(lines[-1]))
+            if keys := [request for request in map(json.loads, lines) if not self._is_about_others(request)]:
+                self._shortcut.use(**keys[-1])
             if data:
                 return GLib.SOURCE_CONTINUE
         except Exception:  # end, so that nothing is recorded on and a fresh one is started
@@ -312,10 +325,22 @@ class Requests:
         self._loop.quit()
         return GLib.SOURCE_REMOVE
 
+    def _is_about_others(self, request: dict) -> bool:
+        """Deals with it if so."""
+        match request:
+            case {"watch": seconds}:
+                self._activity.start(seconds)
+            case {"others": number}:
+                self._activity.ask(lambda at: say("others", number=number, at=at))
+            case _:
+                return False
+        return True
+
 
 if __name__ == "__main__":
     session = Gio.bus_get_sync(Gio.BusType.SESSION)
     loop = GLib.MainLoop()
-    requests = Requests(Shortcut(session, sys.argv[1]), loop)
+    activity = ActivityWatch(session)
+    requests = Requests(Shortcut(session, sys.argv[1], activity), activity, loop)
     print("ready", flush=True)
     loop.run()

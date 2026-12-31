@@ -62,8 +62,9 @@ class ToolTest(StyleCase):
 
     def test_useful_styles_can_be_suggested(self):
         for arguments in ({"ending": "xx"}, {"ending": "x"}, {"ending": "XOXO"}, {"ending": "Love xx"},
-                          {"ending": "thank you"}, {"ending": "x o x"}, {"no_full_stop": True}, {"ending": "", "no_full_stop": True},
-                          {"ending": "hugs", "no_full_stop": False}, {"person": "Zoë-Anne", "ending": "xx"}):
+                          {"ending": "thank you"}, {"ending": "x o x"}, {"no_full_stop": True},
+                          {"ending": "", "no_full_stop": True}, {"ending": "hugs", "no_full_stop": False},
+                          {"person": "Zoë-Anne", "ending": "xx"}):
             with self.subTest(arguments):
                 text, worked = call("suggest_style", {"app": "WhatsApp", "person": "Mum", **arguments})
                 self.assertTrue(worked, text)
@@ -71,10 +72,10 @@ class ToolTest(StyleCase):
 
     def test_endings_that_could_do_harm(self):
         for ending in ("not", "NOT!", "do not", "donot", "n ot", "xx!", "never", "percent", "dozen",
-                       "minus", "nvr", "sike", "void", "love not", "xx love", "lovexx", "o", "thanks 5", "I agree", "agreed", "yes", "no",
-                       "nope", "jk", "k", "000", "x2", "5", "xx, xx", "x\ny", "x\n", "x\ty", "x  y", "x = y", ":)",
-                       "/me", "http://x", "é", "\u202exx", "x\u200bx", "x" * 11, "x" * 50_000, "a\0", " ", 5, ["xx"],
-                       None, True):
+                       "minus", "nvr", "sike", "void", "love not", "xx love", "lovexx", "o", "thanks 5", "I agree",
+                       "agreed", "yes", "no", "nope", "jk", "k", "000", "x2", "5", "xx, xx",
+                       "x\ny", "x\n", "x\ty", "x  y", "x = y", ":)", "/me", "http://x", "é", "\u202exx",
+                       "x\u200bx", "x" * 11, "x" * 50_000, "a\0", " ", 5, ["xx"], None, True):
             with self.subTest(str(ending)[:20]):
                 self.refuse(app="WhatsApp", person="Mum", ending=ending)
 

@@ -42,6 +42,8 @@ class StylesTest(unittest.TestCase):
         for line, expected in (("WhatsApp, Smith, Jo = end with See ya",
                                 Style("WhatsApp", "Smith, Jo", "See ya")),
                                ("WhatsApp,A=B=no full stop", Style("WhatsApp", "A=B", full_stop=False)),
+                               ("WhatsApp, Sam = Full  stop", Style("WhatsApp", "Sam")),
+                               ("WhatsApp, Mum = full stop, end with xx", Style("WhatsApp", "Mum", "xx")),
                                ("WhatsApp, 🏠 = end with xx", Style("WhatsApp", "🏠", "xx")),
                                ("WhatsApp, group Family = end with x  x", Style("WhatsApp", "group Family", "x x"))):
             with self.subTest(line):
@@ -51,6 +53,7 @@ class StylesTest(unittest.TestCase):
         for line in ("WhatsApp", "WhatsApp = ", "= no full stop", ", Mum = end with xx", "WhatsApp, = no full stop",
                      "WhatsApp, \u200e = end with xx", "WhatsApp = end with xx", "WhatsApp = no full stop, end with xx",
                      "WhatsApp, Mum = end with", "WhatsApp, Mum = end with xx, end with x", "WhatsApp, Mum = shout",
+                     "WhatsApp, Sam = full stop, no full stop",
                      "WhatsApp, Mum = end with :)", "WhatsApp, Mum = end with 🙂", "WhatsApp, Mum = end with é",
                      "WhatsApp, Mum = end with x.", "WhatsApp, Mum = end with xx!!",
                      "WhatsApp, Mum = end with 12345678901"):

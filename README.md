@@ -157,7 +157,7 @@ Dictation is in English only.
 
 1. Install Natterpad on [Linux](#install-on-linux), [Windows](#install-on-windows) or a [Mac](#install-on-a-mac).
 2. When it is ready it asks once: **No Vibe Key found. Use** your microphone **while you hold F9?** Choose **Yes, use it**. Nothing is recorded before you do.
-3. On Linux, your desktop then asks whether Natterpad may use the key. Agree there too. You can pick any shortcut in that window, and Natterpad shows the one you picked.
+3. On Linux, your desktop then asks whether Natterpad may use the key. Agree there too. You can pick any shortcut in that window, and Natterpad shows the one you picked. For [writing styles](#writing-styles), it has to be a single key such as F9, not a combination such as Ctrl+J.
 4. Hold the key, talk, and let go. The first time, Natterpad may only say which microphone it is. Hold the key again to talk.
 
 If you closed the question or chose No, open **Settings** from the toad's menu and choose a key beside **Hold to talk on my keyboard**. For other keys than F8, F9 and F10, use the command, such as `natterpad settings set keyboard-key F7`. Choose one that you don't need in other apps, as they no longer get it.
@@ -414,7 +414,7 @@ Your words appear in a small window at the bottom of the screen instead of where
 
 - With another microphone, the pop-up says **Listening:** and its name until your first words appear.
 - The Cancel key removes the last word from the pop-up. When it is empty, the key deletes a word in the window, as usual.
-- On GNOME, a phrase that carries on a sentence starts with a small letter, such as after you deleted a word. It keeps its capital if you have typed or used the mouse since, or if it starts with a name. Some names are also ordinary words, such as Brave, so [add those to your names](#settings).
+- On GNOME, a phrase that carries on a sentence starts with a small letter, such as after you deleted a word. It keeps its capital if you have typed or used the mouse since, or if it starts with a name. With a key on your keyboard, this works only in an app or website that has a [writing style](#writing-styles), as elsewhere Natterpad doesn't tell that key from your typing. Some names are also ordinary words, such as Brave, so [add those to your names](#settings).
 - On GNOME, you can also turn the dial back into what you just dictated and speak more words into the middle of a sentence. They get no capital and no full stop of their own. To add to the end of an earlier sentence, turn back to the start of its last word and then one click forward, which stops just before its full stop. This needs `dial` to be `word`.
 - If you press Confirm early, the phrase is marked with `[Enter]` and sent once it is typed. On Linux, Enter on another keyboard is not held back, so the phrase is typed after it.
 - If you switch windows, the phrase waits for a minute for you to come back and the pop-up says so, even if you dictate somewhere else meanwhile. On Linux this needs the apps to report focus through the accessibility service. If neither the window you started in nor the one you switch to does, the phrase is typed into the one you are using, so stay put until the words appear. If your computer was too slow to say where you started, the pop-up says so and the phrase is not typed.
@@ -456,7 +456,7 @@ To turn it off, run `natterpad settings set email off`.
 
 ### Writing styles
 
-Linux with GNOME only, in [the pop-up](#the-pop-up), and only for what you say with the Vibe Key. Without a `styles.txt`, nothing changes.
+Linux with GNOME only, in [the pop-up](#the-pop-up). It isn't on Windows or the Mac yet. It works with the Vibe Key and with [a key on your keyboard](#start-without-a-vibe-key), whichever microphone you use. Without a `styles.txt`, nothing changes.
 
 You may write to your mum in another way than to your friends. Choose **My styles** in the settings window, which opens a text file with examples, and write a line for an app or website, or for one person there:
 
@@ -472,9 +472,9 @@ WhatsApp, Mum = no full stop, end with xx
 | Is that ok? | Mum | Is that ok? xx |
 | See you at six. | anybody else | See you at six |
 
-`no full stop` leaves out only one full stop at the very end. An ending needs a person, and is 1 to 10 letters without accents, digits or spaces. A person's own line is used instead of the one for the app, which counts for every other chat there, groups and work included. Changes are used from the next phrase.
+`no full stop` leaves out only one full stop at the very end. An ending needs a person, and has up to 10 characters: letters without accents, digits and spaces. A person's own line is used instead of the one for the app, which counts for every other chat there, groups and work included. To keep the full stop for one person where the app has none, write `WhatsApp, Sam = full stop`. Changes are used from the next phrase.
 
-Nobody can know if your message is complete, so every phrase gets the ending. If the next one carries on the same message, Natterpad deletes the ending that it typed itself, puts back the full stop it left out, and goes on. After you send with Enter, the next phrase starts a new message.
+Nobody can know if your message is complete, so every phrase gets the ending. If the next one carries on the same message, Natterpad deletes the ending that it typed itself, puts back the full stop it left out, and goes on. After you send with Enter or a click, the next phrase starts a new message.
 
 **To set it up:**
 
@@ -486,17 +486,20 @@ Nobody can know if your message is complete, so every phrase gets the ending. If
 
 2. Run `natterpad styles look` and click into the message box within 5 seconds. It prints the app and the person it sees and the lines to copy, or why it sees nothing.
 3. Put a line into **My styles**. `natterpad styles` shows your styles, and says which lines it doesn't understand.
-4. Try it in a chat where a mistake doesn't matter, and look at the words before you send them.
+4. If you talk with a key on your keyboard, it has to be a single key such as F9. With a combination such as Ctrl+J, what you say gets no style.
+5. Try it in a chat where a mistake doesn't matter, and look at the words before you send them.
 
-It hasn't been tried with the real WhatsApp yet, only in automatic tests.
+It hasn't been tried with the real WhatsApp yet, only in automatic tests. For a key on the keyboard, those included F9, Chrome and a page that looks like a chat to Natterpad, on GNOME 50 in a virtual machine.
 
 **Limits:**
 
 - **An ending can appear twice.** If you use a key or the mouse between two phrases, even without sending, Natterpad can't know if it is still the same message. It then deletes nothing, so the first ending stays, or a full stop is missing between two sentences. The same happens after about two minutes.
+- **With a key on your keyboard, it happens a little more often.** GNOME counts that key as activity too, so Natterpad compares each activity with what the desktop says about the talk key. If they don't match, it deletes nothing. That can also happen when your computer is very busy.
+- **A click on Send can be missed while you hold that key,** if you don't move the mouse at all and the computer is very busy. The next phrase then starts with a stray full stop. An Enter is hardly ever missed: only if you let go of both keys at the same moment, or if the computer hangs while you press both within about a tenth of a second.
 - **Wait for the words before you press Enter.** If you press it while the last word is being typed, or within a few hundredths of a second after it, Natterpad can take it for its own typing. Part of the ending can then stay in the empty box, and the next phrase starts with a stray full stop. The same can happen if you press Enter while an ending is being deleted.
 - **The person has to match exactly,** but for capitals and extra spaces. Mum isn't "Mum 2" or a group called Mum. Two contacts with the same name can't be told apart.
 - **The person is known only in web pages** that call the text box something like "Type a message to Mum", in English. If Natterpad isn't sure, there is no ending.
-- The last line for a person counts, and none can bring the full stop back for one person only.
+- The last line for a person counts.
 - A phrase with several lines, such as an [email](#emails) that was laid out, gets no style. Neither does one that you speak into the middle of existing words after turning the keypad's dial. If you go there with the mouse or your keyboard, or more than two minutes pass, Natterpad can't know, and types the ending there too.
 
 #### Let your AI agent suggest a style
@@ -692,11 +695,12 @@ English only, with British spelling. For American spelling, choose **English (Am
 - A microphone in the room also hears other people who are talking there, so tell them, or use one that is close to you. To go back to the Vibe Key only, choose **Off** beside **Hold to talk on my keyboard** in the settings. That also ends a recording that is still running.
 - If you turn another microphone on, Natterpad uses the one you choose in its settings. If that is unplugged, it says so and records nothing. Without a choice, it uses the one in your computer's sound settings. When that changes, it says **Now using** and the name, and records nothing until you hold the key again. The settings show the names of all connected microphones, and only the one that is used or chosen is saved, in `microphone.json` next to your [settings](#settings), which on Linux and the Mac only you can read, because it can hold a person's name. It is never written to the log, and turning the key off deletes it.
 - Windows and the Mac tell Natterpad only the names of microphones. If one is swapped for another with the same name, it doesn't notice. Of two with the same name, only the first can be chosen.
-- On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed or let go. The recording ends if you lock the screen, switch user or put the computer to sleep, as long as your system reports that through logind, which is part of systemd.
-- Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it only looks for when you next use the keypad. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
+- On Linux, Natterpad never reads your keyboard for this. The desktop watches the key and tells Natterpad only that one was pressed, is still held or was let go, and when. The recording ends if you lock the screen, switch user or put the computer to sleep, as long as your system reports that through logind, which is part of systemd.
+- Some of what was typed is remembered for a while, also only in memory. With the pop-up on GNOME that is the last 400 characters and where the dial has moved the cursor in them, to know how your next phrase fits into the sentence. It is forgotten a few minutes after you last dictated or used the keypad, or once Natterpad notices that you have used another key or the mouse, which it looks for when you next dictate or use the keypad, and for up to two minutes after a phrase if you use a key on your keyboard and a writing style. On Windows and the Mac it is what Natterpad typed in the last window it typed in, so that Cancel can delete whole words in terminals. That has no time limit: it is forgotten when you type on the keyboard, or when Natterpad next types or deletes in another window.
 - For question and exclamation marks, how high and how loud your last 40 sentences were is remembered in memory until Natterpad stops. What is usual for you, just two numbers without any sound or words, is also saved in `voice.json` next to your [stats](#your-stats), so that it still knows you after a restart. It never leaves your computer. To make it forget, quit Natterpad and delete that file. With the `correction` setting off, the voice isn't measured at all. The `stats` setting makes no difference here.
 - To know if you are writing an [email](#emails), Natterpad looks at the name of the program in front and the title of its window, but not with the `email` setting off, unless you have [writing styles](#writing-styles). They are never saved, logged or sent anywhere.
-- With at least one [writing style](#writing-styles), which only Linux uses, Natterpad looks at that name and title while you speak with the Vibe Key and when a phrase is typed. If that app or website has a style for a person, it also asks what the text box in use is called, such as "Type a message to Mum". It never asks what is in the box. The answers are compared with your styles in memory, and never saved, logged or sent. Only `natterpad styles look` shows them, in your terminal.
+- With at least one [writing style](#writing-styles), which only Linux uses, Natterpad looks at that name and title while you speak and when a phrase is typed. If that app or website has a style for a person, it also asks what the text box in use is called, such as "Type a message to Mum". It never asks what is in the box. The answers are compared with your styles in memory, and never saved, logged or sent. Only `natterpad styles look` shows them, in your terminal.
+- If you have chosen a key on your keyboard and dictate in an app that has a style, Natterpad also asks GNOME if anything was used, for at most two minutes after each phrase, or until you use something else or turn that key off. It asks about 20 times a second, and about 50 times while you hold the key. GNOME tells only when, never which key or what you clicked. In a test this took about 1.5% of one processor core, and 3.5% while the key was held.
 - Your styles, which can hold names of people, are in `styles.txt` next to your [settings](#settings). If Natterpad made that file, only you can read it. The log gives the number of a line that isn't understood, but not what is in it.
 - Writing styles need the desktop's [accessibility switch](#the-accessibility-switch), which lets any program that you run read what is in your apps. While it is on, Firefox also hands over parts of the page that nobody asked for. They pass through the memory of the program with which Natterpad asks about windows, with or without a style, and are not used.
 - With the `learn` setting on, which it isn't by default, Natterpad counts in memory which words you [say twice in a row](#keep-what-you-say-twice). It saves such a word only to ask you about it, and to remember your answer.

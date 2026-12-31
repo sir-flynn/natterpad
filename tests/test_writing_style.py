@@ -33,7 +33,8 @@ class StyledTest(unittest.TestCase):
 class LineTest(unittest.TestCase):
     def test_a_style_is_shown_as_its_line(self):
         for line in ("WhatsApp = no full stop", "WhatsApp, Mum = no full stop, end with xx",
-                     "WhatsApp, Smith, Jo = end with See ya"):
+                     "WhatsApp, Smith, Jo = end with See ya",
+                     "WhatsApp, Sam = full stop"):
             self.assertEqual(str(parse(line)), line)
 
 

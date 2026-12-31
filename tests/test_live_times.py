@@ -48,7 +48,7 @@ def _recording() -> SimpleNamespace:
                            unplaced=False, waiting=None, wait_reason=None, wait_began=0.0, disturbed=False, add_space=False,
                            confirm=False, cut_off=False, complete=False, away_at=0.0, started_at=0.0, typed_at=0.0,
                            retyped=0, ready_at=0.0, expires_at=0.0, card=(), style=None, plain="", said="",
-                           released=True, release=lambda: None, released_at=time.monotonic())
+                           by_keyboard=False, released=True, release=lambda: None, released_at=time.monotonic())
 
 
 def _sessions() -> list[Dictation]:

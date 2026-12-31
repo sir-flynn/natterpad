@@ -7,6 +7,7 @@ from collections.abc import Callable
 from .. import consent, settings
 from ..settings import NO_KEY, keyboard_key
 from .helper import Helper, script
+from .other_input import HelperOtherInput, is_combination
 from .programs import APP_ID
 from .tray import HelperTray
 
@@ -29,9 +30,10 @@ class KeyboardKey:
     """Follows the setting. Losing the key for any reason ends the phrase that it started."""
 
     def __init__(self, on_press: Callable[[], None], on_release: Callable[[], None], tray: HelperTray,
-                 say: Callable[[str], None]) -> None:
+                 say: Callable[[str], None], other_input: HelperOtherInput) -> None:
         self._on_press, self._on_release = on_press, on_release
         self._tray, self._say = tray, say
+        self._other_input = other_input
         self._key = NO_KEY  # the one that is asked for
         self._asking = False  # the user has just chosen it, so the desktop may show its window
         self._lost = self._told = False
@@ -54,6 +56,7 @@ class KeyboardKey:
 
     def _use(self, key: str, ask: bool) -> None:
         self._on_release()
+        self._other_input.lend(None)
         self._tray.change(keyboard_key="", **({"problem": ""} if self._told else {}))
         self._told = False
         self._key, self._asking = key, ask
@@ -82,6 +85,8 @@ class KeyboardKey:
                 self._on_press()
             case {"event": "release"}:
                 self._on_release()
+            case {"event": "others", "number": int(number), "at": at}:
+                self._other_input.hear(number, at)
             case {"event": "key", "key": str(key), "name": str(name)} if key == self._key:
                 self._works(name)
             case {"event": "unregistered", "error": str(error)}:
@@ -93,6 +98,7 @@ class KeyboardKey:
         """The desktop may know the key by another name, or the user may have picked another one there."""
         self._lost, self._failed = False, 0
         consent.note_shortcut(self._key, name)
+        self._other_input.lend(None if is_combination(name) else self._helper.send)
         self._tray.change(keyboard_key=name)
         log.info("the desktop passes on the keyboard key")
         if self._asking:
@@ -101,6 +107,7 @@ class KeyboardKey:
 
     def _closed(self, why: str) -> None:
         self._on_release()
+        self._other_input.lend(None)
         self._tray.change(keyboard_key="")
         if self._key == NO_KEY:
             return
