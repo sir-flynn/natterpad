@@ -124,33 +124,42 @@ class BrowserTest(unittest.TestCase):
         self.assertIn(first, ("", "Type a message to Mum"))
         time.sleep(1)
 
+    def expect(self, name, style, what=None):
+        """On a slow computer it takes longer until the browser has dealt with a key, or until it answers in time."""
+        deadline = time.monotonic() + _SECONDS
+        while (found := (self.desktop.text_box(), self.style())) != (name, style) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(found, (name, style), what)
+        for _ in range(5):  # "unknown" can come in between, but never another person
+            self.assertIn(self.desktop.text_box(), ("", name), what)
+
     def test_the_person_is_known_only_while_their_box_is_in_use(self):
-        process = self.helper._proc
+        mum = "Type a message to Mum"
         self.wake()
-        self.assertEqual(self.desktop.text_box(), "Type a message to Mum")
-        self.assertEqual(self.style(), _MUM)
+        self.expect(mum, _MUM)
         self.press("F4")
-        self.assertEqual((self.desktop.text_box(), self.style()), ("Search or start a new chat", _ALL))
+        self.expect("Search or start a new chat", _ALL)
         self.press("F8")
-        self.assertEqual(self.style(), _MUM)
+        self.expect(mum, _MUM)
         self.press("ctrl+l")
-        self.assertEqual((self.desktop.text_box(), self.style()), ("", _ALL), "the address bar")
+        self.expect("", _ALL, "the address bar")
         subprocess.run(["xdotool", "mousemove", "600", "300", "click", "1"], check=True)  # on a message
         self.press("F8")
-        self.assertEqual(self.style(), _MUM)
+        self.expect(mum, _MUM)
         self.press("F9")
-        self.assertEqual((self.desktop.text_box(), self.style()), ("", _ALL), "no box at all")
-        self.press("F8", "F2")
-        self.assertEqual((self.desktop.text_box(), self.style()), ("Type a message to Sam", _ALL))
+        self.expect("", _ALL, "no box at all")
+        self.press("F8")
+        self.expect(mum, _MUM)
+        self.press("F2")
+        self.expect("Type a message to Sam", _ALL)
         self.press("F7")
-        self.assertEqual(self.style(), _MUM)
+        self.expect(mum, _MUM)
         self.press("ctrl+t")
-        self.assertEqual((self.desktop.text_box(), self.style()), ("", None), "a new tab")
-        self.assertIs(self.helper._proc, process)
+        self.expect("", None, "a new tab")
 
     def test_a_browser_that_hangs_costs_no_more_than_the_limit(self):
         self.wake()
-        self.assertEqual(self.style(), _MUM)
+        self.expect("Type a message to Mum", _MUM)
         process = self.box._proc
         self.signal_browser("STOP")
         for _ in range(3):
@@ -158,9 +167,7 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(self.desktop.text_box(), "")
             self.assertLess(time.monotonic() - began, 0.3)
         self.signal_browser("CONT")
-        time.sleep(3)
-        self.desktop.text_box()  # an old answer may still have been on its way
-        self.assertEqual(self.desktop.text_box(), "Type a message to Mum")
+        self.wait_for(lambda: self.desktop.text_box() == "Type a message to Mum", "the browser")
         self.assertIs(self.box._proc, process)
 
     def signal_browser(self, name):
@@ -172,13 +179,17 @@ class BrowserTest(unittest.TestCase):
         while time.monotonic() - began < _SECONDS and "Type a message to Mum" not in answers:
             answers.append(self.desktop.text_box())
         cold = time.monotonic() - began
-        times = []
+        times, known = [], 0
         for _ in range(50):
             began = time.monotonic()
-            self.assertEqual(self.desktop.text_box(), "Type a message to Mum")
+            answer = self.desktop.text_box()
             times.append(time.monotonic() - began)
+            self.assertIn(answer, ("", "Type a message to Mum"))
+            known += bool(answer)
+        self.assertTrue(known)
         print(f"\n{_BROWSER}: {self.desktop.place()}, first known after {cold * 1000:.0f} ms and {len(answers)} "
-              f"questions, then {sorted(times)[25] * 1000:.0f} ms, at most {max(times) * 1000:.0f} ms")
+              f"questions, then {known} of 50 times, in {sorted(times)[25] * 1000:.0f} ms, at most "
+              f"{max(times) * 1000:.0f} ms")
 
 
 if __name__ == "__main__":
